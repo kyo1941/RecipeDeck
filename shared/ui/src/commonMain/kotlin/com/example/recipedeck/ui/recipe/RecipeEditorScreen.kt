@@ -242,7 +242,6 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
         }
         items(editor.form.ingredients.rows, key = { it.key }) { row ->
             IngredientRow(
-                key = row.key,
                 ingredient = row.ingredient,
                 isNameRequired = row.key in ingredientKeysRequiringName,
                 foundItems = if (focusedNameKey == row.key && shownFoundItems?.query?.ingredientKey == row.key) {
@@ -258,7 +257,12 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
                 onQuantityFocusChange = { focused ->
                     focusedQuantityKey = if (focused) row.key else focusedQuantityKey.takeUnless { it == row.key }
                 },
-                actions = actions,
+                onNameChange = { actions.changeIngredientName(row.key, it) },
+                onItemSelect = { actions.selectItem(row.key, it) },
+                onQuantityChange = { actions.changeQuantity(row.key, it) },
+                onFractionSlash = { actions.insertFractionSlash(row.key) },
+                onUnitChange = { actions.changeUnit(row.key, it) },
+                onRemove = { actions.removeIngredient(row.key) },
             )
         }
         item {
@@ -280,7 +284,7 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
 }
 
 @Composable
-private fun SaveFailedMessage() {
+internal fun SaveFailedMessage() {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(stringResource(Res.string.recipe_editor_save_failed), color = MaterialTheme.colorScheme.error)
         Text(stringResource(Res.string.storage_shortage_hint), color = MaterialTheme.colorScheme.error)
@@ -288,8 +292,7 @@ private fun SaveFailedMessage() {
 }
 
 @Composable
-private fun IngredientRow(
-    key: Long,
+internal fun IngredientRow(
     ingredient: IngredientForm,
     isNameRequired: Boolean,
     foundItems: ImmutableList<Item>,
@@ -297,7 +300,12 @@ private fun IngredientRow(
     isEditable: Boolean,
     onNameFocusChange: (Boolean) -> Unit,
     onQuantityFocusChange: (Boolean) -> Unit,
-    actions: RecipeEditorActions,
+    onNameChange: (String) -> Unit,
+    onItemSelect: (Item) -> Unit,
+    onQuantityChange: (TextFieldValue) -> Unit,
+    onFractionSlash: () -> Unit,
+    onUnitChange: (AmountUnit?) -> Unit,
+    onRemove: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         IngredientNameField(
@@ -305,30 +313,56 @@ private fun IngredientRow(
             foundItems = foundItems,
             isNameRequired = isNameRequired,
             isEditable = isEditable,
-            onNameChange = { actions.changeIngredientName(key, it) },
-            onItemSelect = { actions.selectItem(key, it) },
+            onNameChange = onNameChange,
+            onItemSelect = onItemSelect,
             onFocusChange = onNameFocusChange,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = ingredient.quantity,
-                onValueChange = { actions.changeQuantity(key, it) },
-                enabled = isEditable,
-                label = { Text(stringResource(Res.string.recipe_editor_quantity)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.weight(1f).onFocusChanged { onQuantityFocusChange(it.isFocused) },
-            )
-            if (isQuantityFocused) {
-                TextButton(onClick = { actions.insertFractionSlash(key) }, enabled = isEditable) {
-                    Text(stringResource(Res.string.recipe_editor_fraction_slash))
-                }
-            }
-            UnitSelector(unit = ingredient.unit, enabled = isEditable, onUnitChange = { actions.changeUnit(key, it) })
-            TextButton(onClick = { actions.removeIngredient(key) }, enabled = isEditable) {
+        IngredientAmountFields(
+            quantity = ingredient.quantity,
+            unit = ingredient.unit,
+            isQuantityFocused = isQuantityFocused,
+            isEditable = isEditable,
+            onQuantityFocusChange = onQuantityFocusChange,
+            onQuantityChange = onQuantityChange,
+            onFractionSlash = onFractionSlash,
+            onUnitChange = onUnitChange,
+        ) {
+            TextButton(onClick = onRemove, enabled = isEditable) {
                 Text(stringResource(Res.string.recipe_editor_remove_ingredient))
             }
         }
+    }
+}
+
+@Composable
+internal fun IngredientAmountFields(
+    quantity: TextFieldValue,
+    unit: AmountUnit?,
+    isQuantityFocused: Boolean,
+    isEditable: Boolean,
+    onQuantityFocusChange: (Boolean) -> Unit,
+    onQuantityChange: (TextFieldValue) -> Unit,
+    onFractionSlash: () -> Unit,
+    onUnitChange: (AmountUnit?) -> Unit,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = quantity,
+            onValueChange = onQuantityChange,
+            enabled = isEditable,
+            label = { Text(stringResource(Res.string.recipe_editor_quantity)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.weight(1f).onFocusChanged { onQuantityFocusChange(it.isFocused) },
+        )
+        if (isQuantityFocused) {
+            TextButton(onClick = onFractionSlash, enabled = isEditable) {
+                Text(stringResource(Res.string.recipe_editor_fraction_slash))
+            }
+        }
+        UnitSelector(unit = unit, enabled = isEditable, onUnitChange = onUnitChange)
+        trailing()
     }
 }
 
@@ -536,7 +570,6 @@ private fun IngredientRowPreview(
 ) {
     ScreenPreview {
         IngredientRow(
-            key = 0,
             ingredient = ingredient,
             isNameRequired = isNameRequired,
             foundItems = persistentListOf(),
@@ -544,7 +577,12 @@ private fun IngredientRowPreview(
             isEditable = isEditable,
             onNameFocusChange = {},
             onQuantityFocusChange = {},
-            actions = PreviewRecipeEditorActions,
+            onNameChange = {},
+            onItemSelect = {},
+            onQuantityChange = {},
+            onFractionSlash = {},
+            onUnitChange = {},
+            onRemove = {},
         )
     }
 }
