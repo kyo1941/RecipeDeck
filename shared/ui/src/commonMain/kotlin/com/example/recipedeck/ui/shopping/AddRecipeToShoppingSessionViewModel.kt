@@ -85,29 +85,29 @@ class AddRecipeToShoppingSessionViewModel(
         _uiState.value = AddRecipeToShoppingSessionUiState.Editing(saving)
         viewModelScope.launch {
             when (val result = addRecipeToShoppingSession(recipeId, saving.form.multiplier, saving.form.toInputs())) {
-                is AddRecipeToShoppingSessionResult.Added -> _uiState.value = AddRecipeToShoppingSessionUiState.Added(result.sessionRecipeId)
-                is AddRecipeToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.copy(saveStatus = SaveStatus.Idle) }
-                AddRecipeToShoppingSessionResult.RecipeNoLongerExists -> _uiState.value = AddRecipeToShoppingSessionUiState.NoLongerExists
+                is AddRecipeToShoppingSessionResult.Added -> applyOutcome(
+                    transform = { it.saved() },
+                    finished = AddRecipeToShoppingSessionUiState.Added(result.sessionRecipeId),
+                )
+                is AddRecipeToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
+                AddRecipeToShoppingSessionResult.RecipeNoLongerExists ->
+                    if (currentEditor()?.saveStatus == SaveStatus.Saving) _uiState.value = AddRecipeToShoppingSessionUiState.NoLongerExists
                 // TODO: Recipe を下書きに戻す手段や Item の削除ができて、これらが起きるようになったら、専用の文言にする。今は保存の失敗として伝える。
                 AddRecipeToShoppingSessionResult.RecipeIsDraft, is AddRecipeToShoppingSessionResult.SelectedItemNoLongerExists ->
-                    updateEditor { it.copy(saveStatus = SaveStatus.Failed) }
+                    updateEditor { it.saveFailed() }
                 is AddRecipeToShoppingSessionResult.Unexpected -> {
                     logger.e(result.cause) { "Recipe を Session に追加できなかった" }
-                    updateEditor { it.copy(saveStatus = SaveStatus.Failed) }
+                    updateEditor { it.saveFailed() }
                 }
             }
         }
     }
 
     override fun requestClose() {
-        val editor = currentEditor()
-        if (editor == null) {
+        if (_uiState.value is AddRecipeToShoppingSessionUiState.Editing) {
+            applyOutcome(transform = { it.closeRequested() }, finished = AddRecipeToShoppingSessionUiState.Closed)
+        } else {
             _uiState.value = AddRecipeToShoppingSessionUiState.Closed
-            return
-        }
-        _uiState.value = when (val outcome = editor.closeRequested()) {
-            is SessionRecipeEditorOutcome.Continue -> AddRecipeToShoppingSessionUiState.Editing(outcome.editor)
-            SessionRecipeEditorOutcome.Finish -> AddRecipeToShoppingSessionUiState.Closed
         }
     }
 
@@ -149,6 +149,14 @@ class AddRecipeToShoppingSessionViewModel(
     private fun updateEditor(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState) {
         val editor = currentEditor() ?: return
         _uiState.value = AddRecipeToShoppingSessionUiState.Editing(transform(editor))
+    }
+
+    private fun applyOutcome(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorOutcome, finished: AddRecipeToShoppingSessionUiState) {
+        val editor = currentEditor() ?: return
+        _uiState.value = when (val outcome = transform(editor)) {
+            is SessionRecipeEditorOutcome.Continue -> AddRecipeToShoppingSessionUiState.Editing(outcome.editor)
+            SessionRecipeEditorOutcome.Finish -> finished
+        }
     }
 
     private companion object {
