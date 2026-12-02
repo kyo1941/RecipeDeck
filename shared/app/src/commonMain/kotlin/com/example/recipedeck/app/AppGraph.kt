@@ -38,6 +38,7 @@ import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.FindSessionDuplicateCandidatesUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -137,6 +138,10 @@ interface AppGraph : ScreenViewModels {
         clock: Clock,
     ): AddRecipeToShoppingSessionUseCase =
         AddRecipeToShoppingSessionUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
+
+    @Provides
+    fun provideUndoAddingRecipeToShoppingSessionUseCase(): UndoAddingRecipeToShoppingSessionUseCase =
+        UndoAddingRecipeToShoppingSessionUseCase()
 
     @Provides
     fun provideFindSessionDuplicateCandidatesUseCase(
