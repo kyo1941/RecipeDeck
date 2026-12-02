@@ -7,6 +7,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -17,6 +21,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.navigation.RecipeDeckNavigation
 import com.example.recipedeck.ui.navigation.Route
 import com.example.recipedeck.ui.navigation.TopLevelDestination
@@ -34,9 +39,10 @@ import org.jetbrains.compose.resources.stringResource
 fun RecipeDeckApp(viewModels: ScreenViewModels) {
     MaterialTheme {
         val navigation = rememberRecipeDeckNavigation()
+        val addedToShoppingList = remember { AddedToShoppingList() }
         Scaffold(bottomBar = { TopLevelNavigationBar(navigation) }) { innerPadding ->
             NavDisplay(
-                entries = navigation.displayedEntries { route -> screenOf(route, viewModels, navigation) },
+                entries = navigation.displayedEntries { route -> screenOf(route, viewModels, navigation, addedToShoppingList) },
                 sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
                 modifier = Modifier.padding(innerPadding),
                 transitionSpec = withoutAnimationOnDestinationChange(defaultTransitionSpec()),
@@ -47,7 +53,12 @@ fun RecipeDeckApp(viewModels: ScreenViewModels) {
     }
 }
 
-private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: RecipeDeckNavigation): NavEntry<Route> = when (route) {
+private fun screenOf(
+    route: Route,
+    viewModels: ScreenViewModels,
+    navigation: RecipeDeckNavigation,
+    addedToShoppingList: AddedToShoppingList,
+): NavEntry<Route> = when (route) {
     Route.RecipeList -> NavEntry(route) {
         RecipeListScreenHolder(
             viewModel = viewModel { viewModels.recipeListViewModel },
@@ -63,6 +74,8 @@ private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: Rec
             onBack = navigation::goBack,
             onEditClick = { navigation.open(Route.EditRecipe(route.recipeId)) },
             onAddToShoppingListClick = { navigation.open(Route.AddRecipeToShoppingSession(route.recipeId)) },
+            addedToShoppingList = addedToShoppingList.sessionRecipeIdFor(route.recipeId),
+            onAddedToShoppingListTaken = addedToShoppingList::clear,
         )
     }
     is Route.CreateRecipe -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
@@ -81,8 +94,29 @@ private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: Rec
         AddRecipeToShoppingSessionScreenHolder(
             viewModel = viewModel { viewModels.addRecipeToShoppingSessionViewModelFactory.create(RecipeId(route.recipeId)) },
             onClosed = navigation::goBack,
-            onAdded = { navigation.goBack() },
+            onAdded = { sessionRecipeId ->
+                addedToShoppingList.record(route.recipeId, sessionRecipeId)
+                navigation.goBack()
+            },
         )
+    }
+}
+
+/**
+ * 追加の画面は閉じると ViewModel ごと消えるので、追加したことを、戻った先の Recipe の画面へここで受け渡す。
+ * Snackbar を出すだけの一時的なものなので、プロセスが終わったら失われてよい。
+ */
+private class AddedToShoppingList {
+    private var added by mutableStateOf<Pair<String, SessionRecipeId>?>(null)
+
+    fun record(recipeId: String, sessionRecipeId: SessionRecipeId) {
+        added = recipeId to sessionRecipeId
+    }
+
+    fun sessionRecipeIdFor(recipeId: String): SessionRecipeId? = added?.takeIf { it.first == recipeId }?.second
+
+    fun clear() {
+        added = null
     }
 }
 

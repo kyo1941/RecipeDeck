@@ -171,8 +171,16 @@ interface AppGraph : ScreenViewModels {
         ObserveRecipeUseCase(recipeRepository, itemRepository)
 
     @Provides
-    fun provideRecipeViewModelFactory(observeRecipeUseCase: ObserveRecipeUseCase): RecipeViewModelFactory =
-        RecipeViewModelFactory { recipeId -> RecipeViewModel(recipeId = recipeId, observeRecipe = observeRecipeUseCase) }
+    fun provideRecipeViewModelFactory(
+        observeRecipeUseCase: ObserveRecipeUseCase,
+        undoAddingRecipeToShoppingSessionUseCase: UndoAddingRecipeToShoppingSessionUseCase,
+    ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
+        RecipeViewModel(
+            recipeId = recipeId,
+            observeRecipe = observeRecipeUseCase,
+            undoAddingRecipe = undoAddingRecipeToShoppingSessionUseCase,
+        )
+    }
 
     @Provides
     fun provideCreateRecipeViewModelFactory(
