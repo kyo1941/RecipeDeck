@@ -326,7 +326,7 @@ private fun AddRecipeToShoppingSessionScreenNameRequiredPreview() {
     val typed = SessionRecipeEditorUiState.startingWith(previewForm).withFormChanged {
         it.withExtraIngredientAdded().withExtraIngredientChanged(0) { ingredient -> ingredient.withQuantity(TextFieldValue("1")) }
     }
-    val rejected = checkNotNull(typed.saveRequested()?.saveRejected()) { "保存中でなければ、保存を始められるはず" }
+    val rejected = checkNotNull(typed.saveRequested()?.copy(saveStatus = SaveStatus.Idle)) { "保存中でなければ、保存を始められるはず" }
     ScreenPreview {
         AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.Editing(rejected), PreviewSessionRecipeEditorActions, onRetry = {})
     }
@@ -335,7 +335,7 @@ private fun AddRecipeToShoppingSessionScreenNameRequiredPreview() {
 @Preview
 @Composable
 private fun AddRecipeToShoppingSessionScreenFailedPreview() {
-    val failed = checkNotNull(SessionRecipeEditorUiState.startingWith(previewForm).saveRequested()?.saveFailed()) { "保存中でなければ、保存を始められるはず" }
+    val failed = checkNotNull(SessionRecipeEditorUiState.startingWith(previewForm).saveRequested()?.copy(saveStatus = SaveStatus.Failed)) { "保存中でなければ、保存を始められるはず" }
     ScreenPreview {
         AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.Editing(failed), PreviewSessionRecipeEditorActions, onRetry = {})
     }

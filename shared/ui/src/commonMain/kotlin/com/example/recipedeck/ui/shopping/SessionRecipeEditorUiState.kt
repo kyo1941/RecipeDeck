@@ -78,21 +78,11 @@ data class SessionRecipeEditorUiState(
     fun saveRequested(): SessionRecipeEditorUiState? =
         if (saveStatus == SaveStatus.Saving) null else copy(isSaveRequested = true, saveStatus = SaveStatus.Saving)
 
-    fun saveRejected(): SessionRecipeEditorUiState = afterSaving { copy(saveStatus = SaveStatus.Idle) }
-
-    fun saveFailed(): SessionRecipeEditorUiState = afterSaving { copy(saveStatus = SaveStatus.Failed) }
-
     fun closeRequested(): SessionRecipeEditorOutcome = when {
         saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
         hasUnsavedChanges -> SessionRecipeEditorOutcome.Continue(copy(isConfirmingDiscard = true))
         else -> SessionRecipeEditorOutcome.Finish
     }
-
-    fun saved(): SessionRecipeEditorOutcome =
-        if (saveStatus == SaveStatus.Saving) SessionRecipeEditorOutcome.Finish else SessionRecipeEditorOutcome.Continue(this)
-
-    private fun afterSaving(transform: SessionRecipeEditorUiState.() -> SessionRecipeEditorUiState): SessionRecipeEditorUiState =
-        if (saveStatus == SaveStatus.Saving) transform() else this
 
     companion object {
         fun startingWith(form: SessionRecipeForm) = SessionRecipeEditorUiState(form = form, initialForm = form)
