@@ -26,6 +26,7 @@ import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.navigation_back
+import com.example.recipedeck.ui.resources.recipe_add_to_shopping_list
 import com.example.recipedeck.ui.resources.recipe_draft
 import com.example.recipedeck.ui.resources.recipe_edit
 import com.example.recipedeck.ui.resources.recipe_ingredients
@@ -37,14 +38,34 @@ import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun RecipeScreenHolder(viewModel: RecipeViewModel, onBack: () -> Unit, onEditClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RecipeScreenHolder(
+    viewModel: RecipeViewModel,
+    onBack: () -> Unit,
+    onEditClick: () -> Unit,
+    onAddToShoppingListClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    RecipeScreen(uiState, onBack = onBack, onEditClick = onEditClick, onRetry = viewModel::retry, modifier = modifier)
+    RecipeScreen(
+        uiState,
+        onBack = onBack,
+        onEditClick = onEditClick,
+        onAddToShoppingListClick = onAddToShoppingListClick,
+        onRetry = viewModel::retry,
+        modifier = modifier,
+    )
 }
 
 @Composable
-fun RecipeScreen(uiState: RecipeUiState, onBack: () -> Unit, onEditClick: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun RecipeScreen(
+    uiState: RecipeUiState,
+    onBack: () -> Unit,
+    onEditClick: () -> Unit,
+    onAddToShoppingListClick: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -53,6 +74,9 @@ fun RecipeScreen(uiState: RecipeUiState, onBack: () -> Unit, onEditClick: () -> 
                 navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(Res.string.navigation_back)) } },
                 actions = {
                     if (uiState is RecipeUiState.Shown) {
+                        if (!uiState.isDraft) {
+                            TextButton(onClick = onAddToShoppingListClick) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
+                        }
                         TextButton(onClick = onEditClick) { Text(stringResource(Res.string.recipe_edit)) }
                     }
                 },
@@ -100,13 +124,24 @@ private fun SectionTitle(text: String) {
 @Preview
 @Composable
 private fun RecipeScreenShownPreview() {
+    RecipeScreenShownPreview(isDraft = false)
+}
+
+@Preview
+@Composable
+private fun RecipeScreenDraftPreview() {
+    RecipeScreenShownPreview(isDraft = true)
+}
+
+@Composable
+private fun RecipeScreenShownPreview(isDraft: Boolean) {
     ScreenPreview {
         val halfPiece = Quantity.of(1, 2)?.let { Amount(it, QuantityNotation.FRACTION, AmountUnit.PIECE) }
         val gram = Quantity.of(200)?.let { Amount(it, QuantityNotation.DECIMAL, AmountUnit.GRAM) }
         RecipeScreen(
             uiState = RecipeUiState.Shown(
                 name = "生姜焼き",
-                isDraft = true,
+                isDraft = isDraft,
                 ingredients = persistentListOf(
                     RecipeIngredientItem("豚こま肉", gram),
                     RecipeIngredientItem("玉ねぎ", halfPiece),
@@ -116,6 +151,7 @@ private fun RecipeScreenShownPreview() {
             ),
             onBack = {},
             onEditClick = {},
+            onAddToShoppingListClick = {},
             onRetry = {},
         )
     }
@@ -125,7 +161,7 @@ private fun RecipeScreenShownPreview() {
 @Composable
 private fun RecipeScreenNoLongerExistsPreview() {
     ScreenPreview {
-        RecipeScreen(RecipeUiState.NoLongerExists, onBack = {}, onEditClick = {}, onRetry = {})
+        RecipeScreen(RecipeUiState.NoLongerExists, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {})
     }
 }
 
@@ -133,6 +169,6 @@ private fun RecipeScreenNoLongerExistsPreview() {
 @Composable
 private fun RecipeScreenLoadFailedPreview() {
     ScreenPreview {
-        RecipeScreen(RecipeUiState.LoadFailed, onBack = {}, onEditClick = {}, onRetry = {})
+        RecipeScreen(RecipeUiState.LoadFailed, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {})
     }
 }

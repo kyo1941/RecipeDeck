@@ -284,9 +284,9 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
 }
 
 @Composable
-internal fun SaveFailedMessage() {
+internal fun SaveFailedMessage(message: String = stringResource(Res.string.recipe_editor_save_failed)) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(stringResource(Res.string.recipe_editor_save_failed), color = MaterialTheme.colorScheme.error)
+        Text(message, color = MaterialTheme.colorScheme.error)
         Text(stringResource(Res.string.storage_shortage_hint), color = MaterialTheme.colorScheme.error)
     }
 }

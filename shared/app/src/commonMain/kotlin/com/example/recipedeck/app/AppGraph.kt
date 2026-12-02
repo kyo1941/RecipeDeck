@@ -24,6 +24,8 @@ import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
+import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModel
+import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModelFactory
 import com.example.recipedeck.ui.shopping.ShoppingListViewModel
 import com.example.recipedeck.usecase.item.CreateItemUseCase
 import com.example.recipedeck.usecase.item.DuplicateCandidateFinder
@@ -199,6 +201,20 @@ interface AppGraph : ScreenViewModels {
             editRecipe = editRecipeUseCase,
             searchItems = searchItemsUseCase,
             leftoverEditKeeper = LeftoverRecipeEditKeeper(leftoverRecipeEditStore, LeftoverRecipeEditKey.OfRecipe(recipeId)),
+        )
+    }
+
+    @Provides
+    fun provideAddRecipeToShoppingSessionViewModelFactory(
+        observeRecipeUseCase: ObserveRecipeUseCase,
+        addRecipeToShoppingSessionUseCase: AddRecipeToShoppingSessionUseCase,
+        searchItemsUseCase: SearchItemsUseCase,
+    ): AddRecipeToShoppingSessionViewModelFactory = AddRecipeToShoppingSessionViewModelFactory { recipeId ->
+        AddRecipeToShoppingSessionViewModel(
+            recipeId = recipeId,
+            observeRecipe = observeRecipeUseCase,
+            addRecipeToShoppingSession = addRecipeToShoppingSessionUseCase,
+            searchItems = searchItemsUseCase,
         )
     }
 
