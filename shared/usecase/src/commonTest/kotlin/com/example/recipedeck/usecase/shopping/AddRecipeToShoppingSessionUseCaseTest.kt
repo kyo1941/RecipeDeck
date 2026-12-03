@@ -77,7 +77,7 @@ class AddRecipeToShoppingSessionUseCaseTest {
 
         val saved = shoppingSessionRepository.savedSessions.single()
         val sessionRecipe = saved.recipes.single()
-        assertEquals(AddRecipeToShoppingSessionResult.Added(shoppingSessionRepository.savedSessions.last().recipes.last().id, persistentListOf()), result)
+        assertEquals(persistentListOf(), assertIs<AddRecipeToShoppingSessionResult.Added>(result).matchedExistingItems)
         assertEquals(SessionState.Active, saved.state)
         assertEquals(now, saved.createdAt)
         assertEquals(mapoTofu.id, sessionRecipe.sourceRecipeId)
@@ -167,7 +167,7 @@ class AddRecipeToShoppingSessionUseCaseTest {
             shoppingSessionRepository.savedSessions.single().items.map { it.displayName.value to it.itemId },
         )
         assertEquals(listOf(greenOnion), itemRepository.savedItems)
-        assertEquals(AddRecipeToShoppingSessionResult.Added(shoppingSessionRepository.savedSessions.last().recipes.last().id, persistentListOf(greenOnion)), result)
+        assertEquals(persistentListOf(greenOnion), assertIs<AddRecipeToShoppingSessionResult.Added>(result).matchedExistingItems)
     }
 
     @Test
@@ -185,7 +185,7 @@ class AddRecipeToShoppingSessionUseCaseTest {
             ),
         )
 
-        assertEquals(AddRecipeToShoppingSessionResult.Added(shoppingSessionRepository.savedSessions.last().recipes.last().id, persistentListOf(greenOnion)), result)
+        assertEquals(persistentListOf(greenOnion), assertIs<AddRecipeToShoppingSessionResult.Added>(result).matchedExistingItems)
     }
 
     @Test
@@ -251,7 +251,7 @@ class AddRecipeToShoppingSessionUseCaseTest {
 
         val result = addRecipe(mapoTofu.id, multiplierOrFail(1), emptyList())
 
-        assertEquals(AddRecipeToShoppingSessionResult.Added(shoppingSessionRepository.savedSessions.last().recipes.last().id, persistentListOf()), result)
+        assertEquals(persistentListOf(), assertIs<AddRecipeToShoppingSessionResult.Added>(result).matchedExistingItems)
         assertEquals(emptyList(), shoppingSessionRepository.savedSessions.single().recipes.single().ingredients)
     }
 

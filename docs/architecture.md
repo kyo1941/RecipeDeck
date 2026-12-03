@@ -367,7 +367,7 @@ Item 作成 UseCase は、重複候補をいつユーザーに見せるか（入
 材料の一覧は `IngredientInput` に除外の有無を加えた形で受け取る。
 倍率の計算はこの UseCase の外（追加の画面に出す分量を作るところ）で行い、UseCase は倍率を記録として残すだけである。
 倍率の計算（`Quantity.times`）は、桁あふれすると null を返す。17-4 で、計算は domain の `Amount.times` に置き、追加の画面の入力の型から呼ぶことにした。リポジトリを読まない変換で、入力形式を引き継ぐ規則は分量が持つためである。倍率は決まった選択肢（[spec.md](spec.md#画面の構成)）から選び、数量の入力の上限と合わせて桁はあふれないので、あふれたときは掛ける前の分量を出す。
-追加のたびに Session 内の Recipe を1つ作り、同じ品目の SessionItem は使い回す。この組み立ては `ShoppingSession.withAddedRecipe` が行い、UseCase は入力の検証、Recipe の取得、名前と既存の Item との照合、保存を受け持つ。
+追加のたびに Session 内の Recipe を1つ作り、同じ品目の SessionItem は使い回す。この組み立ては `ShoppingSession.withAddedRecipe` が行い、新しい Session と一緒に、追加した Session 内の Recipe の ID を返す（17-4 で、元に戻す対象を指すために足した）。ID は操作の中で作るので、Session の中で重なることはない。UseCase は入力の検証、Recipe の取得、名前と既存の Item との照合、保存を受け持つ。
 既存の Item を選んだ材料は、Item から表示名を写す。選んだ Item が見つからなければ、何も追加せずに材料の位置を返す（今は Item の削除がないので起きない）。
 
 11 は、進行中の Session の買い物リストを返す UseCase（`ObserveShoppingListUseCase`。当時の名前は `ShowShoppingListUseCase`）を実装済み。

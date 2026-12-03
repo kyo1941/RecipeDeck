@@ -31,7 +31,7 @@ class ObserveShoppingListUseCaseTest {
             AddedRecipeIngredient(notBlankStringOrFail("長ネギ"), itemId = null, amount = null, isExcluded = false),
             AddedRecipeIngredient(notBlankStringOrFail("豆腐"), itemId = null, amount = null, isExcluded = false),
         ),
-    )
+    ).session
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun TestScope.collectedResults(): List<ObserveShoppingListResult> {
@@ -96,7 +96,7 @@ class ObserveShoppingListUseCaseTest {
             recipeName = notBlankStringOrFail("炒飯"),
             multiplier = multiplierOrFail(1),
             ingredients = listOf(AddedRecipeIngredient(notBlankStringOrFail("卵"), itemId = null, amount = null, isExcluded = false)),
-        )
+        ).session
 
         shoppingSessionRepository.save(withFriedRice)
 

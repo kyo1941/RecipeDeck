@@ -91,9 +91,9 @@ fun AddRecipeToShoppingSessionUseCase(
             is Outcome.Failure -> return found.error.toAddRecipeToShoppingSessionResult()
         }
 
-        val updatedSession = session.withAddedRecipe(recipe.id, recipe.name, multiplier, addedIngredients)
-        return when (val saved = shoppingSessionRepository.save(updatedSession)) {
-            is Outcome.Success -> AddRecipeToShoppingSessionResult.Added(updatedSession.recipes.last().id, matchedExistingItems.toImmutableList())
+        val addition = session.withAddedRecipe(recipe.id, recipe.name, multiplier, addedIngredients)
+        return when (val saved = shoppingSessionRepository.save(addition.session)) {
+            is Outcome.Success -> AddRecipeToShoppingSessionResult.Added(addition.sessionRecipeId, matchedExistingItems.toImmutableList())
             is Outcome.Failure -> saved.error.toAddRecipeToShoppingSessionResult()
         }
     }

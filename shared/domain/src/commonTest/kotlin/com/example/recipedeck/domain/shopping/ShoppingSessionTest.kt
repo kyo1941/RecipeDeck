@@ -40,7 +40,7 @@ class ShoppingSessionTest {
     ) = AddedRecipeIngredient(displayName, itemId, amount, isExcluded)
 
     private fun ShoppingSession.withAddedMapoTofu(vararg ingredients: AddedRecipeIngredient) =
-        withAddedRecipe(mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), ingredients.toList())
+        withAddedRecipe(mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), ingredients.toList()).session
 
     private fun sourceOf(id: String, item: SessionItem) = SessionRecipeIngredient(ShoppingListItemSourceId(id), item.id, onePiece, isExcluded = false)
 
@@ -79,6 +79,16 @@ class ShoppingSessionTest {
         assertEquals(item.id, recipeIngredient.sessionItemId)
         assertEquals(onePiece, recipeIngredient.amount)
         assertFalse(recipeIngredient.isExcluded)
+    }
+
+    @Test
+    fun Recipeを足すと足したSession内のRecipeのIDを返す() {
+        val first = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+
+        val addition = first.withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
+
+        val added = addition.session.recipes.single { it.sourceRecipeId == friedRice }
+        assertEquals(added.id, addition.sessionRecipeId)
     }
 
     @Test
@@ -157,7 +167,7 @@ class ShoppingSessionTest {
         val halfPiece = Amount(quantityOrFail(1, 2), QuantityNotation.FRACTION, AmountUnit.PIECE)
         val session = ShoppingSession.create(createdAt)
             .withAddedMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang, amount = null))
-            .withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId, amount = halfPiece)))
+            .withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId, amount = halfPiece))).session
 
         val (mapoTofuGreenOnion, mapoTofuDoubanjiang) = session.recipes[0].ingredients.map { it.id }
         val friedRiceGreenOnion = session.recipes[1].ingredients.single().id

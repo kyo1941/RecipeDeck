@@ -25,7 +25,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
         AddedRecipeIngredient(displayName, itemId = null, amount = null, isExcluded = isExcluded)
 
     private fun ShoppingSession.withAddedRecipe(recipeName: String, vararg ingredients: AddedRecipeIngredient) =
-        withAddedRecipe(RecipeId("recipe-$recipeName"), notBlankStringOrFail(recipeName), multiplierOrFail(1), ingredients.toList())
+        withAddedRecipe(RecipeId("recipe-$recipeName"), notBlankStringOrFail(recipeName), multiplierOrFail(1), ingredients.toList()).session
 
     private fun savedSession(build: ShoppingSession.() -> ShoppingSession): ShoppingSession =
         ShoppingSession.create(Instant.parse("2026-10-14T10:00:00Z")).build().also { shoppingSessionRepository.savedSessions += it }
