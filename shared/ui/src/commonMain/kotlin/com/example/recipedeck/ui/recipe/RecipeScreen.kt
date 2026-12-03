@@ -26,6 +26,7 @@ import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
@@ -43,6 +44,7 @@ import com.example.recipedeck.ui.resources.recipe_memo
 import com.example.recipedeck.ui.resources.recipe_no_ingredients
 import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -75,7 +77,7 @@ fun RecipeScreen(
     onAddToShoppingListClick: () -> Unit,
     onRetry: () -> Unit,
     onUndoAddition: () -> Unit,
-    onUndoTargetClear: () -> Unit,
+    onUndoTargetClear: (SessionRecipeId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -84,9 +86,15 @@ fun RecipeScreen(
     val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
     LaunchedEffect(undoTarget) {
         if (undoTarget == null) return@LaunchedEffect
-        when (snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
-            SnackbarResult.ActionPerformed -> onUndoAddition()
-            SnackbarResult.Dismissed -> onUndoTargetClear()
+        try {
+            when (snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
+                SnackbarResult.ActionPerformed -> onUndoAddition()
+                SnackbarResult.Dismissed -> onUndoTargetClear(undoTarget)
+            }
+        } catch (e: CancellationException) {
+            // 画面を離れると Snackbar ごとなくなり結果が返らないので、戻ったときに出し直さないよう、ここで対象を空にする。
+            onUndoTargetClear(undoTarget)
+            throw e
         }
     }
     Scaffold(

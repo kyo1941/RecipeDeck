@@ -169,8 +169,21 @@ class RecipeViewModelTest {
         undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
         assertEquals(SessionRecipeId("session-recipe-1"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
 
-        viewModel.clearUndoTarget()
+        viewModel.clearUndoTarget(SessionRecipeId("session-recipe-1"))
         assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
+    }
+
+    @Test
+    fun 前の元に戻す対象を空にしても後から来た対象は残す() = runTest {
+        val undoableRecipeAdditions = UndoableRecipeAdditions()
+        val viewModel = RecipeViewModel(recipeId = RecipeId("recipe-1"), observeRecipe = { flowOf(found()) }, undoAddingRecipe = {}, undoableRecipeAdditions = undoableRecipeAdditions)
+        subscribe(viewModel)
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-2")))
+
+        viewModel.clearUndoTarget(SessionRecipeId("session-recipe-1"))
+
+        assertEquals(SessionRecipeId("session-recipe-2"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
     }
 
     @Test
