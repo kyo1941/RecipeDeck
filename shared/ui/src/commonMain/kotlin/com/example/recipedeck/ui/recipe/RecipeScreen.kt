@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,7 +27,6 @@ import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
-import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
@@ -44,7 +44,6 @@ import com.example.recipedeck.ui.resources.recipe_memo
 import com.example.recipedeck.ui.resources.recipe_no_ingredients
 import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -57,6 +56,9 @@ fun RecipeScreenHolder(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.clearUndoTarget() }
+    }
     RecipeScreen(
         uiState,
         onBack = onBack,
@@ -77,7 +79,7 @@ fun RecipeScreen(
     onAddToShoppingListClick: () -> Unit,
     onRetry: () -> Unit,
     onUndoAddition: () -> Unit,
-    onUndoTargetClear: (SessionRecipeId) -> Unit,
+    onUndoTargetClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -86,15 +88,9 @@ fun RecipeScreen(
     val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
     LaunchedEffect(undoTarget) {
         if (undoTarget == null) return@LaunchedEffect
-        try {
-            when (snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
-                SnackbarResult.ActionPerformed -> onUndoAddition()
-                SnackbarResult.Dismissed -> onUndoTargetClear(undoTarget)
-            }
-        } catch (e: CancellationException) {
-            // 画面を離れると Snackbar ごとなくなり結果が返らないので、戻ったときに出し直さないよう、ここで対象を空にする。
-            onUndoTargetClear(undoTarget)
-            throw e
+        when (snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
+            SnackbarResult.ActionPerformed -> onUndoAddition()
+            SnackbarResult.Dismissed -> onUndoTargetClear()
         }
     }
     Scaffold(
