@@ -9,6 +9,7 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
+import com.example.recipedeck.ui.shopping.ShoppingSessionAdditions
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -28,6 +30,7 @@ class RecipeViewModel(
     recipeId: RecipeId,
     observeRecipe: ObserveRecipeUseCase,
     private val undoAddingRecipe: UndoAddingRecipeToShoppingSessionUseCase,
+    shoppingSessionAdditions: ShoppingSessionAdditions,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val addedToShoppingList = MutableStateFlow<SessionRecipeId?>(null)
@@ -40,12 +43,16 @@ class RecipeViewModel(
         .combine(addedToShoppingList) { result, added -> result.toUiState(added) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeUiState.Loading)
 
-    fun retry() {
-        retryRequests.tryEmit(Unit)
+    init {
+        viewModelScope.launch {
+            shoppingSessionAdditions.added
+                .filter { it.recipeId == recipeId }
+                .collect { addedToShoppingList.value = it.sessionRecipeId }
+        }
     }
 
-    fun showAddedToShoppingList(sessionRecipeId: SessionRecipeId) {
-        addedToShoppingList.value = sessionRecipeId
+    fun retry() {
+        retryRequests.tryEmit(Unit)
     }
 
     fun dismissAddedToShoppingList() {

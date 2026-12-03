@@ -26,7 +26,6 @@ import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
-import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
@@ -52,18 +51,10 @@ fun RecipeScreenHolder(
     onBack: () -> Unit,
     onEditClick: () -> Unit,
     onAddToShoppingListClick: () -> Unit,
-    addedToShoppingList: SessionRecipeId?,
-    onAddedToShoppingListTaken: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(addedToShoppingList) {
-        if (addedToShoppingList != null) {
-            viewModel.showAddedToShoppingList(addedToShoppingList)
-            onAddedToShoppingListTaken()
-        }
-    }
     RecipeScreen(
         uiState,
         onBack = onBack,

@@ -27,6 +27,7 @@ import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModel
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModelFactory
 import com.example.recipedeck.ui.shopping.ShoppingListViewModel
+import com.example.recipedeck.ui.shopping.ShoppingSessionAdditions
 import com.example.recipedeck.usecase.item.CreateItemUseCase
 import com.example.recipedeck.usecase.item.DuplicateCandidateFinder
 import com.example.recipedeck.usecase.item.FindDuplicateCandidatesUseCase
@@ -93,6 +94,10 @@ interface AppGraph : ScreenViewModels {
 
     @Provides
     fun provideClock(): Clock = Clock.System
+
+    @SingleIn(AppScope::class)
+    @Provides
+    fun provideShoppingSessionAdditions(): ShoppingSessionAdditions = ShoppingSessionAdditions()
 
     /**
      * TODO: AI の具象ができるまでは、候補を出さない Finder を渡している。
@@ -174,11 +179,13 @@ interface AppGraph : ScreenViewModels {
     fun provideRecipeViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
         undoAddingRecipeToShoppingSessionUseCase: UndoAddingRecipeToShoppingSessionUseCase,
+        shoppingSessionAdditions: ShoppingSessionAdditions,
     ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
         RecipeViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
             undoAddingRecipe = undoAddingRecipeToShoppingSessionUseCase,
+            shoppingSessionAdditions = shoppingSessionAdditions,
         )
     }
 
@@ -217,12 +224,14 @@ interface AppGraph : ScreenViewModels {
         observeRecipeUseCase: ObserveRecipeUseCase,
         addRecipeToShoppingSessionUseCase: AddRecipeToShoppingSessionUseCase,
         searchItemsUseCase: SearchItemsUseCase,
+        shoppingSessionAdditions: ShoppingSessionAdditions,
     ): AddRecipeToShoppingSessionViewModelFactory = AddRecipeToShoppingSessionViewModelFactory { recipeId ->
         AddRecipeToShoppingSessionViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
             addRecipeToShoppingSession = addRecipeToShoppingSessionUseCase,
             searchItems = searchItemsUseCase,
+            additions = shoppingSessionAdditions,
         )
     }
 

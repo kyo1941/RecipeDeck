@@ -10,7 +10,6 @@ import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.domain.recipe.RecipeId
-import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.usecase.item.SearchItemsResult
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -33,6 +32,7 @@ class AddRecipeToShoppingSessionViewModel(
     private val observeRecipe: ObserveRecipeUseCase,
     private val addRecipeToShoppingSession: AddRecipeToShoppingSessionUseCase,
     private val searchItems: SearchItemsUseCase,
+    private val additions: ShoppingSessionAdditions,
 ) : ViewModel(), SessionRecipeEditorActions {
     private val _uiState = MutableStateFlow<AddRecipeToShoppingSessionUiState>(AddRecipeToShoppingSessionUiState.Loading)
     val uiState: StateFlow<AddRecipeToShoppingSessionUiState> = _uiState.asStateFlow()
@@ -85,10 +85,10 @@ class AddRecipeToShoppingSessionViewModel(
         _uiState.value = AddRecipeToShoppingSessionUiState.Editing(saving)
         viewModelScope.launch {
             when (val result = addRecipeToShoppingSession(recipeId, saving.form.multiplier, saving.form.toInputs())) {
-                is AddRecipeToShoppingSessionResult.Added -> applyOutcome(
-                    transform = { it.saved() },
-                    finished = AddRecipeToShoppingSessionUiState.Added(result.sessionRecipeId),
-                )
+                is AddRecipeToShoppingSessionResult.Added -> {
+                    additions.notifyAdded(ShoppingSessionAddition(recipeId, result.sessionRecipeId))
+                    applyOutcome(transform = { it.saved() }, finished = AddRecipeToShoppingSessionUiState.Closed)
+                }
                 is AddRecipeToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 AddRecipeToShoppingSessionResult.RecipeNoLongerExists ->
                     if (currentEditor()?.saveStatus == SaveStatus.Saving) _uiState.value = AddRecipeToShoppingSessionUiState.NoLongerExists
@@ -174,5 +174,4 @@ sealed interface AddRecipeToShoppingSessionUiState {
     data object NoLongerExists : AddRecipeToShoppingSessionUiState
     data class Editing(val editor: SessionRecipeEditorUiState) : AddRecipeToShoppingSessionUiState
     data object Closed : AddRecipeToShoppingSessionUiState
-    data class Added(val sessionRecipeId: SessionRecipeId) : AddRecipeToShoppingSessionUiState
 }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -77,6 +78,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     )
     private val addedSessionRecipeId = SessionRecipeId("session-recipe-1")
 
+    private val additions = ShoppingSessionAdditions()
     private var addCount = 0
     private var addedMultiplier: Multiplier? = null
     private var addedIngredients: List<SessionIngredientInput>? = null
@@ -97,6 +99,7 @@ class AddRecipeToShoppingSessionViewModelTest {
             result()
         },
         searchItems = searchItems,
+        additions = additions,
     )
 
     private val AddRecipeToShoppingSessionViewModel.editor: SessionRecipeEditorUiState
@@ -133,7 +136,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 倍率と材料の最終形を渡し追加できたら追加したSession内のRecipeを持って抜ける() = runTest {
+    fun 倍率と材料の最終形を渡し追加できたら閉じる() = runTest {
         val viewModel = viewModel()
         viewModel.selectMultiplier(multiplier(2))
         val porkKey = viewModel.editor.form.recipeIngredients.last().key
@@ -153,7 +156,18 @@ class AddRecipeToShoppingSessionViewModelTest {
             ),
             addedIngredients,
         )
-        assertEquals(AddRecipeToShoppingSessionUiState.Added(addedSessionRecipeId), viewModel.uiState.value)
+        assertEquals(AddRecipeToShoppingSessionUiState.Closed, viewModel.uiState.value)
+    }
+
+    @Test
+    fun 追加できたら追加したRecipeとSession内のRecipeを流す() = runTest {
+        val received = mutableListOf<ShoppingSessionAddition>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { additions.added.collect { received += it } }
+        val viewModel = viewModel()
+
+        viewModel.save()
+
+        assertEquals(listOf(ShoppingSessionAddition(mapoTofu.recipe.id, addedSessionRecipeId)), received)
     }
 
     @Test

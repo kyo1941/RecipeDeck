@@ -45,7 +45,6 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
-import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
@@ -79,17 +78,12 @@ import org.jetbrains.compose.resources.stringResource
 fun AddRecipeToShoppingSessionScreenHolder(
     viewModel: AddRecipeToShoppingSessionViewModel,
     onClosed: () -> Unit,
-    onAdded: (SessionRecipeId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState) {
-        when (val state = uiState) {
-            AddRecipeToShoppingSessionUiState.Closed -> onClosed()
-            is AddRecipeToShoppingSessionUiState.Added -> onAdded(state.sessionRecipeId)
-            else -> Unit
-        }
+        if (uiState == AddRecipeToShoppingSessionUiState.Closed) onClosed()
     }
     AddRecipeToShoppingSessionScreen(uiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
 }
@@ -122,7 +116,7 @@ fun AddRecipeToShoppingSessionScreen(
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (uiState) {
-            AddRecipeToShoppingSessionUiState.Loading, AddRecipeToShoppingSessionUiState.Closed, is AddRecipeToShoppingSessionUiState.Added ->
+            AddRecipeToShoppingSessionUiState.Loading, AddRecipeToShoppingSessionUiState.Closed ->
                 CenteredContent(contentModifier) { CircularProgressIndicator() }
             AddRecipeToShoppingSessionUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
             AddRecipeToShoppingSessionUiState.NoLongerExists -> CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
