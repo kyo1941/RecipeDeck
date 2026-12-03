@@ -188,6 +188,23 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    fun 手で打てない桁の数量は単位だけを変えても倍率を掛けた値のまま渡す() = runTest {
+        val eighth = Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)
+        val viewModel = viewModel(
+            recipe = mapoTofu.copy(ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(tofu, eighth))),
+        )
+        viewModel.selectMultiplier(multiplier(1, 4))
+
+        viewModel.changeRecipeIngredientUnit(viewModel.editor.form.recipeIngredients.single().key, AmountUnit.KILOGRAM)
+        viewModel.save()
+
+        val ingredient = addedIngredients?.single()?.ingredient
+        assertEquals(quantity(1, 32), ingredient?.quantity)
+        assertEquals(QuantityNotation.DECIMAL, ingredient?.notation)
+        assertEquals(AmountUnit.KILOGRAM, ingredient?.unit)
+    }
+
+    @Test
     fun 手で直した数量は打った値で渡す() = runTest {
         val viewModel = viewModel()
         viewModel.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("3"))

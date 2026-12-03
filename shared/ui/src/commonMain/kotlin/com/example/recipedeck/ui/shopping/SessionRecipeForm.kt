@@ -76,7 +76,7 @@ data class RecipeIngredientForm private constructor(
 
     fun toInput(): SessionIngredientInput {
         val typed = ingredient.toInput()
-        val input = if (scaledAmount != null && ingredient.hasAmount(scaledAmount)) {
+        val input = if (scaledAmount != null && ingredient.showsQuantityOf(scaledAmount)) {
             typed.copy(quantity = scaledAmount.quantity, notation = scaledAmount.notation)
         } else {
             typed
@@ -103,5 +103,5 @@ private fun IngredientForm.withAmount(amount: Amount?): IngredientForm {
     return copy(quantity = TextFieldValue(text, TextRange(text.length)), unit = amount?.unit)
 }
 
-private fun IngredientForm.hasAmount(amount: Amount): Boolean =
-    unit == amount.unit && quantity.text == amount.quantity.editableText(amount.notation)
+private fun IngredientForm.showsQuantityOf(amount: Amount): Boolean =
+    quantity.text == amount.quantity.editableText(amount.notation)
