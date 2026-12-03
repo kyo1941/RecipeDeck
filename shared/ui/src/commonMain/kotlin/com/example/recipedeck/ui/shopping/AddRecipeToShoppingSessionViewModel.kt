@@ -32,7 +32,7 @@ class AddRecipeToShoppingSessionViewModel(
     private val observeRecipe: ObserveRecipeUseCase,
     private val addRecipeToShoppingSession: AddRecipeToShoppingSessionUseCase,
     private val searchItems: SearchItemsUseCase,
-    private val additions: ShoppingSessionAdditions,
+    private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel(), SessionRecipeEditorActions {
     private val _uiState = MutableStateFlow<AddRecipeToShoppingSessionUiState>(AddRecipeToShoppingSessionUiState.Loading)
     val uiState: StateFlow<AddRecipeToShoppingSessionUiState> = _uiState.asStateFlow()
@@ -86,7 +86,7 @@ class AddRecipeToShoppingSessionViewModel(
         viewModelScope.launch {
             when (val result = addRecipeToShoppingSession(recipeId, saving.form.multiplier, saving.form.toInputs())) {
                 is AddRecipeToShoppingSessionResult.Added -> {
-                    additions.notifyAdded(ShoppingSessionAddition(recipeId, result.sessionRecipeId))
+                    undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(recipeId, result.sessionRecipeId))
                     applyOutcome(transform = { it.saved() }, finished = AddRecipeToShoppingSessionUiState.Closed)
                 }
                 is AddRecipeToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }

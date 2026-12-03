@@ -27,7 +27,7 @@ import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModel
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModelFactory
 import com.example.recipedeck.ui.shopping.ShoppingListViewModel
-import com.example.recipedeck.ui.shopping.ShoppingSessionAdditions
+import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.item.CreateItemUseCase
 import com.example.recipedeck.usecase.item.DuplicateCandidateFinder
 import com.example.recipedeck.usecase.item.FindDuplicateCandidatesUseCase
@@ -97,7 +97,7 @@ interface AppGraph : ScreenViewModels {
 
     @SingleIn(AppScope::class)
     @Provides
-    fun provideShoppingSessionAdditions(): ShoppingSessionAdditions = ShoppingSessionAdditions()
+    fun provideUndoableRecipeAdditions(): UndoableRecipeAdditions = UndoableRecipeAdditions()
 
     /**
      * TODO: AI の具象ができるまでは、候補を出さない Finder を渡している。
@@ -179,13 +179,13 @@ interface AppGraph : ScreenViewModels {
     fun provideRecipeViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
         undoAddingRecipeToShoppingSessionUseCase: UndoAddingRecipeToShoppingSessionUseCase,
-        shoppingSessionAdditions: ShoppingSessionAdditions,
+        undoableRecipeAdditions: UndoableRecipeAdditions,
     ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
         RecipeViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
             undoAddingRecipe = undoAddingRecipeToShoppingSessionUseCase,
-            shoppingSessionAdditions = shoppingSessionAdditions,
+            undoableRecipeAdditions = undoableRecipeAdditions,
         )
     }
 
@@ -224,14 +224,14 @@ interface AppGraph : ScreenViewModels {
         observeRecipeUseCase: ObserveRecipeUseCase,
         addRecipeToShoppingSessionUseCase: AddRecipeToShoppingSessionUseCase,
         searchItemsUseCase: SearchItemsUseCase,
-        shoppingSessionAdditions: ShoppingSessionAdditions,
+        undoableRecipeAdditions: UndoableRecipeAdditions,
     ): AddRecipeToShoppingSessionViewModelFactory = AddRecipeToShoppingSessionViewModelFactory { recipeId ->
         AddRecipeToShoppingSessionViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
             addRecipeToShoppingSession = addRecipeToShoppingSessionUseCase,
             searchItems = searchItemsUseCase,
-            additions = shoppingSessionAdditions,
+            undoableRecipeAdditions = undoableRecipeAdditions,
         )
     }
 

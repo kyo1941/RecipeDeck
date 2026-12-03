@@ -78,7 +78,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     )
     private val addedSessionRecipeId = SessionRecipeId("session-recipe-1")
 
-    private val additions = ShoppingSessionAdditions()
+    private val undoableRecipeAdditions = UndoableRecipeAdditions()
     private var addCount = 0
     private var addedMultiplier: Multiplier? = null
     private var addedIngredients: List<SessionIngredientInput>? = null
@@ -99,7 +99,7 @@ class AddRecipeToShoppingSessionViewModelTest {
             result()
         },
         searchItems = searchItems,
-        additions = additions,
+        undoableRecipeAdditions = undoableRecipeAdditions,
     )
 
     private val AddRecipeToShoppingSessionViewModel.editor: SessionRecipeEditorUiState
@@ -161,13 +161,13 @@ class AddRecipeToShoppingSessionViewModelTest {
 
     @Test
     fun 追加できたら追加したRecipeとSession内のRecipeを流す() = runTest {
-        val received = mutableListOf<ShoppingSessionAddition>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { additions.added.collect { received += it } }
+        val received = mutableListOf<UndoableRecipeAddition>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { undoableRecipeAdditions.added.collect { received += it } }
         val viewModel = viewModel()
 
         viewModel.save()
 
-        assertEquals(listOf(ShoppingSessionAddition(mapoTofu.recipe.id, addedSessionRecipeId)), received)
+        assertEquals(listOf(UndoableRecipeAddition(mapoTofu.recipe.id, addedSessionRecipeId)), received)
     }
 
     @Test

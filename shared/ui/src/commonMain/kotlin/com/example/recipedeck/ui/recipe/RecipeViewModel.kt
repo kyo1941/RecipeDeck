@@ -9,7 +9,7 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
-import com.example.recipedeck.ui.shopping.ShoppingSessionAdditions
+import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -30,7 +30,7 @@ class RecipeViewModel(
     recipeId: RecipeId,
     observeRecipe: ObserveRecipeUseCase,
     private val undoAddingRecipe: UndoAddingRecipeToShoppingSessionUseCase,
-    shoppingSessionAdditions: ShoppingSessionAdditions,
+    undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val addedToShoppingList = MutableStateFlow<SessionRecipeId?>(null)
@@ -45,7 +45,7 @@ class RecipeViewModel(
 
     init {
         viewModelScope.launch {
-            shoppingSessionAdditions.added
+            undoableRecipeAdditions.added
                 .filter { it.recipeId == recipeId }
                 .collect { addedToShoppingList.value = it.sessionRecipeId }
         }
