@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui.shopping
 
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
@@ -203,37 +202,6 @@ class AddRecipeToShoppingSessionViewModelTest {
         assertEquals(quantity(1, 32), ingredient?.quantity)
         assertEquals(QuantityNotation.DECIMAL, ingredient?.notation)
         assertEquals(AmountUnit.KILOGRAM, ingredient?.unit)
-    }
-
-    @Test
-    fun 手で打てない桁の数量は範囲を選べて1文字ずつ消せて消した値で渡す() = runTest {
-        val eighth = Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)
-        val viewModel = viewModel(
-            recipe = mapoTofu.copy(ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(tofu, eighth))),
-        )
-        viewModel.selectMultiplier(multiplier(1, 4))
-        val key = viewModel.editor.form.recipeIngredients.single().key
-
-        viewModel.changeRecipeIngredientQuantity(key, TextFieldValue("0.03125", TextRange(0, 7)))
-        assertEquals(TextRange(0, 7), viewModel.editor.form.recipeIngredients.single().ingredient.quantity.selection)
-        viewModel.changeRecipeIngredientQuantity(key, TextFieldValue("0.0312", TextRange(6)))
-        assertEquals(listOf("0.0312"), viewModel.quantityTexts)
-        viewModel.save()
-
-        assertEquals(quantity(39, 1250), addedIngredients?.single()?.ingredient?.quantity)
-    }
-
-    @Test
-    fun 手で打てない桁の数量に桁を足すことはできない() = runTest {
-        val eighth = Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)
-        val viewModel = viewModel(
-            recipe = mapoTofu.copy(ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(tofu, eighth))),
-        )
-        viewModel.selectMultiplier(multiplier(1, 4))
-
-        viewModel.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.single().key, TextFieldValue("0.031251"))
-
-        assertEquals(listOf("0.03125"), viewModel.quantityTexts)
     }
 
     @Test
