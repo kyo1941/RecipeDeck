@@ -7,7 +7,6 @@ import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
-import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.EditRecipeResult
 import com.example.recipedeck.usecase.recipe.EditRecipeUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -24,11 +23,9 @@ class EditRecipeViewModel(
     private val recipeId: RecipeId,
     private val observeRecipe: ObserveRecipeUseCase,
     private val editRecipe: EditRecipeUseCase,
-    searchItems: SearchItemsUseCase,
+    private val itemCandidateSearcher: ItemCandidateSearcher,
     private val leftoverEditKeeper: LeftoverRecipeEditKeeper,
 ) : ViewModel(), RecipeEditorActions {
-    private val itemCandidateSearcher = ItemCandidateSearcher(searchItems)
-
     private val _uiState = MutableStateFlow<EditRecipeUiState>(EditRecipeUiState.Loading)
     val uiState: StateFlow<EditRecipeUiState> = _uiState.asStateFlow()
 

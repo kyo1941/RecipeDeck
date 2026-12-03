@@ -18,6 +18,7 @@ import com.example.recipedeck.ui.recipe.CreateRecipeViewModel
 import com.example.recipedeck.ui.recipe.CreateRecipeViewModelFactory
 import com.example.recipedeck.ui.recipe.EditRecipeViewModel
 import com.example.recipedeck.ui.recipe.EditRecipeViewModelFactory
+import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKeeper
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
@@ -190,14 +191,18 @@ interface AppGraph : ScreenViewModels {
     }
 
     @Provides
+    fun provideItemCandidateSearcher(searchItemsUseCase: SearchItemsUseCase): ItemCandidateSearcher =
+        ItemCandidateSearcher(searchItemsUseCase)
+
+    @Provides
     fun provideCreateRecipeViewModelFactory(
         createRecipeUseCase: CreateRecipeUseCase,
-        searchItemsUseCase: SearchItemsUseCase,
+        itemCandidateSearcher: ItemCandidateSearcher,
         leftoverRecipeEditStore: LeftoverRecipeEditStore,
     ): CreateRecipeViewModelFactory = CreateRecipeViewModelFactory { resumesLeftover ->
         CreateRecipeViewModel(
             createRecipe = createRecipeUseCase,
-            searchItems = searchItemsUseCase,
+            itemCandidateSearcher = itemCandidateSearcher,
             leftoverEditKeeper = LeftoverRecipeEditKeeper(leftoverRecipeEditStore, LeftoverRecipeEditKey.NewRecipe),
             resumesLeftover = resumesLeftover,
         )
@@ -207,14 +212,14 @@ interface AppGraph : ScreenViewModels {
     fun provideEditRecipeViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
         editRecipeUseCase: EditRecipeUseCase,
-        searchItemsUseCase: SearchItemsUseCase,
+        itemCandidateSearcher: ItemCandidateSearcher,
         leftoverRecipeEditStore: LeftoverRecipeEditStore,
     ): EditRecipeViewModelFactory = EditRecipeViewModelFactory { recipeId ->
         EditRecipeViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
             editRecipe = editRecipeUseCase,
-            searchItems = searchItemsUseCase,
+            itemCandidateSearcher = itemCandidateSearcher,
             leftoverEditKeeper = LeftoverRecipeEditKeeper(leftoverRecipeEditStore, LeftoverRecipeEditKey.OfRecipe(recipeId)),
         )
     }
@@ -223,14 +228,14 @@ interface AppGraph : ScreenViewModels {
     fun provideAddRecipeToShoppingSessionViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
         addRecipeToShoppingSessionUseCase: AddRecipeToShoppingSessionUseCase,
-        searchItemsUseCase: SearchItemsUseCase,
+        itemCandidateSearcher: ItemCandidateSearcher,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): AddRecipeToShoppingSessionViewModelFactory = AddRecipeToShoppingSessionViewModelFactory { recipeId ->
         AddRecipeToShoppingSessionViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
             addRecipeToShoppingSession = addRecipeToShoppingSessionUseCase,
-            searchItems = searchItemsUseCase,
+            itemCandidateSearcher = itemCandidateSearcher,
             undoableRecipeAdditions = undoableRecipeAdditions,
         )
     }

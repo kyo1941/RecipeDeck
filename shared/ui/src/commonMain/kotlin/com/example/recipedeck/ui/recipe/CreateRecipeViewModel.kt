@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
-import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.CreateRecipeResult
 import com.example.recipedeck.usecase.recipe.CreateRecipeUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,12 +17,10 @@ import kotlinx.coroutines.launch
 
 class CreateRecipeViewModel(
     private val createRecipe: CreateRecipeUseCase,
-    searchItems: SearchItemsUseCase,
+    private val itemCandidateSearcher: ItemCandidateSearcher,
     private val leftoverEditKeeper: LeftoverRecipeEditKeeper,
     private val resumesLeftover: Boolean,
 ) : ViewModel(), RecipeEditorActions {
-    private val itemCandidateSearcher = ItemCandidateSearcher(searchItems)
-
     private val _uiState = MutableStateFlow<CreateRecipeUiState>(CreateRecipeUiState.Loading)
     val uiState: StateFlow<CreateRecipeUiState> = _uiState.asStateFlow()
 

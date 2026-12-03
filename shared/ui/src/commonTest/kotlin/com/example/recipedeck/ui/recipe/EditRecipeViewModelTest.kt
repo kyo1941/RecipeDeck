@@ -81,7 +81,7 @@ class EditRecipeViewModelTest {
             editedIngredients = ingredients
             result
         },
-        searchItems = searchItems,
+        itemCandidateSearcher = ItemCandidateSearcher(searchItems),
         leftoverEditKeeper = LeftoverRecipeEditKeeper(leftoverEdits, leftoverKey),
     )
 

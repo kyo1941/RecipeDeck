@@ -14,6 +14,7 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
+import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
@@ -98,7 +99,7 @@ class AddRecipeToShoppingSessionViewModelTest {
             addedIngredients = ingredients
             result()
         },
-        searchItems = searchItems,
+        itemCandidateSearcher = ItemCandidateSearcher(searchItems),
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
 

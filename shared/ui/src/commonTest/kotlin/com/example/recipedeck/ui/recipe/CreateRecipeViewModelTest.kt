@@ -78,7 +78,7 @@ class CreateRecipeViewModelTest {
             created = CreatedRecipe(name, status, memo, ingredients)
             result()
         },
-        searchItems = searchItems,
+        itemCandidateSearcher = ItemCandidateSearcher(searchItems),
         leftoverEditKeeper = LeftoverRecipeEditKeeper(leftoverEdits, LeftoverRecipeEditKey.NewRecipe),
         resumesLeftover = resumesLeftover,
     )
@@ -94,7 +94,7 @@ class CreateRecipeViewModelTest {
         }
         return CreateRecipeViewModel(
             createRecipe = { _, _, _, _ -> CreateRecipeResult.Created(RecipeId("new"), persistentListOf()) },
-            searchItems = { SearchItemsResult.Found(persistentListOf()) },
+            itemCandidateSearcher = ItemCandidateSearcher { SearchItemsResult.Found(persistentListOf()) },
             leftoverEditKeeper = LeftoverRecipeEditKeeper(slowStore, LeftoverRecipeEditKey.NewRecipe),
             resumesLeftover = false,
         )

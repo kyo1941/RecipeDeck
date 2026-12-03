@@ -11,7 +11,6 @@ import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.domain.recipe.RecipeId
-import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionResult
@@ -28,11 +27,9 @@ class AddRecipeToShoppingSessionViewModel(
     private val recipeId: RecipeId,
     private val observeRecipe: ObserveRecipeUseCase,
     private val addRecipeToShoppingSession: AddRecipeToShoppingSessionUseCase,
-    searchItems: SearchItemsUseCase,
+    private val itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel(), SessionRecipeEditorActions {
-    private val itemCandidateSearcher = ItemCandidateSearcher(searchItems)
-
     private val _uiState = MutableStateFlow<AddRecipeToShoppingSessionUiState>(AddRecipeToShoppingSessionUiState.Loading)
     val uiState: StateFlow<AddRecipeToShoppingSessionUiState> = _uiState.asStateFlow()
 
