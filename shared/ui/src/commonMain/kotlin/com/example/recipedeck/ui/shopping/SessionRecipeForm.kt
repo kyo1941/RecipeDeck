@@ -66,7 +66,6 @@ data class RecipeIngredientForm private constructor(
     private val scaledAmount: Amount?,
 ) {
     fun scaled(multiplier: Multiplier): RecipeIngredientForm {
-        // 数量は4桁まで、倍率は4倍までしか選べないので、桁はあふれない。あふれたら、掛ける前の分量を出す。
         val scaled = recipeAmount?.let { it.times(multiplier) ?: it }
         return copy(ingredient = ingredient.withAmount(scaled), scaledAmount = scaled)
     }
