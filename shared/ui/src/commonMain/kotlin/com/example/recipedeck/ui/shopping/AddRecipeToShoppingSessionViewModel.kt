@@ -8,20 +8,17 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.ui.recipe.FoundItems
+import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.domain.recipe.RecipeId
-import com.example.recipedeck.usecase.item.SearchItemsResult
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionResult
 import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionUseCase
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -31,9 +28,11 @@ class AddRecipeToShoppingSessionViewModel(
     private val recipeId: RecipeId,
     private val observeRecipe: ObserveRecipeUseCase,
     private val addRecipeToShoppingSession: AddRecipeToShoppingSessionUseCase,
-    private val searchItems: SearchItemsUseCase,
+    searchItems: SearchItemsUseCase,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel(), SessionRecipeEditorActions {
+    private val itemCandidateSearcher = ItemCandidateSearcher(searchItems)
+
     private val _uiState = MutableStateFlow<AddRecipeToShoppingSessionUiState>(AddRecipeToShoppingSessionUiState.Loading)
     val uiState: StateFlow<AddRecipeToShoppingSessionUiState> = _uiState.asStateFlow()
 
@@ -41,7 +40,9 @@ class AddRecipeToShoppingSessionViewModel(
 
     init {
         viewModelScope.launch { load() }
-        viewModelScope.launch { searchItemsWhenQueried() }
+        viewModelScope.launch {
+            itemCandidateSearcher.searchWhenQueried(editors.map { it.itemQuery }) { found -> updateEditor { it.copy(foundItems = found) } }
+        }
     }
 
     fun retry() {
@@ -125,18 +126,6 @@ class AddRecipeToShoppingSessionViewModel(
                 .also { logger.e(result.cause) { "Session に追加する Recipe を読み込めなかった" } }
         }
         if (_uiState.value == AddRecipeToShoppingSessionUiState.Loading) _uiState.value = next
-    }
-
-    private suspend fun searchItemsWhenQueried() {
-        // 探す名前がなくなったとき（候補を選んだときなど）も前の検索を取り消すため、null も collectLatest に流す。
-        editors.map { it.itemQuery }.distinctUntilChanged().collectLatest { query ->
-            if (query == null) return@collectLatest
-            val items = when (val result = searchItems(query.keyword)) {
-                is SearchItemsResult.Found -> result.items
-                is SearchItemsResult.Unexpected -> persistentListOf<Item>().also { logger.e(result.cause) { "材料の名前で Item を探せなかった" } }
-            }
-            updateEditor { it.copy(foundItems = FoundItems(query, items)) }
-        }
     }
 
     private fun currentEditor(): SessionRecipeEditorUiState? = (_uiState.value as? AddRecipeToShoppingSessionUiState.Editing)?.editor
