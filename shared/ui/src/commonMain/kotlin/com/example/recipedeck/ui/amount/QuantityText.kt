@@ -19,13 +19,17 @@ internal fun Quantity.editableText(notation: QuantityNotation): String = when (n
 
 private val acceptableQuantityText = Regex("""[0-9]{0,4}(\.[0-9]{0,3})?|[0-9]{0,4}/[0-9]{0,4}""")
 
+private val readableQuantityText = Regex("""[0-9]{0,9}(\.[0-9]{0,9})?|[0-9]{0,9}/[0-9]{0,9}""")
+
 internal fun isAcceptableQuantityText(text: String): Boolean = acceptableQuantityText.matches(text)
+
+internal fun isReadableQuantityText(text: String): Boolean = readableQuantityText.matches(text)
 
 internal fun notationOf(text: String): QuantityNotation =
     if ('/' in text) QuantityNotation.FRACTION else QuantityNotation.DECIMAL
 
 internal fun quantityOrNull(text: String): Quantity? {
-    if (!isAcceptableQuantityText(text)) return null
+    if (!isReadableQuantityText(text)) return null
     return if ('/' in text) {
         val (numerator, denominator) = text.split('/')
         if (numerator.isEmpty() || denominator.isEmpty()) return null

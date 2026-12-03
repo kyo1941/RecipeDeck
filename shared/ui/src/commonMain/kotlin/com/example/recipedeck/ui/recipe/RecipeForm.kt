@@ -7,6 +7,7 @@ import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.amount.isAcceptableQuantityText
+import com.example.recipedeck.ui.amount.isReadableQuantityText
 import com.example.recipedeck.ui.amount.notationOf
 import com.example.recipedeck.ui.amount.quantityOrNull
 import com.example.recipedeck.ui.amount.editableText
@@ -102,8 +103,11 @@ data class IngredientForm(
 
     fun withQuantity(quantity: TextFieldValue): IngredientForm {
         val accepted = quantity.text.filter { it in QUANTITY_CHARACTERS }
+        val isWithinTypingLimits = isAcceptableQuantityText(accepted)
+        val isSelectionOnly = accepted == this.quantity.text
+        val isDeletion = accepted.length < this.quantity.text.length && isReadableQuantityText(accepted)
         return when {
-            !isAcceptableQuantityText(accepted) -> this
+            !isWithinTypingLimits && !isSelectionOnly && !isDeletion -> this
             accepted == quantity.text -> copy(quantity = quantity)
             else -> copy(quantity = TextFieldValue(accepted, TextRange(accepted.length)))
         }
