@@ -46,7 +46,6 @@ class AddRecipeToShoppingSessionViewModel(
 
     fun retry() {
         if (_uiState.value != AddRecipeToShoppingSessionUiState.LoadFailed) return
-        _uiState.value = AddRecipeToShoppingSessionUiState.Loading
         viewModelScope.launch { load() }
     }
 
@@ -118,6 +117,7 @@ class AddRecipeToShoppingSessionViewModel(
     override fun keepEditing() = updateEditor { it.copy(isConfirmingDiscard = false) }
 
     private suspend fun load() {
+        _uiState.value = AddRecipeToShoppingSessionUiState.Loading
         val next = when (val result = observeRecipe(recipeId).first()) {
             is ObserveRecipeResult.Found -> AddRecipeToShoppingSessionUiState.Editing(SessionRecipeEditorUiState.startingWith(SessionRecipeForm.of(result)))
             ObserveRecipeResult.RecipeNoLongerExists -> AddRecipeToShoppingSessionUiState.NoLongerExists
