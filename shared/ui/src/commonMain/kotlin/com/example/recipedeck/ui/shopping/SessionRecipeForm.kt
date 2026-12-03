@@ -74,10 +74,6 @@ data class RecipeIngredientForm private constructor(
 
     fun withIngredientChanged(transform: (IngredientForm) -> IngredientForm): RecipeIngredientForm = copy(ingredient = transform(ingredient))
 
-    /**
-     * 倍率を掛けた数量（0.125 に 1/4 を掛けた 0.03125 など）は、手で打てる桁数を超えることがあり、欄の文字から読み直すと値を失う。
-     * そのため、欄に出したまま触っていなければ、掛けた分量をそのまま渡す。
-     */
     fun toInput(): SessionIngredientInput {
         val typed = ingredient.toInput()
         val input = if (scaledAmount != null && ingredient.hasAmount(scaledAmount)) {
