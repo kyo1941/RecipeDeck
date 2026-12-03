@@ -167,10 +167,10 @@ class RecipeViewModelTest {
         subscribe(viewModel)
 
         undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
-        assertEquals(SessionRecipeId("session-recipe-1"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).addedToShoppingList)
+        assertEquals(SessionRecipeId("session-recipe-1"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
 
-        viewModel.dismissAddedToShoppingList()
-        assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).addedToShoppingList)
+        viewModel.clearUndoTarget()
+        assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
     }
 
     @Test
@@ -181,7 +181,7 @@ class RecipeViewModelTest {
 
         undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-2"), SessionRecipeId("session-recipe-1")))
 
-        assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).addedToShoppingList)
+        assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
     }
 
     @Test
@@ -192,9 +192,9 @@ class RecipeViewModelTest {
         subscribe(viewModel)
         undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
 
-        viewModel.undoAddingToShoppingList()
+        viewModel.undoAddition()
 
         assertEquals(SessionRecipeId("session-recipe-1"), undone)
-        assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).addedToShoppingList)
+        assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
     }
 }

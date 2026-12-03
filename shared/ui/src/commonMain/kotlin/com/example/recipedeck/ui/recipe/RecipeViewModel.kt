@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -33,21 +34,21 @@ class RecipeViewModel(
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    private val addedToShoppingList = MutableStateFlow<SessionRecipeId?>(null)
+    private val undoTarget = MutableStateFlow<SessionRecipeId?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<RecipeUiState> = retryRequests
         .onStart { emit(Unit) }
         .flatMapLatest { observeRecipe(recipeId) }
         .onEach { if (it is ObserveRecipeResult.Unexpected) logger.e(it.cause) { "Recipe を読み込めなかった" } }
-        .combine(addedToShoppingList) { result, added -> result.toUiState(added) }
+        .combine(undoTarget) { result, target -> result.toUiState(target) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeUiState.Loading)
 
     init {
         viewModelScope.launch {
             undoableRecipeAdditions.added
                 .filter { it.recipeId == recipeId }
-                .collect { addedToShoppingList.value = it.sessionRecipeId }
+                .collect { undoTarget.value = it.sessionRecipeId }
         }
     }
 
@@ -55,13 +56,12 @@ class RecipeViewModel(
         retryRequests.tryEmit(Unit)
     }
 
-    fun dismissAddedToShoppingList() {
-        addedToShoppingList.value = null
+    fun clearUndoTarget() {
+        undoTarget.value = null
     }
 
-    fun undoAddingToShoppingList() {
-        val sessionRecipeId = addedToShoppingList.value ?: return
-        addedToShoppingList.value = null
+    fun undoAddition() {
+        val sessionRecipeId = undoTarget.getAndUpdate { null } ?: return
         viewModelScope.launch { undoAddingRecipe(sessionRecipeId) }
     }
 
@@ -82,7 +82,7 @@ sealed interface RecipeUiState {
         val isDraft: Boolean,
         val ingredients: ImmutableList<RecipeIngredientItem>,
         val memo: String?,
-        val addedToShoppingList: SessionRecipeId? = null,
+        val undoTarget: SessionRecipeId? = null,
     ) : RecipeUiState
     data object NoLongerExists : RecipeUiState
     data object LoadFailed : RecipeUiState
@@ -93,13 +93,13 @@ data class RecipeIngredientItem(
     val amount: Amount?,
 )
 
-private fun ObserveRecipeResult.toUiState(addedToShoppingList: SessionRecipeId?): RecipeUiState = when (this) {
+private fun ObserveRecipeResult.toUiState(undoTarget: SessionRecipeId?): RecipeUiState = when (this) {
     is ObserveRecipeResult.Found -> RecipeUiState.Shown(
         name = recipe.name.value,
         isDraft = recipe.status == RecipeStatus.DRAFT,
         ingredients = ingredients.map { RecipeIngredientItem(it.item.displayName.value, it.amount) }.toImmutableList(),
         memo = recipe.memo?.value,
-        addedToShoppingList = addedToShoppingList,
+        undoTarget = undoTarget,
     )
     ObserveRecipeResult.RecipeNoLongerExists -> RecipeUiState.NoLongerExists
     is ObserveRecipeResult.Unexpected -> RecipeUiState.LoadFailed
