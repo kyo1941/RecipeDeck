@@ -68,6 +68,7 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_extra_ingredien
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier_choice
 import com.example.recipedeck.ui.resources.session_recipe_editor_recipe_ingredients
+import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplier
 import com.example.recipedeck.ui.resources.session_recipe_editor_title
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import kotlinx.collections.immutable.persistentListOf
@@ -168,6 +169,7 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
             val quantityKey = "recipe-${row.key}"
             RecipeIngredientRow(
                 row = row,
+                multiplier = editor.form.multiplier,
                 isQuantityFocused = focusedQuantityKey == quantityKey,
                 isEditable = isEditable,
                 onQuantityFocusChange = { focused ->
@@ -239,6 +241,7 @@ private fun MultiplierSelector(selected: Multiplier, enabled: Boolean, onSelect:
 @Composable
 private fun RecipeIngredientRow(
     row: RecipeIngredientForm,
+    multiplier: Multiplier,
     isQuantityFocused: Boolean,
     isEditable: Boolean,
     onQuantityFocusChange: (Boolean) -> Unit,
@@ -270,7 +273,9 @@ private fun RecipeIngredientRow(
             onQuantityChange = { actions.changeRecipeIngredientQuantity(row.key, it) },
             onFractionSlash = { actions.insertRecipeIngredientFractionSlash(row.key) },
             onUnitChange = { actions.changeRecipeIngredientUnit(row.key, it) },
-        )
+        ) {
+            Text(stringResource(Res.string.session_recipe_editor_times_multiplier, multiplier.text()))
+        }
     }
 }
 

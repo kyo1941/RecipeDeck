@@ -1,10 +1,6 @@
 package com.example.recipedeck.ui.shopping
 
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
-import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.Multiplier
-import com.example.recipedeck.ui.amount.editableText
 import com.example.recipedeck.ui.recipe.IngredientForm
 import com.example.recipedeck.ui.recipe.IngredientListForm
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -18,8 +14,7 @@ data class SessionRecipeForm(
     val recipeIngredients: ImmutableList<RecipeIngredientForm>,
     val extraIngredients: IngredientListForm,
 ) {
-    fun withMultiplier(multiplier: Multiplier): SessionRecipeForm =
-        copy(multiplier = multiplier, recipeIngredients = recipeIngredients.map { it.scaled(multiplier) }.toImmutableList())
+    fun withMultiplier(multiplier: Multiplier): SessionRecipeForm = copy(multiplier = multiplier)
 
     fun withRecipeIngredientChanged(key: Long, transform: (RecipeIngredientForm) -> RecipeIngredientForm): SessionRecipeForm =
         copy(recipeIngredients = recipeIngredients.map { if (it.key == key) transform(it) else it }.toImmutableList())
@@ -32,7 +27,7 @@ data class SessionRecipeForm(
     fun withExtraIngredientRemoved(key: Long): SessionRecipeForm = copy(extraIngredients = extraIngredients.removed(key))
 
     fun toInputs(): List<SessionIngredientInput> =
-        recipeIngredients.map { it.toInput() } + extraIngredients.toInputs().map { SessionIngredientInput(it, isExcluded = false) }
+        recipeIngredients.map { it.toInput(multiplier) } + extraIngredients.toInputs().map { SessionIngredientInput(it, isExcluded = false) }
 
     fun hasSameContentAs(other: SessionRecipeForm): Boolean =
         multiplier == other.multiplier &&
@@ -50,58 +45,32 @@ data class SessionRecipeForm(
             recipeName = found.recipe.name.value,
             multiplier = DEFAULT_MULTIPLIER,
             recipeIngredients = found.ingredients.mapIndexed { index, ingredient ->
-                RecipeIngredientForm.of(index.toLong(), ingredient, DEFAULT_MULTIPLIER)
+                RecipeIngredientForm.of(index.toLong(), ingredient)
             }.toImmutableList(),
             extraIngredients = IngredientListForm.of(emptyList()),
         )
     }
 }
 
-@ConsistentCopyVisibility
-data class RecipeIngredientForm private constructor(
+data class RecipeIngredientForm(
     val key: Long,
     val ingredient: IngredientForm,
     val isExcluded: Boolean,
-    private val recipeAmount: Amount?,
-    private val scaledAmount: Amount?,
 ) {
-    fun scaled(multiplier: Multiplier): RecipeIngredientForm {
-        val scaled = recipeAmount?.let { it.times(multiplier) ?: it }
-        return copy(ingredient = ingredient.withAmount(scaled), scaledAmount = scaled)
-    }
-
     fun withExcluded(isExcluded: Boolean): RecipeIngredientForm = copy(isExcluded = isExcluded)
 
     fun withIngredientChanged(transform: (IngredientForm) -> IngredientForm): RecipeIngredientForm = copy(ingredient = transform(ingredient))
 
-    fun toInput(): SessionIngredientInput {
+    fun toInput(multiplier: Multiplier): SessionIngredientInput {
         val typed = ingredient.toInput()
-        val input = if (scaledAmount != null && ingredient.showsQuantityOf(scaledAmount)) {
-            typed.copy(quantity = scaledAmount.quantity, notation = scaledAmount.notation)
-        } else {
-            typed
-        }
-        return SessionIngredientInput(input, isExcluded)
+        return SessionIngredientInput(typed.copy(quantity = typed.quantity?.let { it.times(multiplier) ?: it }), isExcluded)
     }
 
     fun hasSameContentAs(other: RecipeIngredientForm): Boolean =
         ingredient.hasSameContentAs(other.ingredient) && isExcluded == other.isExcluded
 
     companion object {
-        fun of(key: Long, found: ObserveRecipeResult.Found.Ingredient, multiplier: Multiplier) = RecipeIngredientForm(
-            key = key,
-            ingredient = IngredientForm.of(found),
-            isExcluded = false,
-            recipeAmount = found.amount,
-            scaledAmount = found.amount,
-        ).scaled(multiplier)
+        fun of(key: Long, found: ObserveRecipeResult.Found.Ingredient) =
+            RecipeIngredientForm(key = key, ingredient = IngredientForm.of(found), isExcluded = false)
     }
 }
-
-private fun IngredientForm.withAmount(amount: Amount?): IngredientForm {
-    val text = amount?.let { it.quantity.editableText(it.notation) }.orEmpty()
-    return copy(quantity = TextFieldValue(text, TextRange(text.length)), unit = amount?.unit)
-}
-
-private fun IngredientForm.showsQuantityOf(amount: Amount): Boolean =
-    quantity.text == amount.quantity.editableText(amount.notation)

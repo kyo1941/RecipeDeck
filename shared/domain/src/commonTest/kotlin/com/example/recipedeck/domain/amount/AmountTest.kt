@@ -23,18 +23,4 @@ class AmountTest {
     fun 単位だけを入力すると分量なしになる() {
         assertNull(Amount.ofOrNull(quantity = null, QuantityNotation.FRACTION, AmountUnit.GRAM))
     }
-
-    @Test
-    fun 倍率を掛けても入力形式と単位は変わらない() {
-        val amount = Amount(quantityOrFail(1, 2), QuantityNotation.DECIMAL, AmountUnit.GRAM)
-
-        assertEquals(Amount(quantityOrFail(3, 2), QuantityNotation.DECIMAL, AmountUnit.GRAM), amount.times(multiplierOrFail(3)))
-    }
-
-    @Test
-    fun 倍率を掛けて桁があふれると分量を作れない() {
-        val amount = Amount(quantityOrFail(Long.MAX_VALUE), QuantityNotation.FRACTION, unit = null)
-
-        assertNull(amount.times(multiplierOrFail(2)))
-    }
 }

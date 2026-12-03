@@ -127,13 +127,13 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 倍率を選ぶと入力形式を引き継いでRecipeの分量に倍率を掛けた値で置き直す() = runTest {
+    fun 倍率を選んでも欄の分量は変わらない() = runTest {
         val viewModel = viewModel()
         viewModel.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("5"))
 
         viewModel.selectMultiplier(multiplier(3))
 
-        assertEquals(listOf("3", "3/2"), viewModel.quantityTexts)
+        assertEquals(listOf("5", "1/2"), viewModel.quantityTexts)
     }
 
     @Test
@@ -172,46 +172,29 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 手で打てない桁の数量も触っていなければ倍率を掛けた値のまま渡す() = runTest {
+    fun 倍率を掛けた数量は入力形式を引き継ぎ手で打てる桁を超えても正確に渡す() = runTest {
         val eighth = Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)
         val viewModel = viewModel(
             recipe = mapoTofu.copy(ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(tofu, eighth))),
         )
 
         viewModel.selectMultiplier(multiplier(1, 4))
-        assertEquals(listOf("0.03125"), viewModel.quantityTexts)
-
-        viewModel.save()
-
-        assertEquals(quantity(1, 32), addedIngredients?.single()?.ingredient?.quantity)
-        assertEquals(QuantityNotation.DECIMAL, addedIngredients?.single()?.ingredient?.notation)
-    }
-
-    @Test
-    fun 手で打てない桁の数量は単位だけを変えても倍率を掛けた値のまま渡す() = runTest {
-        val eighth = Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)
-        val viewModel = viewModel(
-            recipe = mapoTofu.copy(ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(tofu, eighth))),
-        )
-        viewModel.selectMultiplier(multiplier(1, 4))
-
-        viewModel.changeRecipeIngredientUnit(viewModel.editor.form.recipeIngredients.single().key, AmountUnit.KILOGRAM)
         viewModel.save()
 
         val ingredient = addedIngredients?.single()?.ingredient
         assertEquals(quantity(1, 32), ingredient?.quantity)
         assertEquals(QuantityNotation.DECIMAL, ingredient?.notation)
-        assertEquals(AmountUnit.KILOGRAM, ingredient?.unit)
     }
 
     @Test
-    fun 手で直した数量は打った値で渡す() = runTest {
+    fun 手で直した数量にも倍率を掛けて渡す() = runTest {
         val viewModel = viewModel()
         viewModel.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("3"))
+        viewModel.selectMultiplier(multiplier(2))
 
         viewModel.save()
 
-        assertEquals(quantity(3), addedIngredients?.first()?.ingredient?.quantity)
+        assertEquals(quantity(6), addedIngredients?.first()?.ingredient?.quantity)
     }
 
     @Test
