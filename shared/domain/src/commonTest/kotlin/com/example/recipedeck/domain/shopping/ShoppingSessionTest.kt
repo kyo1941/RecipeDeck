@@ -85,10 +85,9 @@ class ShoppingSessionTest {
     fun Recipeを足すと足したSession内のRecipeのIDを返す() {
         val first = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
 
-        val addition = first.withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
+        val (session, sessionRecipeId) = first.withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
 
-        val added = addition.session.recipes.single { it.sourceRecipeId == friedRice }
-        assertEquals(added.id, addition.sessionRecipeId)
+        assertEquals(session.recipes.single { it.sourceRecipeId == friedRice }.id, sessionRecipeId)
     }
 
     @Test
