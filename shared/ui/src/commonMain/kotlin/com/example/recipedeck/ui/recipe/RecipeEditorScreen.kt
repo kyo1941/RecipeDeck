@@ -306,6 +306,7 @@ internal fun IngredientRow(
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
     onRemove: () -> Unit,
+    amountSuffix: @Composable () -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         IngredientNameField(
@@ -327,6 +328,7 @@ internal fun IngredientRow(
             onFractionSlash = onFractionSlash,
             onUnitChange = onUnitChange,
         ) {
+            amountSuffix()
             TextButton(onClick = onRemove, enabled = isEditable) {
                 Text(stringResource(Res.string.recipe_editor_remove_ingredient))
             }

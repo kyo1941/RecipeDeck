@@ -203,7 +203,9 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
                 onFractionSlash = { actions.insertExtraIngredientFractionSlash(row.key) },
                 onUnitChange = { actions.changeExtraIngredientUnit(row.key, it) },
                 onRemove = { actions.removeExtraIngredient(row.key) },
-            )
+            ) {
+                Text(stringResource(Res.string.session_recipe_editor_times_multiplier, editor.form.multiplier.text()))
+            }
         }
         item {
             TextButton(onClick = actions::addExtraIngredient, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp)) {

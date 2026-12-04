@@ -3,6 +3,7 @@ package com.example.recipedeck.ui.shopping
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.ui.recipe.IngredientForm
 import com.example.recipedeck.ui.recipe.IngredientListForm
+import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.ImmutableList
@@ -27,7 +28,8 @@ data class SessionRecipeForm(
     fun withExtraIngredientRemoved(key: Long): SessionRecipeForm = copy(extraIngredients = extraIngredients.removed(key))
 
     fun toInputs(): List<SessionIngredientInput> =
-        recipeIngredients.map { it.toInput(multiplier) } + extraIngredients.toInputs().map { SessionIngredientInput(it, isExcluded = false) }
+        recipeIngredients.map { it.toInput(multiplier) } +
+            extraIngredients.toInputs().map { SessionIngredientInput(it.multipliedBy(multiplier), isExcluded = false) }
 
     fun hasSameContentAs(other: SessionRecipeForm): Boolean =
         multiplier == other.multiplier &&
@@ -61,10 +63,7 @@ data class RecipeIngredientForm(
 
     fun withIngredientChanged(transform: (IngredientForm) -> IngredientForm): RecipeIngredientForm = copy(ingredient = transform(ingredient))
 
-    fun toInput(multiplier: Multiplier): SessionIngredientInput {
-        val typed = ingredient.toInput()
-        return SessionIngredientInput(typed.copy(quantity = typed.quantity?.let { it.times(multiplier) ?: it }), isExcluded)
-    }
+    fun toInput(multiplier: Multiplier): SessionIngredientInput = SessionIngredientInput(ingredient.toInput().multipliedBy(multiplier), isExcluded)
 
     fun hasSameContentAs(other: RecipeIngredientForm): Boolean =
         ingredient.hasSameContentAs(other.ingredient) && isExcluded == other.isExcluded
@@ -74,3 +73,5 @@ data class RecipeIngredientForm(
             RecipeIngredientForm(key = key, ingredient = IngredientForm.of(found), isExcluded = false)
     }
 }
+
+private fun IngredientInput.multipliedBy(multiplier: Multiplier): IngredientInput = copy(quantity = quantity?.let { it.times(multiplier) ?: it })

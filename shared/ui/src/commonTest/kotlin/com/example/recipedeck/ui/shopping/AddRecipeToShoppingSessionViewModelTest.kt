@@ -153,7 +153,7 @@ class AddRecipeToShoppingSessionViewModelTest {
             listOf(
                 SessionIngredientInput(IngredientInput(ItemInput.Selected(tofu.id), quantity(2), QuantityNotation.DECIMAL, AmountUnit.PIECE), isExcluded = false),
                 SessionIngredientInput(IngredientInput(ItemInput.Selected(pork.id), quantity(1), QuantityNotation.FRACTION, AmountUnit.GRAM), isExcluded = true),
-                SessionIngredientInput(IngredientInput(ItemInput.Typed("長ねぎ"), quantity(1), QuantityNotation.DECIMAL, unit = null), isExcluded = false),
+                SessionIngredientInput(IngredientInput(ItemInput.Typed("長ねぎ"), quantity(2), QuantityNotation.DECIMAL, unit = null), isExcluded = false),
             ),
             addedIngredients,
         )
