@@ -7,18 +7,13 @@ import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
-import com.example.recipedeck.usecase.item.SearchItemsResult
-import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.EditRecipeResult
 import com.example.recipedeck.usecase.recipe.EditRecipeUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -28,7 +23,7 @@ class EditRecipeViewModel(
     private val recipeId: RecipeId,
     private val observeRecipe: ObserveRecipeUseCase,
     private val editRecipe: EditRecipeUseCase,
-    private val searchItems: SearchItemsUseCase,
+    private val itemCandidateSearcher: ItemCandidateSearcher,
     private val leftoverEditKeeper: LeftoverRecipeEditKeeper,
 ) : ViewModel(), RecipeEditorActions {
     private val _uiState = MutableStateFlow<EditRecipeUiState>(EditRecipeUiState.Loading)
@@ -38,7 +33,9 @@ class EditRecipeViewModel(
 
     init {
         viewModelScope.launch { load() }
-        viewModelScope.launch { searchItemsWhenQueried() }
+        viewModelScope.launch {
+            itemCandidateSearcher.searchWhenQueried(editors.map { it.itemQuery }) { found -> updateEditor { it.copy(foundItems = found) } }
+        }
         leftoverEditKeeper.keepSaving(viewModelScope, editors.map { it.leftoverToKeep })
     }
 
@@ -121,18 +118,6 @@ class EditRecipeViewModel(
     private fun showNoLongerExists() {
         _uiState.value = EditRecipeUiState.NoLongerExists
         leftoverEditKeeper.finish(viewModelScope, leftoverToKeep = null)
-    }
-
-    private suspend fun searchItemsWhenQueried() {
-        // 探す名前がなくなったとき（候補を選んだときなど）も前の検索を取り消すため、null も collectLatest に流す。
-        editors.map { it.itemQuery }.distinctUntilChanged().collectLatest { query ->
-            if (query == null) return@collectLatest
-            val items = when (val result = searchItems(query.keyword)) {
-                is SearchItemsResult.Found -> result.items
-                is SearchItemsResult.Unexpected -> persistentListOf<Item>().also { logger.e(result.cause) { "材料の名前で Item を探せなかった" } }
-            }
-            updateEditor { it.copy(foundItems = FoundItems(query, items)) }
-        }
     }
 
     private fun currentEditor(): RecipeEditorUiState? = (_uiState.value as? EditRecipeUiState.Editing)?.editor

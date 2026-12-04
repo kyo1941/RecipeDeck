@@ -11,6 +11,7 @@ import com.example.recipedeck.domain.recipe.RecipeRepository
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
+import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepository
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
@@ -90,9 +91,9 @@ fun AddRecipeToShoppingSessionUseCase(
             is Outcome.Failure -> return found.error.toAddRecipeToShoppingSessionResult()
         }
 
-        val updatedSession = session.withAddedRecipe(recipe.id, recipe.name, multiplier, addedIngredients)
+        val (updatedSession, sessionRecipeId) = session.withAddedRecipe(recipe.id, recipe.name, multiplier, addedIngredients)
         return when (val saved = shoppingSessionRepository.save(updatedSession)) {
-            is Outcome.Success -> AddRecipeToShoppingSessionResult.Added(matchedExistingItems.toImmutableList())
+            is Outcome.Success -> AddRecipeToShoppingSessionResult.Added(sessionRecipeId, matchedExistingItems.toImmutableList())
             is Outcome.Failure -> saved.error.toAddRecipeToShoppingSessionResult()
         }
     }
@@ -114,7 +115,7 @@ fun AddRecipeToShoppingSessionUseCase(
 }
 
 sealed interface AddRecipeToShoppingSessionResult {
-    data class Added(val matchedExistingItems: ImmutableList<Item>) : AddRecipeToShoppingSessionResult
+    data class Added(val sessionRecipeId: SessionRecipeId, val matchedExistingItems: ImmutableList<Item>) : AddRecipeToShoppingSessionResult
     data object RecipeIsDraft : AddRecipeToShoppingSessionResult
     data object RecipeNoLongerExists : AddRecipeToShoppingSessionResult
     data class SelectedItemNoLongerExists(val ingredientIndexes: ImmutableList<Int>) : AddRecipeToShoppingSessionResult

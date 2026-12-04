@@ -18,13 +18,17 @@ import com.example.recipedeck.ui.recipe.CreateRecipeViewModel
 import com.example.recipedeck.ui.recipe.CreateRecipeViewModelFactory
 import com.example.recipedeck.ui.recipe.EditRecipeViewModel
 import com.example.recipedeck.ui.recipe.EditRecipeViewModelFactory
+import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKeeper
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
+import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModel
+import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModelFactory
 import com.example.recipedeck.ui.shopping.ShoppingListViewModel
+import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.item.CreateItemUseCase
 import com.example.recipedeck.usecase.item.DuplicateCandidateFinder
 import com.example.recipedeck.usecase.item.FindDuplicateCandidatesUseCase
@@ -38,6 +42,7 @@ import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.FindSessionDuplicateCandidatesUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -91,6 +96,10 @@ interface AppGraph : ScreenViewModels {
     @Provides
     fun provideClock(): Clock = Clock.System
 
+    @SingleIn(AppScope::class)
+    @Provides
+    fun provideUndoableRecipeAdditions(): UndoableRecipeAdditions = UndoableRecipeAdditions()
+
     /**
      * TODO: AI の具象ができるまでは、候補を出さない Finder を渡している。
      *  AI の具象を作るときに、ここで機能フラグを見て、AI の具象とこれを切り替える。
@@ -139,6 +148,10 @@ interface AppGraph : ScreenViewModels {
         AddRecipeToShoppingSessionUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
 
     @Provides
+    fun provideUndoAddingRecipeToShoppingSessionUseCase(): UndoAddingRecipeToShoppingSessionUseCase =
+        UndoAddingRecipeToShoppingSessionUseCase()
+
+    @Provides
     fun provideFindSessionDuplicateCandidatesUseCase(
         duplicateCandidateFinder: DuplicateCandidateFinder,
     ): FindSessionDuplicateCandidatesUseCase = FindSessionDuplicateCandidatesUseCase(duplicateCandidateFinder)
@@ -164,18 +177,32 @@ interface AppGraph : ScreenViewModels {
         ObserveRecipeUseCase(recipeRepository, itemRepository)
 
     @Provides
-    fun provideRecipeViewModelFactory(observeRecipeUseCase: ObserveRecipeUseCase): RecipeViewModelFactory =
-        RecipeViewModelFactory { recipeId -> RecipeViewModel(recipeId = recipeId, observeRecipe = observeRecipeUseCase) }
+    fun provideRecipeViewModelFactory(
+        observeRecipeUseCase: ObserveRecipeUseCase,
+        undoAddingRecipeToShoppingSessionUseCase: UndoAddingRecipeToShoppingSessionUseCase,
+        undoableRecipeAdditions: UndoableRecipeAdditions,
+    ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
+        RecipeViewModel(
+            recipeId = recipeId,
+            observeRecipe = observeRecipeUseCase,
+            undoAddingRecipe = undoAddingRecipeToShoppingSessionUseCase,
+            undoableRecipeAdditions = undoableRecipeAdditions,
+        )
+    }
+
+    @Provides
+    fun provideItemCandidateSearcher(searchItemsUseCase: SearchItemsUseCase): ItemCandidateSearcher =
+        ItemCandidateSearcher(searchItemsUseCase)
 
     @Provides
     fun provideCreateRecipeViewModelFactory(
         createRecipeUseCase: CreateRecipeUseCase,
-        searchItemsUseCase: SearchItemsUseCase,
+        itemCandidateSearcher: ItemCandidateSearcher,
         leftoverRecipeEditStore: LeftoverRecipeEditStore,
     ): CreateRecipeViewModelFactory = CreateRecipeViewModelFactory { resumesLeftover ->
         CreateRecipeViewModel(
             createRecipe = createRecipeUseCase,
-            searchItems = searchItemsUseCase,
+            itemCandidateSearcher = itemCandidateSearcher,
             leftoverEditKeeper = LeftoverRecipeEditKeeper(leftoverRecipeEditStore, LeftoverRecipeEditKey.NewRecipe),
             resumesLeftover = resumesLeftover,
         )
@@ -185,15 +212,31 @@ interface AppGraph : ScreenViewModels {
     fun provideEditRecipeViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
         editRecipeUseCase: EditRecipeUseCase,
-        searchItemsUseCase: SearchItemsUseCase,
+        itemCandidateSearcher: ItemCandidateSearcher,
         leftoverRecipeEditStore: LeftoverRecipeEditStore,
     ): EditRecipeViewModelFactory = EditRecipeViewModelFactory { recipeId ->
         EditRecipeViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
             editRecipe = editRecipeUseCase,
-            searchItems = searchItemsUseCase,
+            itemCandidateSearcher = itemCandidateSearcher,
             leftoverEditKeeper = LeftoverRecipeEditKeeper(leftoverRecipeEditStore, LeftoverRecipeEditKey.OfRecipe(recipeId)),
+        )
+    }
+
+    @Provides
+    fun provideAddRecipeToShoppingSessionViewModelFactory(
+        observeRecipeUseCase: ObserveRecipeUseCase,
+        addRecipeToShoppingSessionUseCase: AddRecipeToShoppingSessionUseCase,
+        itemCandidateSearcher: ItemCandidateSearcher,
+        undoableRecipeAdditions: UndoableRecipeAdditions,
+    ): AddRecipeToShoppingSessionViewModelFactory = AddRecipeToShoppingSessionViewModelFactory { recipeId ->
+        AddRecipeToShoppingSessionViewModel(
+            recipeId = recipeId,
+            observeRecipe = observeRecipeUseCase,
+            addRecipeToShoppingSession = addRecipeToShoppingSessionUseCase,
+            itemCandidateSearcher = itemCandidateSearcher,
+            undoableRecipeAdditions = undoableRecipeAdditions,
         )
     }
 

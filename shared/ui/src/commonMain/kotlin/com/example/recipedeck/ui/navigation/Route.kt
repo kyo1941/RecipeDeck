@@ -19,4 +19,7 @@ sealed interface Route : NavKey {
 
     @Serializable
     data class EditRecipe(val recipeId: String) : Route
+
+    @Serializable
+    data class AddRecipeToShoppingSession(val recipeId: String) : Route
 }

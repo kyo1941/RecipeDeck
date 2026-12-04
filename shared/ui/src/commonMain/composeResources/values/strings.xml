@@ -48,4 +48,17 @@
     <string name="recipe_editor_discard_title">編集した内容を破棄しますか？</string>
     <string name="recipe_editor_discard">破棄する</string>
     <string name="recipe_editor_keep_editing">編集を続ける</string>
+    <string name="recipe_add_to_shopping_list">買い物リストに追加</string>
+    <string name="session_recipe_editor_title">買い物リストに追加</string>
+    <string name="session_recipe_editor_add">追加</string>
+    <string name="session_recipe_editor_multiplier">倍率</string>
+    <string name="session_recipe_editor_multiplier_choice">%1$s倍</string>
+    <string name="session_recipe_editor_times_multiplier">× %1$s</string>
+    <string name="session_recipe_editor_recipe_ingredients">レシピの材料</string>
+    <string name="session_recipe_editor_excluded">今回は不要</string>
+    <string name="session_recipe_editor_extra_ingredients">今回だけ足す材料</string>
+    <string name="session_recipe_editor_add_failed">買い物リストに追加できませんでした</string>
+    <string name="session_recipe_editor_discard_title">入力した内容を破棄しますか？</string>
+    <string name="added_to_shopping_list">買い物リストに追加しました</string>
+    <string name="added_to_shopping_list_undo">元に戻す</string>
 </resources>

@@ -6,23 +6,18 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
-import com.example.recipedeck.usecase.item.SearchItemsResult
-import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.CreateRecipeResult
 import com.example.recipedeck.usecase.recipe.CreateRecipeUseCase
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 class CreateRecipeViewModel(
     private val createRecipe: CreateRecipeUseCase,
-    private val searchItems: SearchItemsUseCase,
+    private val itemCandidateSearcher: ItemCandidateSearcher,
     private val leftoverEditKeeper: LeftoverRecipeEditKeeper,
     private val resumesLeftover: Boolean,
 ) : ViewModel(), RecipeEditorActions {
@@ -33,7 +28,9 @@ class CreateRecipeViewModel(
 
     init {
         viewModelScope.launch { load() }
-        viewModelScope.launch { searchItemsWhenQueried() }
+        viewModelScope.launch {
+            itemCandidateSearcher.searchWhenQueried(editors.map { it.itemQuery }) { found -> updateEditor { it.copy(foundItems = found) } }
+        }
         leftoverEditKeeper.keepSaving(viewModelScope, editors.map { it.leftoverToKeep })
     }
 
@@ -102,18 +99,6 @@ class CreateRecipeViewModel(
             }
         }
         if (_uiState.value == CreateRecipeUiState.Loading) _uiState.value = CreateRecipeUiState.Editing(editor)
-    }
-
-    private suspend fun searchItemsWhenQueried() {
-        // 探す名前がなくなったとき（候補を選んだときなど）も前の検索を取り消すため、null も collectLatest に流す。
-        editors.map { it.itemQuery }.distinctUntilChanged().collectLatest { query ->
-            if (query == null) return@collectLatest
-            val items = when (val result = searchItems(query.keyword)) {
-                is SearchItemsResult.Found -> result.items
-                is SearchItemsResult.Unexpected -> persistentListOf<Item>().also { logger.e(result.cause) { "材料の名前で Item を探せなかった" } }
-            }
-            updateEditor { it.copy(foundItems = FoundItems(query, items)) }
-        }
     }
 
     private fun currentEditor(): RecipeEditorUiState? = (_uiState.value as? CreateRecipeUiState.Editing)?.editor

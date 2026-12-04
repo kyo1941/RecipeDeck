@@ -25,6 +25,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -76,7 +77,7 @@ class AddRecipeToShoppingSessionUseCaseTest {
 
         val saved = shoppingSessionRepository.savedSessions.single()
         val sessionRecipe = saved.recipes.single()
-        assertEquals(AddRecipeToShoppingSessionResult.Added(persistentListOf()), result)
+        assertEquals(persistentListOf(), assertIs<AddRecipeToShoppingSessionResult.Added>(result).matchedExistingItems)
         assertEquals(SessionState.Active, saved.state)
         assertEquals(now, saved.createdAt)
         assertEquals(mapoTofu.id, sessionRecipe.sourceRecipeId)
@@ -101,6 +102,18 @@ class AddRecipeToShoppingSessionUseCaseTest {
         val saved = shoppingSessionRepository.savedSessions.last()
         assertEquals(active.id, saved.id)
         assertEquals(2, saved.recipes.size)
+    }
+
+    @Test
+    fun 追加したSession内のRecipeのIDを返す() = runTest {
+        recipeRepository.savedRecipes += mapoTofu
+        itemRepository.savedItems += tofu
+        addRecipe(mapoTofu.id, multiplierOrFail(1), listOf(ingredient(ItemInput.Selected(tofu.id))))
+
+        val result = addRecipe(mapoTofu.id, multiplierOrFail(2), listOf(ingredient(ItemInput.Selected(tofu.id))))
+
+        val added = shoppingSessionRepository.savedSessions.last().recipes.single { it.multiplier == multiplierOrFail(2) }
+        assertEquals(added.id, assertIs<AddRecipeToShoppingSessionResult.Added>(result).sessionRecipeId)
     }
 
     @Test
@@ -154,7 +167,7 @@ class AddRecipeToShoppingSessionUseCaseTest {
             shoppingSessionRepository.savedSessions.single().items.map { it.displayName.value to it.itemId },
         )
         assertEquals(listOf(greenOnion), itemRepository.savedItems)
-        assertEquals(AddRecipeToShoppingSessionResult.Added(persistentListOf(greenOnion)), result)
+        assertEquals(persistentListOf(greenOnion), assertIs<AddRecipeToShoppingSessionResult.Added>(result).matchedExistingItems)
     }
 
     @Test
@@ -172,7 +185,7 @@ class AddRecipeToShoppingSessionUseCaseTest {
             ),
         )
 
-        assertEquals(AddRecipeToShoppingSessionResult.Added(persistentListOf(greenOnion)), result)
+        assertEquals(persistentListOf(greenOnion), assertIs<AddRecipeToShoppingSessionResult.Added>(result).matchedExistingItems)
     }
 
     @Test
@@ -238,7 +251,7 @@ class AddRecipeToShoppingSessionUseCaseTest {
 
         val result = addRecipe(mapoTofu.id, multiplierOrFail(1), emptyList())
 
-        assertEquals(AddRecipeToShoppingSessionResult.Added(persistentListOf()), result)
+        assertEquals(persistentListOf(), assertIs<AddRecipeToShoppingSessionResult.Added>(result).matchedExistingItems)
         assertEquals(emptyList(), shoppingSessionRepository.savedSessions.single().recipes.single().ingredients)
     }
 

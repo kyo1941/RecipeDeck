@@ -53,14 +53,14 @@ class RoomShoppingSessionRepositoryTest {
             added("豆板醤", itemId = null, amount = null),
             added("長ネギ", greenOnionId, amount = null, isExcluded = true),
         ),
-    )
+    ).session
 
     private fun ShoppingSession.withAddedFriedRice() = withAddedRecipe(
         RecipeId("recipe-fried-rice"),
         notBlankStringOrFail("炒飯"),
         assertNotNull(Multiplier.of(1, 2)),
         listOf(added("長ネギ", greenOnionId, amountOrFail(10, 1, QuantityNotation.DECIMAL, AmountUnit.GRAM))),
-    )
+    ).session
 
     private fun ShoppingSession.completedCopy(id: String) =
         assertNotNull(ShoppingSession.of(ShoppingSessionId(id), SessionState.Completed(createdAt), createdAt, recipes, items))

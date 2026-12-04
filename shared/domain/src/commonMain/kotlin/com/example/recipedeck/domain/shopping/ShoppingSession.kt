@@ -23,7 +23,7 @@ data class ShoppingSession private constructor(
         recipeName: NotBlankString,
         multiplier: Multiplier,
         ingredients: List<AddedRecipeIngredient>,
-    ): ShoppingSession {
+    ): RecipeAdded {
         val sessionItems = items.associateByTo(mutableMapOf()) { it.displayName to it.itemId }
         val recipeIngredients = ingredients.map { ingredient ->
             val sessionItem = sessionItems.getOrPut(ingredient.displayName to ingredient.itemId) {
@@ -43,11 +43,14 @@ data class ShoppingSession private constructor(
             multiplier = multiplier,
             ingredients = recipeIngredients.toImmutableList(),
         )
-        return copy(
+        val session = copy(
             recipes = (recipes + sessionRecipe).toImmutableList(),
             items = sessionItems.values.toImmutableList(),
         )
+        return RecipeAdded(session, sessionRecipe.id)
     }
+
+    data class RecipeAdded(val session: ShoppingSession, val sessionRecipeId: SessionRecipeId)
 
     fun toShoppingList(purchasedSourceIds: Set<ShoppingListItemSourceId>): ImmutableList<ShoppingListItem> {
         val recipeSources = recipes
