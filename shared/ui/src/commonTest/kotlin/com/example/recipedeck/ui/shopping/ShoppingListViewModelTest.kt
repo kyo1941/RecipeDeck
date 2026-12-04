@@ -1,8 +1,15 @@
 package com.example.recipedeck.ui.shopping
 
 import com.example.recipedeck.domain.NotBlankString
+import com.example.recipedeck.domain.amount.Amount
+import com.example.recipedeck.domain.amount.AmountUnit
+import com.example.recipedeck.domain.amount.Multiplier
+import com.example.recipedeck.domain.amount.Quantity
+import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
+import com.example.recipedeck.domain.shopping.ShoppingListItemSource
+import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -33,12 +40,46 @@ class ShoppingListViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun shoppingListItem(displayName: String) = ShoppingListItem(
+    private fun shoppingListItem(displayName: String, vararg sources: ShoppingListItemSource) = ShoppingListItem(
         sessionItemId = SessionItemId("session-item-$displayName"),
         displayName = NotBlankString.of(displayName) ?: fail("表示名が空白になっている"),
         itemId = null,
-        sources = persistentListOf(),
+        sources = persistentListOf(*sources),
     )
+
+    private fun recipeSource(id: String, amount: Amount?, isExcluded: Boolean = false, isPurchased: Boolean = false) =
+        ShoppingListItemSource.FromRecipe(
+            id = ShoppingListItemSourceId(id),
+            recipeName = NotBlankString.of("麻婆豆腐") ?: fail("Recipe 名が空白になっている"),
+            multiplier = Multiplier.of(1) ?: fail("1 が倍率にならない"),
+            amount = amount,
+            isExcluded = isExcluded,
+            isPurchased = isPurchased,
+        )
+
+    private fun manualSource(id: String, amount: Amount?) =
+        ShoppingListItemSource.Manual(ShoppingListItemSourceId(id), amount, isPurchased = false)
+
+    private fun amount(numerator: Long, denominator: Long, notation: QuantityNotation, unit: AmountUnit?) =
+        Amount(Quantity.of(numerator, denominator) ?: fail("数量にならない"), notation, unit)
+
+    private fun fraction(numerator: Long, denominator: Long, unit: AmountUnit? = AmountUnit.PIECE) =
+        amount(numerator, denominator, QuantityNotation.FRACTION, unit)
+
+    private fun decimal(numerator: Long, denominator: Long = 1, unit: AmountUnit? = AmountUnit.PIECE) =
+        amount(numerator, denominator, QuantityNotation.DECIMAL, unit)
+
+    private fun TestScope.combinedAmountOf(vararg sources: ShoppingListItemSource): CombinedAmount {
+        val viewModel = ShoppingListViewModel(
+            observeShoppingList = { flowOf(ObserveShoppingListResult.Listed(persistentListOf(shoppingListItem("長ネギ", *sources)))) },
+        )
+        subscribe(viewModel)
+        val state = viewModel.uiState.value as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")
+        return state.items.single().combinedAmount
+    }
+
+    private val ShoppingListUiState.itemNames: List<String>
+        get() = (this as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")).items.map { it.displayName }
 
     private fun TestScope.subscribe(viewModel: ShoppingListViewModel) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -66,12 +107,84 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 買い物項目の表示名を買い物リストの順に状態にする() = runTest {
-        val items = persistentListOf(shoppingListItem("長ネギ"), shoppingListItem("豆腐"))
+    fun 買い物項目を買い物リストの順に表示名と内訳を付けて状態にする() = runTest {
+        val negiSource = recipeSource("negi-1", fraction(1, 2))
+        val items = persistentListOf(shoppingListItem("長ネギ", negiSource), shoppingListItem("豆腐"))
         val viewModel = ShoppingListViewModel(observeShoppingList = { flowOf(ObserveShoppingListResult.Listed(items)) })
         subscribe(viewModel)
 
-        assertEquals(ShoppingListUiState.Shown(persistentListOf("長ネギ", "豆腐")), viewModel.uiState.value)
+        val state = viewModel.uiState.value as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")
+        assertEquals(listOf("長ネギ", "豆腐"), state.items.map { it.displayName })
+        assertEquals(listOf(SessionItemId("session-item-長ネギ"), SessionItemId("session-item-豆腐")), state.items.map { it.sessionItemId })
+        assertEquals(persistentListOf<ShoppingListItemSource>(negiSource), state.items.first().sources)
+    }
+
+    @Test
+    fun 同じ単位の分量は足して合わせた分量にする() = runTest {
+        val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", fraction(1, 3)), manualSource("3", fraction(1, 6)))
+
+        assertEquals(CombinedAmount(persistentListOf(fraction(1, 1)), hasUnspecifiedAmount = false), combined)
+    }
+
+    @Test
+    fun 分数と小数を足した分量は小数で見せる() = runTest {
+        val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", decimal(1)))
+
+        assertEquals(CombinedAmount(persistentListOf(decimal(3, 2)), hasUnspecifiedAmount = false), combined)
+    }
+
+    @Test
+    fun 除外した内訳は合わせた分量に数えない() = runTest {
+        val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", fraction(1, 3), isExcluded = true))
+
+        assertEquals(CombinedAmount(persistentListOf(fraction(1, 2)), hasUnspecifiedAmount = false), combined)
+    }
+
+    @Test
+    fun 購入済みの内訳も合わせた分量に数える() = runTest {
+        val combined = combinedAmountOf(recipeSource("1", fraction(1, 2), isPurchased = true), recipeSource("2", fraction(1, 3)))
+
+        assertEquals(CombinedAmount(persistentListOf(fraction(5, 6)), hasUnspecifiedAmount = false), combined)
+    }
+
+    @Test
+    fun 単位の違う分量は足さずに最初に現れた順に並べる() = runTest {
+        val combined = combinedAmountOf(
+            recipeSource("1", decimal(200, unit = AmountUnit.GRAM)),
+            recipeSource("2", decimal(1, unit = null)),
+            recipeSource("3", decimal(100, unit = AmountUnit.GRAM)),
+            recipeSource("4", decimal(1, unit = AmountUnit.KILOGRAM)),
+        )
+
+        assertEquals(
+            CombinedAmount(
+                persistentListOf(decimal(300, unit = AmountUnit.GRAM), decimal(1, unit = null), decimal(1, unit = AmountUnit.KILOGRAM)),
+                hasUnspecifiedAmount = false,
+            ),
+            combined,
+        )
+    }
+
+    @Test
+    fun 分量のない内訳は0として足さずに分量のない内訳があることを残す() = runTest {
+        val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", amount = null))
+
+        assertEquals(CombinedAmount(persistentListOf(fraction(1, 2)), hasUnspecifiedAmount = true), combined)
+    }
+
+    @Test
+    fun 除外した分量のない内訳は分量のない内訳として数えない() = runTest {
+        val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", amount = null, isExcluded = true))
+
+        assertEquals(CombinedAmount(persistentListOf(fraction(1, 2)), hasUnspecifiedAmount = false), combined)
+    }
+
+    @Test
+    fun 足すと桁があふれる分量は足さずに並べる() = runTest {
+        val large = fraction(Long.MAX_VALUE - 1, 1)
+        val combined = combinedAmountOf(recipeSource("1", large), recipeSource("2", large), recipeSource("3", fraction(1, 1)))
+
+        assertEquals(CombinedAmount(persistentListOf(fraction(Long.MAX_VALUE, 1), large), hasUnspecifiedAmount = false), combined)
     }
 
     @Test
@@ -91,13 +204,13 @@ class ShoppingListViewModelTest {
         subscribe(viewModel)
 
         results.emit(ObserveShoppingListResult.Listed(persistentListOf(shoppingListItem("長ネギ"))))
-        assertEquals(ShoppingListUiState.Shown(persistentListOf("長ネギ")), viewModel.uiState.value)
+        assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
 
         results.emit(ObserveShoppingListResult.Unexpected(IllegalStateException()))
         assertEquals(ShoppingListUiState.LoadFailed, viewModel.uiState.value)
 
         results.emit(ObserveShoppingListResult.Listed(persistentListOf(shoppingListItem("豆腐"))))
-        assertEquals(ShoppingListUiState.Shown(persistentListOf("豆腐")), viewModel.uiState.value)
+        assertEquals(listOf("豆腐"), viewModel.uiState.value.itemNames)
     }
 
     @Test

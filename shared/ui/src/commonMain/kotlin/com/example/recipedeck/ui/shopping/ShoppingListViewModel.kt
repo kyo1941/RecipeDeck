@@ -3,6 +3,9 @@ package com.example.recipedeck.ui.shopping
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.example.recipedeck.domain.shopping.SessionItemId
+import com.example.recipedeck.domain.shopping.ShoppingListItem
+import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
 import kotlinx.collections.immutable.ImmutableList
@@ -43,12 +46,26 @@ class ShoppingListViewModel(
 sealed interface ShoppingListUiState {
     data object Loading : ShoppingListUiState
     data object NoActiveSession : ShoppingListUiState
-    data class Shown(val itemNames: ImmutableList<String>) : ShoppingListUiState
+    data class Shown(val items: ImmutableList<ShoppingListItemUiModel>) : ShoppingListUiState
     data object LoadFailed : ShoppingListUiState
 }
 
+data class ShoppingListItemUiModel(
+    val sessionItemId: SessionItemId,
+    val displayName: String,
+    val combinedAmount: CombinedAmount,
+    val sources: ImmutableList<ShoppingListItemSource>,
+)
+
 private fun ObserveShoppingListResult.toUiState(): ShoppingListUiState = when (this) {
-    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(items.map { it.displayName.value }.toImmutableList())
+    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(items.map { it.toUiModel() }.toImmutableList())
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
 }
+
+private fun ShoppingListItem.toUiModel() = ShoppingListItemUiModel(
+    sessionItemId = sessionItemId,
+    displayName = displayName.value,
+    combinedAmount = combinedAmountOf(sourcesToBuy),
+    sources = sources,
+)
