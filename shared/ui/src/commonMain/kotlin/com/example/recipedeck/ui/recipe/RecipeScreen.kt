@@ -27,6 +27,7 @@ import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
@@ -57,7 +58,7 @@ fun RecipeScreenHolder(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     DisposableEffect(viewModel) {
-        onDispose { viewModel.clearUndoTarget() }
+        onDispose { viewModel.discardUndoTarget() }
     }
     RecipeScreen(
         uiState,
@@ -66,7 +67,7 @@ fun RecipeScreenHolder(
         onAddToShoppingListClick = onAddToShoppingListClick,
         onRetry = viewModel::retry,
         onUndoAddition = viewModel::undoAddition,
-        onUndoTargetClear = viewModel::clearUndoTarget,
+        onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
         modifier = modifier,
     )
 }
@@ -79,7 +80,7 @@ fun RecipeScreen(
     onAddToShoppingListClick: () -> Unit,
     onRetry: () -> Unit,
     onUndoAddition: () -> Unit,
-    onUndoTargetClear: () -> Unit,
+    onUndoTargetDiscardIfStill: (SessionRecipeId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -90,7 +91,7 @@ fun RecipeScreen(
         if (undoTarget == null) return@LaunchedEffect
         when (snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
             SnackbarResult.ActionPerformed -> onUndoAddition()
-            SnackbarResult.Dismissed -> onUndoTargetClear()
+            SnackbarResult.Dismissed -> onUndoTargetDiscardIfStill(undoTarget)
         }
     }
     Scaffold(
@@ -182,7 +183,7 @@ private fun RecipeScreenShownPreview(isDraft: Boolean) {
             onAddToShoppingListClick = {},
             onRetry = {},
             onUndoAddition = {},
-            onUndoTargetClear = {},
+            onUndoTargetDiscardIfStill = {},
         )
     }
 }
@@ -191,7 +192,7 @@ private fun RecipeScreenShownPreview(isDraft: Boolean) {
 @Composable
 private fun RecipeScreenNoLongerExistsPreview() {
     ScreenPreview {
-        RecipeScreen(RecipeUiState.NoLongerExists, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetClear = {})
+        RecipeScreen(RecipeUiState.NoLongerExists, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetDiscardIfStill = {})
     }
 }
 
@@ -199,6 +200,6 @@ private fun RecipeScreenNoLongerExistsPreview() {
 @Composable
 private fun RecipeScreenLoadFailedPreview() {
     ScreenPreview {
-        RecipeScreen(RecipeUiState.LoadFailed, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetClear = {})
+        RecipeScreen(RecipeUiState.LoadFailed, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetDiscardIfStill = {})
     }
 }

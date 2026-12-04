@@ -56,8 +56,12 @@ class RecipeViewModel(
         retryRequests.tryEmit(Unit)
     }
 
-    fun clearUndoTarget() {
+    fun discardUndoTarget() {
         undoTarget.value = null
+    }
+
+    fun discardUndoTargetIfStill(target: SessionRecipeId) {
+        undoTarget.compareAndSet(target, null)
     }
 
     fun undoAddition() {
