@@ -28,8 +28,8 @@ data class SessionRecipeForm(
     fun withExtraIngredientRemoved(key: Long): SessionRecipeForm = copy(extraIngredients = extraIngredients.removed(key))
 
     fun toInputs(): List<SessionIngredientInput> =
-        recipeIngredients.map { it.toInput(multiplier) } +
-            extraIngredients.toInputs().map { SessionIngredientInput(it.multipliedBy(multiplier), isExcluded = false) }
+        (recipeIngredients.map { it.toInput() } + extraIngredients.toInputs().map { SessionIngredientInput(it, isExcluded = false) })
+            .map { it.copy(ingredient = it.ingredient.multipliedBy(multiplier)) }
 
     fun hasSameContentAs(other: SessionRecipeForm): Boolean =
         multiplier == other.multiplier &&
@@ -63,7 +63,7 @@ data class RecipeIngredientForm(
 
     fun withIngredientChanged(transform: (IngredientForm) -> IngredientForm): RecipeIngredientForm = copy(ingredient = transform(ingredient))
 
-    fun toInput(multiplier: Multiplier): SessionIngredientInput = SessionIngredientInput(ingredient.toInput().multipliedBy(multiplier), isExcluded)
+    fun toInput(): SessionIngredientInput = SessionIngredientInput(ingredient.toInput(), isExcluded)
 
     fun hasSameContentAs(other: RecipeIngredientForm): Boolean =
         ingredient.hasSameContentAs(other.ingredient) && isExcluded == other.isExcluded
