@@ -10,7 +10,10 @@ import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
+import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedResult
+import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
+import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +42,30 @@ class ShoppingListViewModelTest {
     fun resetMainDispatcher() {
         Dispatchers.resetMain()
     }
+
+    private fun shoppingListViewModel(
+        observeShoppingList: ObserveShoppingListUseCase,
+        markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase = MarkShoppingListItemPurchasedUseCase { _, _ ->
+            MarkShoppingListItemPurchasedResult.Marked
+        },
+    ) = ShoppingListViewModel(observeShoppingList, markShoppingListItemPurchased)
+
+    private fun TestScope.shownViewModel(
+        vararg items: ShoppingListItem,
+        markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase = MarkShoppingListItemPurchasedUseCase { _, _ ->
+            MarkShoppingListItemPurchasedResult.Marked
+        },
+    ): ShoppingListViewModel {
+        val viewModel = shoppingListViewModel(
+            observeShoppingList = { flowOf(ObserveShoppingListResult.Listed(persistentListOf(*items))) },
+            markShoppingListItemPurchased = markShoppingListItemPurchased,
+        )
+        subscribe(viewModel)
+        return viewModel
+    }
+
+    private val ShoppingListViewModel.shown: ShoppingListUiState.Shown
+        get() = uiState.value as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")
 
     private fun shoppingListItem(displayName: String, vararg sources: ShoppingListItemSource) = ShoppingListItem(
         sessionItemId = SessionItemId("session-item-$displayName"),
@@ -70,12 +97,7 @@ class ShoppingListViewModelTest {
         amount(numerator, denominator, QuantityNotation.DECIMAL, unit)
 
     private fun TestScope.combinedAmountOf(vararg sources: ShoppingListItemSource): CombinedAmount {
-        val viewModel = ShoppingListViewModel(
-            observeShoppingList = { flowOf(ObserveShoppingListResult.Listed(persistentListOf(shoppingListItem("長ネギ", *sources)))) },
-        )
-        subscribe(viewModel)
-        val state = viewModel.uiState.value as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")
-        return state.items.single().combinedAmount
+        return shownViewModel(shoppingListItem("長ネギ", *sources)).shown.items.single().combinedAmount
     }
 
     private val ShoppingListUiState.itemNames: List<String>
@@ -88,7 +110,7 @@ class ShoppingListViewModelTest {
     @Test
     fun 最初の結果が届くまでは読み込み中になる() = runTest {
         val results = MutableSharedFlow<ObserveShoppingListResult>()
-        val viewModel = ShoppingListViewModel(observeShoppingList = { results })
+        val viewModel = shoppingListViewModel(observeShoppingList = { results })
         subscribe(viewModel)
 
         assertEquals(ShoppingListUiState.Loading, viewModel.uiState.value)
@@ -100,7 +122,7 @@ class ShoppingListViewModelTest {
 
     @Test
     fun 進行中のSessionが無ければそのことを状態にする() = runTest {
-        val viewModel = ShoppingListViewModel(observeShoppingList = { flowOf(ObserveShoppingListResult.NoActiveSession) })
+        val viewModel = shoppingListViewModel(observeShoppingList = { flowOf(ObserveShoppingListResult.NoActiveSession) })
         subscribe(viewModel)
 
         assertEquals(ShoppingListUiState.NoActiveSession, viewModel.uiState.value)
@@ -110,7 +132,7 @@ class ShoppingListViewModelTest {
     fun 買い物項目を買い物リストの順に表示名と内訳を付けて状態にする() = runTest {
         val negiSource = recipeSource("negi-1", fraction(1, 2))
         val items = persistentListOf(shoppingListItem("長ネギ", negiSource), shoppingListItem("豆腐"))
-        val viewModel = ShoppingListViewModel(observeShoppingList = { flowOf(ObserveShoppingListResult.Listed(items)) })
+        val viewModel = shoppingListViewModel(observeShoppingList = { flowOf(ObserveShoppingListResult.Listed(items)) })
         subscribe(viewModel)
 
         val state = viewModel.uiState.value as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")
@@ -189,7 +211,7 @@ class ShoppingListViewModelTest {
 
     @Test
     fun 読み込みに失敗したらそのことを状態にする() = runTest {
-        val viewModel = ShoppingListViewModel(
+        val viewModel = shoppingListViewModel(
             observeShoppingList = { flowOf(ObserveShoppingListResult.Unexpected(IllegalStateException())) },
         )
         subscribe(viewModel)
@@ -200,7 +222,7 @@ class ShoppingListViewModelTest {
     @Test
     fun 結果が届き直すたびに状態を置き換える() = runTest {
         val results = MutableSharedFlow<ObserveShoppingListResult>()
-        val viewModel = ShoppingListViewModel(observeShoppingList = { results })
+        val viewModel = shoppingListViewModel(observeShoppingList = { results })
         subscribe(viewModel)
 
         results.emit(ObserveShoppingListResult.Listed(persistentListOf(shoppingListItem("長ネギ"))))
@@ -216,7 +238,7 @@ class ShoppingListViewModelTest {
     @Test
     fun 再試行すると買い物リストを読み直して新しい結果を状態にする() = runTest {
         var calls = 0
-        val viewModel = ShoppingListViewModel(
+        val viewModel = shoppingListViewModel(
             observeShoppingList = {
                 calls++
                 if (calls == 1) {
@@ -233,5 +255,75 @@ class ShoppingListViewModelTest {
 
         assertEquals(ShoppingListUiState.NoActiveSession, viewModel.uiState.value)
         assertEquals(2, calls)
+    }
+
+    @Test
+    fun 除外していない内訳がすべて購入済みなら買い物項目を購入済みにする() = runTest {
+        val viewModel = shownViewModel(
+            shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isPurchased = true), recipeSource("2", fraction(1, 3), isExcluded = true)),
+            shoppingListItem("豆腐", recipeSource("3", fraction(1, 1), isPurchased = true), recipeSource("4", fraction(1, 1))),
+        )
+
+        assertEquals(listOf(true, false), viewModel.shown.items.map { it.isPurchased })
+        assertEquals(listOf(true, true), viewModel.shown.items.map { it.canMarkPurchased })
+    }
+
+    @Test
+    fun 内訳がすべて除外された買い物項目は購入済みで切り替えられない() = runTest {
+        val viewModel = shownViewModel(shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isExcluded = true)))
+
+        val item = viewModel.shown.items.single()
+        assertEquals(true, item.isPurchased)
+        assertEquals(false, item.canMarkPurchased)
+    }
+
+    @Test
+    fun 購入済みを切り替えると品目と付けたい値を渡す() = runTest {
+        val requests = mutableListOf<Pair<SessionItemId, Boolean>>()
+        val viewModel = shownViewModel(
+            shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2))),
+            markShoppingListItemPurchased = { sessionItemId, isPurchased ->
+                requests += sessionItemId to isPurchased
+                MarkShoppingListItemPurchasedResult.Marked
+            },
+        )
+
+        viewModel.markPurchased(SessionItemId("session-item-長ネギ"), isPurchased = true)
+
+        assertEquals(listOf(SessionItemId("session-item-長ネギ") to true), requests)
+        assertEquals(false, viewModel.shown.purchaseMarkFailed)
+    }
+
+    @Test
+    fun 購入済みを記録できなかったらそのことを状態にし伝え終えたら消す() = runTest {
+        val viewModel = shownViewModel(
+            shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2))),
+            markShoppingListItemPurchased = { _, _ -> MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()) },
+        )
+
+        viewModel.markPurchased(SessionItemId("session-item-長ネギ"), isPurchased = true)
+        assertEquals(true, viewModel.shown.purchaseMarkFailed)
+
+        viewModel.dismissPurchaseMarkFailure()
+        assertEquals(false, viewModel.shown.purchaseMarkFailed)
+    }
+
+    @Test
+    fun 記録しなかった想定内の結果では失敗を伝えない() = runTest {
+        val results = listOf(
+            MarkShoppingListItemPurchasedResult.NoActiveSession,
+            MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
+            MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
+        )
+        results.forEach { result ->
+            val viewModel = shownViewModel(
+                shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2))),
+                markShoppingListItemPurchased = { _, _ -> result },
+            )
+
+            viewModel.markPurchased(SessionItemId("session-item-長ネギ"), isPurchased = true)
+
+            assertEquals(false, viewModel.shown.purchaseMarkFailed, "$result")
+        }
     }
 }

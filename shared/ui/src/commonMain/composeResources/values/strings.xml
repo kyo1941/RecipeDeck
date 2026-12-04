@@ -11,6 +11,7 @@
     <string name="shopping_list_times_multiplier">× %1$s</string>
     <string name="shopping_list_manual_addition">手動で追加</string>
     <string name="shopping_list_excluded">今回は不要</string>
+    <string name="shopping_list_purchase_mark_failed">チェックを保存できませんでした。%1$s</string>
     <string name="recipe_list_no_recipes">レシピはまだありません</string>
     <string name="recipe_list_load_failed">レシピを読み込めませんでした</string>
     <string name="recipe_list_draft">下書き</string>
