@@ -89,9 +89,7 @@ class ShoppingListViewModel(
                 -> if (isLatestRecording) pressedPurchases.update { it - sessionItemId }
                 is MarkShoppingListItemPurchasedResult.Unexpected -> {
                     logger.e(result.cause) { "購入済みを記録できなかった" }
-                    if (purchaseSaveFailureNotice.value == PurchaseSaveFailureNotice.NOT_NEEDED) {
-                        purchaseSaveFailureNotice.value = PurchaseSaveFailureNotice.SHOWING
-                    }
+                    purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.NOT_NEEDED) PurchaseSaveFailureNotice.SHOWING else it }
                 }
             }
         }
@@ -100,9 +98,7 @@ class ShoppingListViewModel(
     }
 
     fun finishShowingPurchaseSaveFailure() {
-        if (purchaseSaveFailureNotice.value == PurchaseSaveFailureNotice.SHOWING) {
-            purchaseSaveFailureNotice.value = PurchaseSaveFailureNotice.SHOWN
-        }
+        purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.SHOWING) PurchaseSaveFailureNotice.SHOWN else it }
     }
 
     private companion object {
