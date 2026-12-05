@@ -14,27 +14,48 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class ShoppingListViewModel(
     observeShoppingList: ObserveShoppingListUseCase,
     private val markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val pendingPurchaseMarks = MutableStateFlow(PendingPurchaseMarks())
+    private var recordedPurchases: Map<SessionItemId, Boolean>? = null
+    private var lastMarkId = 0L
+
+    // 押した順に記録しないと、後に押した値が先に書かれ、最後に見えている値と記録がずれるため。
+    private val purchaseRecording = Mutex()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<ShoppingListUiState> = retryRequests
+    private val shoppingList = retryRequests
         .onStart { emit(Unit) }
         .flatMapLatest { observeShoppingList() }
-        .onEach { if (it is ObserveShoppingListResult.Unexpected) logger.e(it.cause) { "買い物リストを読み込めなかった" } }
-        .map { it.toUiState() }
+        .onEach { result ->
+            when (result) {
+                is ObserveShoppingListResult.Listed -> {
+                    val recorded = result.items.associate { it.sessionItemId to it.isPurchased }
+                    recordedPurchases = recorded
+                    pendingPurchaseMarks.update { it.reconciledWith(recorded) }
+                }
+                ObserveShoppingListResult.NoActiveSession -> Unit
+                is ObserveShoppingListResult.Unexpected -> logger.e(result.cause) { "買い物リストを読み込めなかった" }
+            }
+        }
+
+    val uiState: StateFlow<ShoppingListUiState> = combine(shoppingList, pendingPurchaseMarks) { result, pending -> result.toUiState(pending) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingListUiState.Loading)
 
     fun retry() {
@@ -42,14 +63,21 @@ class ShoppingListViewModel(
     }
 
     fun markPurchased(sessionItemId: SessionItemId, isPurchased: Boolean) {
+        val markId = ++lastMarkId
+        pendingPurchaseMarks.update { it.marked(sessionItemId, isPurchased, markId) }
         viewModelScope.launch {
-            when (val result = markShoppingListItemPurchased(sessionItemId, isPurchased)) {
-                MarkShoppingListItemPurchasedResult.Marked,
+            val result = purchaseRecording.withLock { markShoppingListItemPurchased(sessionItemId, isPurchased) }
+            when (result) {
+                MarkShoppingListItemPurchasedResult.Marked ->
+                    pendingPurchaseMarks.update { it.recorded(sessionItemId, markId, recordedPurchases) }
                 MarkShoppingListItemPurchasedResult.NoActiveSession,
                 MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
                 MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
-                -> Unit
-                is MarkShoppingListItemPurchasedResult.Unexpected -> logger.e(result.cause) { "購入済みを記録できなかった" }
+                -> pendingPurchaseMarks.update { it.notRecorded(sessionItemId, markId) }
+                is MarkShoppingListItemPurchasedResult.Unexpected -> {
+                    logger.e(result.cause) { "購入済みを記録できなかった" }
+                    pendingPurchaseMarks.update { it.notRecorded(sessionItemId, markId) }
+                }
             }
         }
     }
@@ -76,17 +104,17 @@ data class ShoppingListItemUiModel(
     val canMarkPurchased: Boolean,
 )
 
-private fun ObserveShoppingListResult.toUiState(): ShoppingListUiState = when (this) {
-    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(items.map { it.toUiModel() }.toImmutableList())
+private fun ObserveShoppingListResult.toUiState(pendingPurchaseMarks: PendingPurchaseMarks): ShoppingListUiState = when (this) {
+    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(items.map { it.toUiModel(pendingPurchaseMarks) }.toImmutableList())
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
 }
 
-private fun ShoppingListItem.toUiModel() = ShoppingListItemUiModel(
+private fun ShoppingListItem.toUiModel(pendingPurchaseMarks: PendingPurchaseMarks) = ShoppingListItemUiModel(
     sessionItemId = sessionItemId,
     displayName = displayName.value,
     combinedAmount = CombinedAmount.of(sourcesToBuy),
     sources = sources,
-    isPurchased = isPurchased,
+    isPurchased = pendingPurchaseMarks.isPurchased(sessionItemId, recorded = isPurchased),
     canMarkPurchased = sourcesToBuy.isNotEmpty(),
 )
