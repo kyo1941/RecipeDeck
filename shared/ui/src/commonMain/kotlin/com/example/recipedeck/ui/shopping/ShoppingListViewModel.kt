@@ -65,9 +65,11 @@ class ShoppingListViewModel(
 
     fun togglePurchased(sessionItemId: SessionItemId) {
         // 画面に描かれている値から反転すると、描き直される前に続けて押したとき、同じ値を2回渡すため。
-        val shown = uiState.value as? ShoppingListUiState.Shown ?: return
-        val displayed = shown.items.find { it.sessionItemId == sessionItemId }?.isPurchased ?: return
-        markPurchased(sessionItemId, !(pressedPurchases.value[sessionItemId] ?: displayed))
+        val state = uiState.value
+        if (state !is ShoppingListUiState.Shown) return
+        val item = state.items.find { it.sessionItemId == sessionItemId } ?: return
+        val isPurchasedNow = pressedPurchases.value[sessionItemId] ?: item.isPurchased
+        markPurchased(sessionItemId, isPurchased = !isPurchasedNow)
     }
 
     private fun markPurchased(sessionItemId: SessionItemId, isPurchased: Boolean) {
