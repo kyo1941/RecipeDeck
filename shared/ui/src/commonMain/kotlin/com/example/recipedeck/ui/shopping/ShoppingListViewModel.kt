@@ -23,9 +23,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 class ShoppingListViewModel(
@@ -34,7 +32,9 @@ class ShoppingListViewModel(
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val pressedPurchases = MutableStateFlow<Map<SessionItemId, Boolean>>(emptyMap())
-    private val purchaseRecordingJobs = mutableMapOf<SessionItemId, Job>()
+
+    // CONFLATED にすると、別の品目を続けて押したときに前の品目の書き込みが捨てられるため。
+    private val purchaseRequests = Channel<PurchaseRequest>(Channel.UNLIMITED)
     private val purchaseSaveFailureNotice = MutableStateFlow(PurchaseSaveFailureNotice.NOT_NEEDED)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,6 +59,12 @@ class ShoppingListViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingListUiState.Loading)
 
+    init {
+        viewModelScope.launch {
+            for (request in purchaseRequests) record(request)
+        }
+    }
+
     fun retry() {
         retryRequests.tryEmit(Unit)
     }
@@ -73,28 +79,21 @@ class ShoppingListViewModel(
 
     private fun markPurchased(sessionItemId: SessionItemId, isPurchased: Boolean) {
         pressedPurchases.update { it + (sessionItemId to isPurchased) }
-        val previousRecordingJob = purchaseRecordingJobs[sessionItemId]
-        // 書き込みがすぐ終わる場合も、終わったときに自分が最新の書き込みだと分かるよう、登録してから始める。
-        val newRecordingJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
-            // 前の書き込みが終わるのを待たないと、取り消しが間に合わなかった前の値が後から書かれうるため。
-            previousRecordingJob?.cancelAndJoin()
-            val result = markShoppingListItemPurchased(sessionItemId, isPurchased)
-            val isLatestRecording = purchaseRecordingJobs[sessionItemId] == coroutineContext[Job]
-            if (isLatestRecording) purchaseRecordingJobs.remove(sessionItemId)
-            when (result) {
-                MarkShoppingListItemPurchasedResult.Marked -> Unit
-                MarkShoppingListItemPurchasedResult.NoActiveSession,
-                MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
-                MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
-                -> if (isLatestRecording) pressedPurchases.update { it - sessionItemId }
-                is MarkShoppingListItemPurchasedResult.Unexpected -> {
-                    logger.e(result.cause) { "購入済みを記録できなかった" }
-                    purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.NOT_NEEDED) PurchaseSaveFailureNotice.SHOWING else it }
-                }
+        purchaseRequests.trySend(PurchaseRequest(sessionItemId, isPurchased))
+    }
+
+    private suspend fun record(request: PurchaseRequest) {
+        when (val result = markShoppingListItemPurchased(request.sessionItemId, request.isPurchased)) {
+            MarkShoppingListItemPurchasedResult.Marked -> Unit
+            MarkShoppingListItemPurchasedResult.NoActiveSession,
+            MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
+            MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
+            -> pressedPurchases.update { it - request.sessionItemId }
+            is MarkShoppingListItemPurchasedResult.Unexpected -> {
+                logger.e(result.cause) { "購入済みを記録できなかった" }
+                purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.NOT_NEEDED) PurchaseSaveFailureNotice.SHOWING else it }
             }
         }
-        purchaseRecordingJobs[sessionItemId] = newRecordingJob
-        newRecordingJob.start()
     }
 
     fun finishShowingPurchaseSaveFailure() {
@@ -106,6 +105,8 @@ class ShoppingListViewModel(
         val logger = Logger.withTag("ShoppingListViewModel")
     }
 }
+
+private data class PurchaseRequest(val sessionItemId: SessionItemId, val isPurchased: Boolean)
 
 private enum class PurchaseSaveFailureNotice { NOT_NEEDED, SHOWING, SHOWN }
 

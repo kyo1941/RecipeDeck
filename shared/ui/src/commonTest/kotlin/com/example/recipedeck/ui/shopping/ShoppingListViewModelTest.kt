@@ -15,7 +15,6 @@ import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseC
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -306,19 +305,12 @@ class ShoppingListViewModelTest {
     private class HeldMarkShoppingListItemPurchased : MarkShoppingListItemPurchasedUseCase {
         val requestedValues = mutableListOf<Boolean>()
         private val pendingResults = mutableListOf<CompletableDeferred<MarkShoppingListItemPurchasedResult>>()
-        val cancelled: List<Boolean>
-            get() = pendingResults.map { it.isCancelled }
 
         override suspend fun invoke(sessionItemId: SessionItemId, isPurchased: Boolean): MarkShoppingListItemPurchasedResult {
             requestedValues += isPurchased
             val result = CompletableDeferred<MarkShoppingListItemPurchasedResult>()
             pendingResults += result
-            return try {
-                result.await()
-            } catch (e: CancellationException) {
-                result.cancel()
-                throw e
-            }
+            return result.await()
         }
 
         fun finish(index: Int, result: MarkShoppingListItemPurchasedResult = MarkShoppingListItemPurchasedResult.Marked) {
@@ -355,7 +347,7 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 書き終わる前に続けて押すと前の書き込みを取り消して最後に押した値を書く() = runTest {
+    fun 書き終わる前に続けて押すと押した順にすべて書く() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
@@ -366,8 +358,10 @@ class ShoppingListViewModelTest {
         viewModel.togglePurchased(negiId)
         assertEquals(true, viewModel.isNegiPurchased)
 
+        assertEquals(listOf(true), mark.requestedValues)
+        mark.finish(0)
+        mark.finish(1)
         assertEquals(listOf(true, false, true), mark.requestedValues)
-        assertEquals(listOf(true, true, false), mark.cancelled)
     }
 
     @Test
@@ -425,18 +419,6 @@ class ShoppingListViewModelTest {
 
             assertEquals(false, viewModel.isNegiPurchased, "$result")
         }
-    }
-
-    @Test
-    fun 取り消した書き込みでは記録の値に戻さない() = runTest {
-        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
-        val viewModel = observedViewModel(results, HeldMarkShoppingListItemPurchased())
-
-        viewModel.togglePurchased(negiId)
-        viewModel.togglePurchased(negiId)
-        viewModel.togglePurchased(negiId)
-
-        assertEquals(true, viewModel.isNegiPurchased)
     }
 
     @Test
