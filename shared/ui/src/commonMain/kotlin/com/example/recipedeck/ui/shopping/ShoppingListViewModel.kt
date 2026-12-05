@@ -43,9 +43,10 @@ class ShoppingListViewModel(
         .flatMapLatest { observeShoppingList() }
         .onEach { result ->
             when (result) {
-                is ObserveShoppingListResult.Listed -> {
-                    val recorded = result.items.associate { it.sessionItemId to it.isPurchased }
-                    pressedPurchases.update { pressed -> pressed.filterNot { (sessionItemId, isPurchased) -> recorded[sessionItemId] == isPurchased } }
+                is ObserveShoppingListResult.Listed -> pressedPurchases.update { pressed ->
+                    pressed.filterNot { (sessionItemId, isPurchased) ->
+                        result.items.any { it.sessionItemId == sessionItemId && it.isPurchased == isPurchased }
+                    }
                 }
                 ObserveShoppingListResult.NoActiveSession -> Unit
                 is ObserveShoppingListResult.Unexpected -> logger.e(result.cause) { "買い物リストを読み込めなかった" }
