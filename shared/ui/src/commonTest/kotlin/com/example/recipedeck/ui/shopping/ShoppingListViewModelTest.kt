@@ -371,45 +371,44 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 書き終わったら押した値を捨てて記録の値を表示する() = runTest {
+    fun 書き終わっても同じ値が買い物リストに届くまでは押した値を表示する() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
         viewModel.togglePurchased(negiId)
         mark.finish(0)
-        assertEquals(false, viewModel.isNegiPurchased)
-
-        results.value = listed(negi(isPurchased = true))
         assertEquals(true, viewModel.isNegiPurchased)
+
+        viewModel.togglePurchased(negiId)
+        assertEquals(listOf(true, false), mark.requestedValues)
     }
 
     @Test
-    fun 記録が書き終わる前に届いた買い物リストが押した値と同じでも押した値を表示し続ける() = runTest {
+    fun 押した値と同じ値が買い物リストに届いたら以後は届いた値を表示する() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
         viewModel.togglePurchased(negiId)
-        viewModel.togglePurchased(negiId)
-        results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐"))
-        assertEquals(false, viewModel.isNegiPurchased)
-
         mark.finish(0)
-        results.value = listed(negi(isPurchased = true), shoppingListItem("豆腐"))
+        results.value = listed(negi(isPurchased = true))
+        results.value = listed(negi(isPurchased = false))
+
         assertEquals(false, viewModel.isNegiPurchased)
     }
 
     @Test
-    fun 記録できなかったら記録の値に戻す() = runTest {
+    fun 記録できなくても押した値を表示し続ける() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
         viewModel.togglePurchased(negiId)
         mark.finish(0, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
+        results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐"))
 
-        assertEquals(false, viewModel.isNegiPurchased)
+        assertEquals(true, viewModel.isNegiPurchased)
     }
 
     @Test

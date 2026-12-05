@@ -40,7 +40,16 @@ class ShoppingListViewModel(
     private val shoppingList = retryRequests
         .onStart { emit(Unit) }
         .flatMapLatest { observeShoppingList() }
-        .onEach { if (it is ObserveShoppingListResult.Unexpected) logger.e(it.cause) { "買い物リストを読み込めなかった" } }
+        .onEach { result ->
+            when (result) {
+                is ObserveShoppingListResult.Listed -> {
+                    val recorded = result.items.associate { it.sessionItemId to it.isPurchased }
+                    pressedPurchases.update { pressed -> pressed.filterNot { (sessionItemId, isPurchased) -> recorded[sessionItemId] == isPurchased } }
+                }
+                ObserveShoppingListResult.NoActiveSession -> Unit
+                is ObserveShoppingListResult.Unexpected -> logger.e(result.cause) { "買い物リストを読み込めなかった" }
+            }
+        }
 
     val uiState: StateFlow<ShoppingListUiState> = combine(shoppingList, pressedPurchases) { result, pressed -> result.toUiState(pressed) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingListUiState.Loading)
@@ -64,10 +73,17 @@ class ShoppingListViewModel(
             // 前の書き込みが終わるのを待たないと、取り消しが間に合わなかった前の値が後から書かれうるため。
             previousRecording?.cancelAndJoin()
             val result = markShoppingListItemPurchased(sessionItemId, isPurchased)
-            if (result is MarkShoppingListItemPurchasedResult.Unexpected) logger.e(result.cause) { "購入済みを記録できなかった" }
-            if (purchaseRecordings[sessionItemId] == coroutineContext[Job]) {
-                purchaseRecordings.remove(sessionItemId)
-                pressedPurchases.update { it - sessionItemId }
+            val isLatestRecording = purchaseRecordings[sessionItemId] == coroutineContext[Job]
+            if (isLatestRecording) purchaseRecordings.remove(sessionItemId)
+            when (result) {
+                // 押した値は、observe から同じ値が届いたときに忘れる。書き終わった時点で忘れると、届くまでの間に古い値で反転してしまうため。
+                MarkShoppingListItemPurchasedResult.Marked -> Unit
+                MarkShoppingListItemPurchasedResult.NoActiveSession,
+                MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
+                MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
+                -> if (isLatestRecording) pressedPurchases.update { it - sessionItemId }
+                // 保存できないのは空き容量の不足かファイルの破損で、すぐには直らない。その日の買い物を続けられるよう、押した値を出し続ける。
+                is MarkShoppingListItemPurchasedResult.Unexpected -> logger.e(result.cause) { "購入済みを記録できなかった" }
             }
         }
         purchaseRecordings[sessionItemId] = recording
