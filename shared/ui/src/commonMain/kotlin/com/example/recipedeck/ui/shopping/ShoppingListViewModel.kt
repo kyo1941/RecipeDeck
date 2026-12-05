@@ -55,7 +55,7 @@ class ShoppingListViewModel(
 
     val uiState: StateFlow<ShoppingListUiState> =
         combine(shoppingList, pressedPurchases, purchaseSaveFailureNotice) { result, pressed, notice ->
-            result.toUiState(pressed, showsPurchaseSaveFailure = notice == PurchaseSaveFailureNotice.SHOWING)
+            result.toUiState(pressed, notice)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingListUiState.Loading)
 
@@ -131,10 +131,13 @@ data class ShoppingListItemUiModel(
 
 private fun ObserveShoppingListResult.toUiState(
     pressedPurchases: Map<SessionItemId, Boolean>,
-    showsPurchaseSaveFailure: Boolean,
+    purchaseSaveFailureNotice: PurchaseSaveFailureNotice,
 ): ShoppingListUiState = when (this) {
     is ObserveShoppingListResult.Listed ->
-        ShoppingListUiState.Shown(items.map { it.toUiModel(pressedPurchases) }.toImmutableList(), showsPurchaseSaveFailure)
+        ShoppingListUiState.Shown(
+            items = items.map { it.toUiModel(pressedPurchases) }.toImmutableList(),
+            showsPurchaseSaveFailure = purchaseSaveFailureNotice == PurchaseSaveFailureNotice.SHOWING,
+        )
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
 }
