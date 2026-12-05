@@ -34,7 +34,7 @@ class ShoppingListViewModel(
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val pressedPurchases = MutableStateFlow<Map<SessionItemId, Boolean>>(emptyMap())
-    private val purchaseRecordings = mutableMapOf<SessionItemId, Job>()
+    private val purchaseRecordingJobs = mutableMapOf<SessionItemId, Job>()
     private val purchaseSaveFailureNotice = MutableStateFlow(PurchaseSaveFailureNotice.NOT_NEEDED)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -73,14 +73,14 @@ class ShoppingListViewModel(
 
     private fun markPurchased(sessionItemId: SessionItemId, isPurchased: Boolean) {
         pressedPurchases.update { it + (sessionItemId to isPurchased) }
-        val previousRecording = purchaseRecordings[sessionItemId]
+        val previousRecordingJob = purchaseRecordingJobs[sessionItemId]
         // 書き込みがすぐ終わる場合も、終わったときに自分が最新の書き込みだと分かるよう、登録してから始める。
-        val recording = viewModelScope.launch(start = CoroutineStart.LAZY) {
+        val recordingJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
             // 前の書き込みが終わるのを待たないと、取り消しが間に合わなかった前の値が後から書かれうるため。
-            previousRecording?.cancelAndJoin()
+            previousRecordingJob?.cancelAndJoin()
             val result = markShoppingListItemPurchased(sessionItemId, isPurchased)
-            val isLatestRecording = purchaseRecordings[sessionItemId] == coroutineContext[Job]
-            if (isLatestRecording) purchaseRecordings.remove(sessionItemId)
+            val isLatestRecording = purchaseRecordingJobs[sessionItemId] == coroutineContext[Job]
+            if (isLatestRecording) purchaseRecordingJobs.remove(sessionItemId)
             when (result) {
                 MarkShoppingListItemPurchasedResult.Marked -> Unit
                 MarkShoppingListItemPurchasedResult.NoActiveSession,
@@ -93,8 +93,8 @@ class ShoppingListViewModel(
                 }
             }
         }
-        purchaseRecordings[sessionItemId] = recording
-        recording.start()
+        purchaseRecordingJobs[sessionItemId] = recordingJob
+        recordingJob.start()
     }
 
     fun finishShowingPurchaseSaveFailure() {
