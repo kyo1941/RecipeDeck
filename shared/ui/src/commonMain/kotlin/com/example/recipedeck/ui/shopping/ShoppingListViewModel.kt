@@ -23,9 +23,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 class ShoppingListViewModel(
     observeShoppingList: ObserveShoppingListUseCase,
@@ -35,9 +35,7 @@ class ShoppingListViewModel(
     private val pendingPurchaseMarks = MutableStateFlow(PendingPurchaseMarks())
     private var recordedPurchases: Map<SessionItemId, Boolean>? = null
     private var lastMarkId = 0L
-
-    // 押した順に記録しないと、後に押した値が先に書かれ、最後に見えている値と記録がずれるため。
-    private val purchaseRecording = Mutex()
+    private val purchaseRecordings = mutableMapOf<SessionItemId, Job>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val shoppingList = retryRequests
@@ -65,8 +63,12 @@ class ShoppingListViewModel(
     fun markPurchased(sessionItemId: SessionItemId, isPurchased: Boolean) {
         val markId = ++lastMarkId
         pendingPurchaseMarks.update { it.marked(sessionItemId, isPurchased, markId) }
-        viewModelScope.launch {
-            val result = purchaseRecording.withLock { markShoppingListItemPurchased(sessionItemId, isPurchased) }
+        val previousRecording = purchaseRecordings[sessionItemId]
+        purchaseRecordings[sessionItemId] = viewModelScope.launch {
+            // 前の書き込みが終わるのを待たないと、取り消しが間に合わなかった前の値が後から書かれうるため。
+            previousRecording?.cancelAndJoin()
+            val result = markShoppingListItemPurchased(sessionItemId, isPurchased)
+            if (purchaseRecordings[sessionItemId] == coroutineContext[Job]) purchaseRecordings.remove(sessionItemId)
             when (result) {
                 MarkShoppingListItemPurchasedResult.Marked ->
                     pendingPurchaseMarks.update { it.recorded(sessionItemId, markId, recordedPurchases) }
