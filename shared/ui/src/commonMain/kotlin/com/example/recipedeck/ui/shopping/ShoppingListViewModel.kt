@@ -75,7 +75,7 @@ class ShoppingListViewModel(
         pressedPurchases.update { it + (sessionItemId to isPurchased) }
         val previousRecordingJob = purchaseRecordingJobs[sessionItemId]
         // 書き込みがすぐ終わる場合も、終わったときに自分が最新の書き込みだと分かるよう、登録してから始める。
-        val recordingJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
+        val newRecordingJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
             // 前の書き込みが終わるのを待たないと、取り消しが間に合わなかった前の値が後から書かれうるため。
             previousRecordingJob?.cancelAndJoin()
             val result = markShoppingListItemPurchased(sessionItemId, isPurchased)
@@ -93,8 +93,8 @@ class ShoppingListViewModel(
                 }
             }
         }
-        purchaseRecordingJobs[sessionItemId] = recordingJob
-        recordingJob.start()
+        purchaseRecordingJobs[sessionItemId] = newRecordingJob
+        newRecordingJob.start()
     }
 
     fun finishShowingPurchaseSaveFailure() {
