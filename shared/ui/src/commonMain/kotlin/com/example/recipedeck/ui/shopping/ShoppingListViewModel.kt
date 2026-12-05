@@ -35,8 +35,7 @@ class ShoppingListViewModel(
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val pressedPurchases = MutableStateFlow<Map<SessionItemId, Boolean>>(emptyMap())
     private val purchaseRecordings = mutableMapOf<SessionItemId, Job>()
-    private val showsPurchaseSaveFailure = MutableStateFlow(false)
-    private var hasNotifiedPurchaseSaveFailure = false
+    private val purchaseSaveFailureNotice = MutableStateFlow(PurchaseSaveFailureNotice.NOT_NEEDED)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val shoppingList = retryRequests
@@ -54,8 +53,8 @@ class ShoppingListViewModel(
         }
 
     val uiState: StateFlow<ShoppingListUiState> =
-        combine(shoppingList, pressedPurchases, showsPurchaseSaveFailure) { result, pressed, showsFailure ->
-            result.toUiState(pressed, showsFailure)
+        combine(shoppingList, pressedPurchases, purchaseSaveFailureNotice) { result, pressed, notice ->
+            result.toUiState(pressed, showsPurchaseSaveFailure = notice == PurchaseSaveFailureNotice.SHOWING)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingListUiState.Loading)
 
@@ -90,11 +89,7 @@ class ShoppingListViewModel(
                 // 保存できないのは空き容量の不足かファイルの破損で、すぐには直らない。その日の買い物を続けられるよう、押した値を出し続ける。
                 is MarkShoppingListItemPurchasedResult.Unexpected -> {
                     logger.e(result.cause) { "購入済みを記録できなかった" }
-                    // 保存できない間は押すたびに失敗するので、知らせるのはアプリを起動している間に1回だけにする。
-                    if (!hasNotifiedPurchaseSaveFailure) {
-                        hasNotifiedPurchaseSaveFailure = true
-                        showsPurchaseSaveFailure.value = true
-                    }
+                    purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.NOT_NEEDED) PurchaseSaveFailureNotice.SHOWING else it }
                 }
             }
         }
@@ -102,8 +97,8 @@ class ShoppingListViewModel(
         recording.start()
     }
 
-    fun dismissPurchaseSaveFailure() {
-        showsPurchaseSaveFailure.value = false
+    fun finishShowingPurchaseSaveFailure() {
+        purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.SHOWING) PurchaseSaveFailureNotice.SHOWN else it }
     }
 
     private companion object {
@@ -111,6 +106,8 @@ class ShoppingListViewModel(
         val logger = Logger.withTag("ShoppingListViewModel")
     }
 }
+
+private enum class PurchaseSaveFailureNotice { NOT_NEEDED, SHOWING, SHOWN }
 
 sealed interface ShoppingListUiState {
     data object Loading : ShoppingListUiState

@@ -57,7 +57,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, modifier: Modifie
         uiState = uiState,
         onRetry = viewModel::retry,
         onPurchasedToggle = viewModel::togglePurchased,
-        onPurchaseSaveFailureShown = viewModel::dismissPurchaseSaveFailure,
+        onPurchaseSaveFailureShown = viewModel::finishShowingPurchaseSaveFailure,
         modifier = modifier,
     )
 }

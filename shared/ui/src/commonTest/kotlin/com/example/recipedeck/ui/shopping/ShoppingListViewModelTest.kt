@@ -449,7 +449,7 @@ class ShoppingListViewModelTest {
         mark.finish(0, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
         assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
 
-        viewModel.dismissPurchaseSaveFailure()
+        viewModel.finishShowingPurchaseSaveFailure()
         assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
 
         viewModel.togglePurchased(negiId)
