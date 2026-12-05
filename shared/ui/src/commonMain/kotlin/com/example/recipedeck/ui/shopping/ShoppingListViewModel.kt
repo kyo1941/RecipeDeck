@@ -83,13 +83,11 @@ class ShoppingListViewModel(
             val isLatestRecording = purchaseRecordings[sessionItemId] == coroutineContext[Job]
             if (isLatestRecording) purchaseRecordings.remove(sessionItemId)
             when (result) {
-                // 押した値は、observe から同じ値が届いたときに忘れる。書き終わった時点で忘れると、届くまでの間に古い値で反転してしまうため。
                 MarkShoppingListItemPurchasedResult.Marked -> Unit
                 MarkShoppingListItemPurchasedResult.NoActiveSession,
                 MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
                 MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
                 -> if (isLatestRecording) pressedPurchases.update { it - sessionItemId }
-                // 保存できないのは空き容量の不足かファイルの破損で、すぐには直らない。その日の買い物を続けられるよう、押した値を出し続ける。
                 is MarkShoppingListItemPurchasedResult.Unexpected -> {
                     logger.e(result.cause) { "購入済みを記録できなかった" }
                     purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.NOT_NEEDED) PurchaseSaveFailureNotice.SHOWING else it }
