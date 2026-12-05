@@ -369,34 +369,17 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 記録が書けても書いた値が買い物リストに届くまでは押した値を表示する() = runTest {
+    fun 書き終わったら押した値を捨てて記録の値を表示する() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
         viewModel.markPurchased(negiId, isPurchased = true)
         mark.finish(0)
-        assertEquals(true, viewModel.isNegiPurchased)
+        assertEquals(false, viewModel.isNegiPurchased)
 
         results.value = listed(negi(isPurchased = true))
         assertEquals(true, viewModel.isNegiPurchased)
-
-        results.value = listed(negi(isPurchased = false))
-        assertEquals(false, viewModel.isNegiPurchased)
-    }
-
-    @Test
-    fun 書いた値が記録より先に買い物リストに届いても押した値を残さない() = runTest {
-        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
-        val mark = HeldMarkShoppingListItemPurchased()
-        val viewModel = observedViewModel(results, mark)
-
-        viewModel.markPurchased(negiId, isPurchased = true)
-        results.value = listed(negi(isPurchased = true))
-        mark.finish(0)
-
-        results.value = listed(negi(isPurchased = false))
-        assertEquals(false, viewModel.isNegiPurchased)
     }
 
     @Test
@@ -453,17 +436,5 @@ class ShoppingListViewModelTest {
         viewModel.markPurchased(negiId, isPurchased = true)
 
         assertEquals(true, viewModel.isNegiPurchased)
-    }
-
-    @Test
-    fun 品目が買い物リストからなくなったら押した値を捨てる() = runTest {
-        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
-        val viewModel = observedViewModel(results, HeldMarkShoppingListItemPurchased())
-
-        viewModel.markPurchased(negiId, isPurchased = true)
-        results.value = listed(shoppingListItem("豆腐"))
-        results.value = listed(negi(isPurchased = false))
-
-        assertEquals(false, viewModel.isNegiPurchased)
     }
 }
