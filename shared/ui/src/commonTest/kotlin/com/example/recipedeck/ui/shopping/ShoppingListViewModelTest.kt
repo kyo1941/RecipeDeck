@@ -296,39 +296,5 @@ class ShoppingListViewModelTest {
         viewModel.markPurchased(SessionItemId("session-item-長ネギ"), isPurchased = true)
 
         assertEquals(listOf(SessionItemId("session-item-長ネギ") to true), requests)
-        assertEquals(false, viewModel.shown.purchaseMarkFailed)
-    }
-
-    @Test
-    fun 購入済みを記録できなかったらそのことを状態にし伝え終えたら消す() = runTest {
-        val viewModel = shownViewModel(
-            shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2))),
-            markShoppingListItemPurchased = { _, _ -> MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()) },
-        )
-
-        viewModel.markPurchased(SessionItemId("session-item-長ネギ"), isPurchased = true)
-        assertEquals(true, viewModel.shown.purchaseMarkFailed)
-
-        viewModel.dismissPurchaseMarkFailure()
-        assertEquals(false, viewModel.shown.purchaseMarkFailed)
-    }
-
-    @Test
-    fun 記録しなかった想定内の結果では失敗を伝えない() = runTest {
-        val results = listOf(
-            MarkShoppingListItemPurchasedResult.NoActiveSession,
-            MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
-            MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
-        )
-        results.forEach { result ->
-            val viewModel = shownViewModel(
-                shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2))),
-                markShoppingListItemPurchased = { _, _ -> result },
-            )
-
-            viewModel.markPurchased(SessionItemId("session-item-長ネギ"), isPurchased = true)
-
-            assertEquals(false, viewModel.shown.purchaseMarkFailed, "$result")
-        }
     }
 }

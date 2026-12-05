@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui.shopping
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,14 +8,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -42,8 +36,6 @@ import com.example.recipedeck.ui.resources.shopping_list_load_failed
 import com.example.recipedeck.ui.resources.shopping_list_manual_addition
 import com.example.recipedeck.ui.resources.shopping_list_no_active_session
 import com.example.recipedeck.ui.resources.shopping_list_no_items
-import com.example.recipedeck.ui.resources.shopping_list_purchase_mark_failed
-import com.example.recipedeck.ui.resources.storage_shortage_hint
 import com.example.recipedeck.ui.resources.shopping_list_times_multiplier
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import kotlinx.collections.immutable.persistentListOf
@@ -57,7 +49,6 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, modifier: Modifie
         uiState = uiState,
         onRetry = viewModel::retry,
         onPurchasedChange = viewModel::markPurchased,
-        onPurchaseMarkFailureShown = viewModel::dismissPurchaseMarkFailure,
         modifier = modifier,
     )
 }
@@ -67,30 +58,13 @@ fun ShoppingListScreen(
     uiState: ShoppingListUiState,
     onRetry: () -> Unit,
     onPurchasedChange: (SessionItemId, Boolean) -> Unit,
-    onPurchaseMarkFailureShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val purchaseMarkFailed = (uiState as? ShoppingListUiState.Shown)?.purchaseMarkFailed == true
-    val purchaseMarkFailedMessage = stringResource(
-        Res.string.shopping_list_purchase_mark_failed,
-        stringResource(Res.string.storage_shortage_hint),
-    )
-    LaunchedEffect(purchaseMarkFailed) {
-        if (!purchaseMarkFailed) return@LaunchedEffect
-        snackbarHostState.showSnackbar(purchaseMarkFailedMessage)
-        onPurchaseMarkFailureShown()
-    }
-    Box(modifier.fillMaxSize()) {
-        when (val state = uiState) {
-            ShoppingListUiState.Loading -> CenteredContent(Modifier) { CircularProgressIndicator() }
-            ShoppingListUiState.NoActiveSession -> CenteredContent(Modifier) {
-                Text(stringResource(Res.string.shopping_list_no_active_session))
-            }
-            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedChange, Modifier)
-            ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, Modifier)
-        }
-        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+    when (val state = uiState) {
+        ShoppingListUiState.Loading -> CenteredContent(modifier) { CircularProgressIndicator() }
+        ShoppingListUiState.NoActiveSession -> CenteredContent(modifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
+        is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedChange, modifier)
+        ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, modifier)
     }
 }
 
@@ -205,7 +179,7 @@ private val previewItems = persistentListOf(
 @Composable
 private fun ShoppingListScreenListedPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.Shown(previewItems), onRetry = {}, onPurchasedChange = { _, _ -> }, onPurchaseMarkFailureShown = {})
+        ShoppingListScreen(ShoppingListUiState.Shown(previewItems), onRetry = {}, onPurchasedChange = { _, _ -> })
     }
 }
 
@@ -213,7 +187,7 @@ private fun ShoppingListScreenListedPreview() {
 @Composable
 private fun ShoppingListScreenNoItemsPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.Shown(persistentListOf()), onRetry = {}, onPurchasedChange = { _, _ -> }, onPurchaseMarkFailureShown = {})
+        ShoppingListScreen(ShoppingListUiState.Shown(persistentListOf()), onRetry = {}, onPurchasedChange = { _, _ -> })
     }
 }
 
@@ -221,7 +195,7 @@ private fun ShoppingListScreenNoItemsPreview() {
 @Composable
 private fun ShoppingListScreenNoActiveSessionPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.NoActiveSession, onRetry = {}, onPurchasedChange = { _, _ -> }, onPurchaseMarkFailureShown = {})
+        ShoppingListScreen(ShoppingListUiState.NoActiveSession, onRetry = {}, onPurchasedChange = { _, _ -> })
     }
 }
 
@@ -229,6 +203,6 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
 @Composable
 private fun ShoppingListScreenLoadFailedPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.LoadFailed, onRetry = {}, onPurchasedChange = { _, _ -> }, onPurchaseMarkFailureShown = {})
+        ShoppingListScreen(ShoppingListUiState.LoadFailed, onRetry = {}, onPurchasedChange = { _, _ -> })
     }
 }
