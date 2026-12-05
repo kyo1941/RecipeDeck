@@ -48,7 +48,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, modifier: Modifie
     ShoppingListScreen(
         uiState = uiState,
         onRetry = viewModel::retry,
-        onPurchasedChange = viewModel::markPurchased,
+        onPurchasedToggle = viewModel::togglePurchased,
         modifier = modifier,
     )
 }
@@ -57,13 +57,13 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, modifier: Modifie
 fun ShoppingListScreen(
     uiState: ShoppingListUiState,
     onRetry: () -> Unit,
-    onPurchasedChange: (SessionItemId, Boolean) -> Unit,
+    onPurchasedToggle: (SessionItemId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (val state = uiState) {
         ShoppingListUiState.Loading -> CenteredContent(modifier) { CircularProgressIndicator() }
         ShoppingListUiState.NoActiveSession -> CenteredContent(modifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
-        is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedChange, modifier)
+        is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, modifier)
         ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, modifier)
     }
 }
@@ -71,7 +71,7 @@ fun ShoppingListScreen(
 @Composable
 private fun ShoppingListContent(
     state: ShoppingListUiState.Shown,
-    onPurchasedChange: (SessionItemId, Boolean) -> Unit,
+    onPurchasedToggle: (SessionItemId) -> Unit,
     modifier: Modifier,
 ) {
     if (state.items.isEmpty()) {
@@ -80,19 +80,19 @@ private fun ShoppingListContent(
     }
     LazyColumn(modifier.fillMaxSize()) {
         items(state.items, key = { it.sessionItemId.value }) { item ->
-            ShoppingListItemContent(item, onPurchasedChange = { onPurchasedChange(item.sessionItemId, it) })
+            ShoppingListItemContent(item, onPurchasedToggle = { onPurchasedToggle(item.sessionItemId) })
         }
     }
 }
 
 @Composable
-private fun ShoppingListItemContent(item: ShoppingListItemUiModel, onPurchasedChange: (Boolean) -> Unit) {
+private fun ShoppingListItemContent(item: ShoppingListItemUiModel, onPurchasedToggle: () -> Unit) {
     ListItem(
         modifier = Modifier.toggleable(
             value = item.isPurchased,
             enabled = item.canMarkPurchased,
             role = Role.Checkbox,
-            onValueChange = onPurchasedChange,
+            onValueChange = { onPurchasedToggle() },
         ),
         leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null, enabled = item.canMarkPurchased) },
         headlineContent = { Text(item.displayName) },
@@ -179,7 +179,7 @@ private val previewItems = persistentListOf(
 @Composable
 private fun ShoppingListScreenListedPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.Shown(previewItems), onRetry = {}, onPurchasedChange = { _, _ -> })
+        ShoppingListScreen(ShoppingListUiState.Shown(previewItems), onRetry = {}, onPurchasedToggle = {})
     }
 }
 
@@ -187,7 +187,7 @@ private fun ShoppingListScreenListedPreview() {
 @Composable
 private fun ShoppingListScreenNoItemsPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.Shown(persistentListOf()), onRetry = {}, onPurchasedChange = { _, _ -> })
+        ShoppingListScreen(ShoppingListUiState.Shown(persistentListOf()), onRetry = {}, onPurchasedToggle = {})
     }
 }
 
@@ -195,7 +195,7 @@ private fun ShoppingListScreenNoItemsPreview() {
 @Composable
 private fun ShoppingListScreenNoActiveSessionPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.NoActiveSession, onRetry = {}, onPurchasedChange = { _, _ -> })
+        ShoppingListScreen(ShoppingListUiState.NoActiveSession, onRetry = {}, onPurchasedToggle = {})
     }
 }
 
@@ -203,6 +203,6 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
 @Composable
 private fun ShoppingListScreenLoadFailedPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.LoadFailed, onRetry = {}, onPurchasedChange = { _, _ -> })
+        ShoppingListScreen(ShoppingListUiState.LoadFailed, onRetry = {}, onPurchasedToggle = {})
     }
 }

@@ -49,7 +49,14 @@ class ShoppingListViewModel(
         retryRequests.tryEmit(Unit)
     }
 
-    fun markPurchased(sessionItemId: SessionItemId, isPurchased: Boolean) {
+    fun togglePurchased(sessionItemId: SessionItemId) {
+        // 画面に描かれている値から反転すると、描き直される前に続けて押したとき、同じ値を2回渡すため。
+        val shown = uiState.value as? ShoppingListUiState.Shown ?: return
+        val displayed = shown.items.find { it.sessionItemId == sessionItemId }?.isPurchased ?: return
+        markPurchased(sessionItemId, !(pressedPurchases.value[sessionItemId] ?: displayed))
+    }
+
+    private fun markPurchased(sessionItemId: SessionItemId, isPurchased: Boolean) {
         pressedPurchases.update { it + (sessionItemId to isPurchased) }
         val previousRecording = purchaseRecordings[sessionItemId]
         // 書き込みがすぐ終わる場合も、終わったときに自分が最新の書き込みだと分かるよう、登録してから始める。

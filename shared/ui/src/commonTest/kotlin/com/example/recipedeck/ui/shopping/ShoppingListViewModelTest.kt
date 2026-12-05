@@ -286,19 +286,21 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 購入済みを切り替えると品目と付けたい値を渡す() = runTest {
+    fun 切り替えると今の値の反対を品目と一緒に渡す() = runTest {
         val requests = mutableListOf<Pair<SessionItemId, Boolean>>()
         val viewModel = shownViewModel(
             shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2))),
+            shoppingListItem("豆腐", recipeSource("2", fraction(1, 1), isPurchased = true)),
             markShoppingListItemPurchased = { sessionItemId, isPurchased ->
                 requests += sessionItemId to isPurchased
                 MarkShoppingListItemPurchasedResult.Marked
             },
         )
 
-        viewModel.markPurchased(SessionItemId("session-item-長ネギ"), isPurchased = true)
+        viewModel.togglePurchased(SessionItemId("session-item-長ネギ"))
+        viewModel.togglePurchased(SessionItemId("session-item-豆腐"))
 
-        assertEquals(listOf(SessionItemId("session-item-長ネギ") to true), requests)
+        assertEquals(listOf(SessionItemId("session-item-長ネギ") to true, SessionItemId("session-item-豆腐") to false), requests)
     }
 
     private class HeldMarkShoppingListItemPurchased : MarkShoppingListItemPurchasedUseCase {
@@ -347,7 +349,7 @@ class ShoppingListViewModelTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val viewModel = observedViewModel(results, HeldMarkShoppingListItemPurchased())
 
-        viewModel.markPurchased(negiId, isPurchased = true)
+        viewModel.togglePurchased(negiId)
 
         assertEquals(true, viewModel.isNegiPurchased)
     }
@@ -358,10 +360,10 @@ class ShoppingListViewModelTest {
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
-        viewModel.markPurchased(negiId, isPurchased = true)
-        viewModel.markPurchased(negiId, isPurchased = false)
+        viewModel.togglePurchased(negiId)
+        viewModel.togglePurchased(negiId)
         assertEquals(false, viewModel.isNegiPurchased)
-        viewModel.markPurchased(negiId, isPurchased = true)
+        viewModel.togglePurchased(negiId)
         assertEquals(true, viewModel.isNegiPurchased)
 
         assertEquals(listOf(true, false, true), mark.requestedValues)
@@ -374,7 +376,7 @@ class ShoppingListViewModelTest {
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
-        viewModel.markPurchased(negiId, isPurchased = true)
+        viewModel.togglePurchased(negiId)
         mark.finish(0)
         assertEquals(false, viewModel.isNegiPurchased)
 
@@ -388,8 +390,8 @@ class ShoppingListViewModelTest {
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
-        viewModel.markPurchased(negiId, isPurchased = true)
-        viewModel.markPurchased(negiId, isPurchased = false)
+        viewModel.togglePurchased(negiId)
+        viewModel.togglePurchased(negiId)
         results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐"))
         assertEquals(false, viewModel.isNegiPurchased)
 
@@ -404,7 +406,7 @@ class ShoppingListViewModelTest {
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
-        viewModel.markPurchased(negiId, isPurchased = true)
+        viewModel.togglePurchased(negiId)
         mark.finish(0, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
 
         assertEquals(false, viewModel.isNegiPurchased)
@@ -420,7 +422,7 @@ class ShoppingListViewModelTest {
         results.forEach { result ->
             val viewModel = observedViewModel(MutableStateFlow(listed(negi(isPurchased = false)))) { _, _ -> result }
 
-            viewModel.markPurchased(negiId, isPurchased = true)
+            viewModel.togglePurchased(negiId)
 
             assertEquals(false, viewModel.isNegiPurchased, "$result")
         }
@@ -431,9 +433,9 @@ class ShoppingListViewModelTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val viewModel = observedViewModel(results, HeldMarkShoppingListItemPurchased())
 
-        viewModel.markPurchased(negiId, isPurchased = true)
-        viewModel.markPurchased(negiId, isPurchased = false)
-        viewModel.markPurchased(negiId, isPurchased = true)
+        viewModel.togglePurchased(negiId)
+        viewModel.togglePurchased(negiId)
+        viewModel.togglePurchased(negiId)
 
         assertEquals(true, viewModel.isNegiPurchased)
     }
