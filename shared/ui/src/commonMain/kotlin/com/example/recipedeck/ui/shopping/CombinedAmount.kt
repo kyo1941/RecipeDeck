@@ -6,22 +6,25 @@ import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
-data class CombinedAmount(
+@ConsistentCopyVisibility
+data class CombinedAmount private constructor(
     val amounts: ImmutableList<Amount>,
     val hasUnspecifiedAmount: Boolean,
-)
-
-internal fun combinedAmountOf(sourcesToBuy: List<ShoppingListItemSource>): CombinedAmount {
-    val amounts = sourcesToBuy.map { it.amount }
-    val combined = mutableListOf<Amount>()
-    amounts.filterNotNull().forEach { amount ->
-        val merged = combined.withIndex().firstNotNullOfOrNull { (index, sum) ->
-            if (sum.unit != amount.unit) return@firstNotNullOfOrNull null
-            sum.quantity.plus(amount.quantity)?.let { index to Amount(it, combinedNotation(sum.notation, amount.notation), sum.unit) }
+) {
+    companion object {
+        fun of(sourcesToBuy: List<ShoppingListItemSource>): CombinedAmount {
+            val amounts = sourcesToBuy.map { it.amount }
+            val combined = mutableListOf<Amount>()
+            amounts.filterNotNull().forEach { amount ->
+                val merged = combined.withIndex().firstNotNullOfOrNull { (index, sum) ->
+                    if (sum.unit != amount.unit) return@firstNotNullOfOrNull null
+                    sum.quantity.plus(amount.quantity)?.let { index to Amount(it, combinedNotation(sum.notation, amount.notation), sum.unit) }
+                }
+                if (merged == null) combined += amount else combined[merged.first] = merged.second
+            }
+            return CombinedAmount(combined.toImmutableList(), hasUnspecifiedAmount = amounts.any { it == null })
         }
-        if (merged == null) combined += amount else combined[merged.first] = merged.second
     }
-    return CombinedAmount(combined.toImmutableList(), hasUnspecifiedAmount = amounts.any { it == null })
 }
 
 private val ShoppingListItemSource.amount: Amount?

@@ -98,7 +98,7 @@ private fun ObserveShoppingListResult.toUiState(purchaseMarkFailed: Boolean): Sh
 private fun ShoppingListItem.toUiModel() = ShoppingListItemUiModel(
     sessionItemId = sessionItemId,
     displayName = displayName.value,
-    combinedAmount = combinedAmountOf(sourcesToBuy),
+    combinedAmount = CombinedAmount.of(sourcesToBuy),
     sources = sources,
     isPurchased = isPurchased,
     canMarkPurchased = sourcesToBuy.isNotEmpty(),

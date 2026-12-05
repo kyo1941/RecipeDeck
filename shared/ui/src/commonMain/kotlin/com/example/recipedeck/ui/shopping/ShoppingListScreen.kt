@@ -165,22 +165,28 @@ private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?,
 private fun previewAmount(numerator: Long, denominator: Long, unit: AmountUnit?) =
     Amount(checkNotNull(Quantity.of(numerator, denominator)) { "正の分数を渡している" }, QuantityNotation.FRACTION, unit)
 
+private val previewNegiSources = persistentListOf(
+    previewRecipeSource("negi-1", "麻婆豆腐", previewAmount(1, 2, AmountUnit.PIECE)),
+    previewRecipeSource("negi-2", "味噌汁", previewAmount(1, 3, AmountUnit.PIECE)),
+)
+
+private val previewSaltSources = persistentListOf<ShoppingListItemSource>(
+    ShoppingListItemSource.Manual(ShoppingListItemSourceId("salt-1"), amount = null, isPurchased = true),
+)
+
 private val previewItems = persistentListOf(
     ShoppingListItemUiModel(
         sessionItemId = SessionItemId("negi"),
         displayName = "長ネギ",
-        combinedAmount = CombinedAmount(persistentListOf(previewAmount(5, 6, AmountUnit.PIECE)), hasUnspecifiedAmount = false),
-        sources = persistentListOf(
-            previewRecipeSource("negi-1", "麻婆豆腐", previewAmount(1, 2, AmountUnit.PIECE)),
-            previewRecipeSource("negi-2", "味噌汁", previewAmount(1, 3, AmountUnit.PIECE)),
-        ),
+        combinedAmount = CombinedAmount.of(previewNegiSources),
+        sources = previewNegiSources,
         isPurchased = false,
         canMarkPurchased = true,
     ),
     ShoppingListItemUiModel(
         sessionItemId = SessionItemId("tofu"),
         displayName = "豆腐",
-        combinedAmount = CombinedAmount(persistentListOf(), hasUnspecifiedAmount = false),
+        combinedAmount = CombinedAmount.of(emptyList()),
         sources = persistentListOf(previewRecipeSource("tofu-1", "麻婆豆腐", previewAmount(1, 1, AmountUnit.PIECE), isExcluded = true)),
         isPurchased = true,
         canMarkPurchased = false,
@@ -188,8 +194,8 @@ private val previewItems = persistentListOf(
     ShoppingListItemUiModel(
         sessionItemId = SessionItemId("salt"),
         displayName = "塩",
-        combinedAmount = CombinedAmount(persistentListOf(), hasUnspecifiedAmount = true),
-        sources = persistentListOf(ShoppingListItemSource.Manual(ShoppingListItemSourceId("salt-1"), amount = null, isPurchased = true)),
+        combinedAmount = CombinedAmount.of(previewSaltSources),
+        sources = previewSaltSources,
         isPurchased = true,
         canMarkPurchased = true,
     ),

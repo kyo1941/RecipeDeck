@@ -145,28 +145,32 @@ class ShoppingListViewModelTest {
     fun 同じ単位の分量は足して合わせた分量にする() = runTest {
         val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", fraction(1, 3)), manualSource("3", fraction(1, 6)))
 
-        assertEquals(CombinedAmount(persistentListOf(fraction(1, 1)), hasUnspecifiedAmount = false), combined)
+        assertEquals(persistentListOf(fraction(1, 1)), combined.amounts)
+        assertEquals(false, combined.hasUnspecifiedAmount)
     }
 
     @Test
     fun 分数と小数を足した分量は小数で見せる() = runTest {
         val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", decimal(1)))
 
-        assertEquals(CombinedAmount(persistentListOf(decimal(3, 2)), hasUnspecifiedAmount = false), combined)
+        assertEquals(persistentListOf(decimal(3, 2)), combined.amounts)
+        assertEquals(false, combined.hasUnspecifiedAmount)
     }
 
     @Test
     fun 除外した内訳は合わせた分量に数えない() = runTest {
         val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", fraction(1, 3), isExcluded = true))
 
-        assertEquals(CombinedAmount(persistentListOf(fraction(1, 2)), hasUnspecifiedAmount = false), combined)
+        assertEquals(persistentListOf(fraction(1, 2)), combined.amounts)
+        assertEquals(false, combined.hasUnspecifiedAmount)
     }
 
     @Test
     fun 購入済みの内訳も合わせた分量に数える() = runTest {
         val combined = combinedAmountOf(recipeSource("1", fraction(1, 2), isPurchased = true), recipeSource("2", fraction(1, 3)))
 
-        assertEquals(CombinedAmount(persistentListOf(fraction(5, 6)), hasUnspecifiedAmount = false), combined)
+        assertEquals(persistentListOf(fraction(5, 6)), combined.amounts)
+        assertEquals(false, combined.hasUnspecifiedAmount)
     }
 
     @Test
@@ -179,26 +183,26 @@ class ShoppingListViewModelTest {
         )
 
         assertEquals(
-            CombinedAmount(
-                persistentListOf(decimal(300, unit = AmountUnit.GRAM), decimal(1, unit = null), decimal(1, unit = AmountUnit.KILOGRAM)),
-                hasUnspecifiedAmount = false,
-            ),
-            combined,
+            persistentListOf(decimal(300, unit = AmountUnit.GRAM), decimal(1, unit = null), decimal(1, unit = AmountUnit.KILOGRAM)),
+            combined.amounts,
         )
+        assertEquals(false, combined.hasUnspecifiedAmount)
     }
 
     @Test
     fun 分量のない内訳は0として足さずに分量のない内訳があることを残す() = runTest {
         val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", amount = null))
 
-        assertEquals(CombinedAmount(persistentListOf(fraction(1, 2)), hasUnspecifiedAmount = true), combined)
+        assertEquals(persistentListOf(fraction(1, 2)), combined.amounts)
+        assertEquals(true, combined.hasUnspecifiedAmount)
     }
 
     @Test
     fun 除外した分量のない内訳は分量のない内訳として数えない() = runTest {
         val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", amount = null, isExcluded = true))
 
-        assertEquals(CombinedAmount(persistentListOf(fraction(1, 2)), hasUnspecifiedAmount = false), combined)
+        assertEquals(persistentListOf(fraction(1, 2)), combined.amounts)
+        assertEquals(false, combined.hasUnspecifiedAmount)
     }
 
     @Test
@@ -206,7 +210,8 @@ class ShoppingListViewModelTest {
         val large = fraction(Long.MAX_VALUE - 1, 1)
         val combined = combinedAmountOf(recipeSource("1", large), recipeSource("2", large), recipeSource("3", fraction(1, 1)))
 
-        assertEquals(CombinedAmount(persistentListOf(fraction(Long.MAX_VALUE, 1), large), hasUnspecifiedAmount = false), combined)
+        assertEquals(persistentListOf(fraction(Long.MAX_VALUE, 1), large), combined.amounts)
+        assertEquals(false, combined.hasUnspecifiedAmount)
     }
 
     @Test
