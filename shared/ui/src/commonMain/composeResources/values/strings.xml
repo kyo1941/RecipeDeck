@@ -11,6 +11,7 @@
     <string name="shopping_list_times_multiplier">× %1$s</string>
     <string name="shopping_list_manual_addition">手動で追加</string>
     <string name="shopping_list_excluded">今回は不要</string>
+    <string name="shopping_list_purchase_save_failed">チェックを保存できませんでした。端末の空き容量が足りない可能性があります。アプリを閉じるまでは、チェックはこのまま使えます。空き容量を増やすと、また保存できるようになります</string>
     <string name="recipe_list_no_recipes">レシピはまだありません</string>
     <string name="recipe_list_load_failed">レシピを読み込めませんでした</string>
     <string name="recipe_list_draft">下書き</string>

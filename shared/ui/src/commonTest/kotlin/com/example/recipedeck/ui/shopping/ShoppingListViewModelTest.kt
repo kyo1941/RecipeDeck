@@ -438,4 +438,39 @@ class ShoppingListViewModelTest {
 
         assertEquals(true, viewModel.isNegiPurchased)
     }
+
+    @Test
+    fun 記録できなかったらアプリを起動している間に1回だけそのことを状態にする() = runTest {
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
+        val mark = HeldMarkShoppingListItemPurchased()
+        val viewModel = observedViewModel(results, mark)
+
+        viewModel.togglePurchased(negiId)
+        mark.finish(0, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
+        assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
+
+        viewModel.dismissPurchaseSaveFailure()
+        assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
+
+        viewModel.togglePurchased(negiId)
+        mark.finish(1, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
+        assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
+    }
+
+    @Test
+    fun 記録できたときと想定内の結果では失敗を知らせない() = runTest {
+        val results = listOf(
+            MarkShoppingListItemPurchasedResult.Marked,
+            MarkShoppingListItemPurchasedResult.NoActiveSession,
+            MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
+            MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
+        )
+        results.forEach { result ->
+            val viewModel = observedViewModel(MutableStateFlow(listed(negi(isPurchased = false)))) { _, _ -> result }
+
+            viewModel.togglePurchased(negiId)
+
+            assertEquals(false, viewModel.shown.showsPurchaseSaveFailure, "$result")
+        }
+    }
 }

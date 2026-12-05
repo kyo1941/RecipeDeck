@@ -35,6 +35,8 @@ class ShoppingListViewModel(
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val pressedPurchases = MutableStateFlow<Map<SessionItemId, Boolean>>(emptyMap())
     private val purchaseRecordings = mutableMapOf<SessionItemId, Job>()
+    private val showsPurchaseSaveFailure = MutableStateFlow(false)
+    private var hasNotifiedPurchaseSaveFailure = false
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val shoppingList = retryRequests
@@ -51,7 +53,10 @@ class ShoppingListViewModel(
             }
         }
 
-    val uiState: StateFlow<ShoppingListUiState> = combine(shoppingList, pressedPurchases) { result, pressed -> result.toUiState(pressed) }
+    val uiState: StateFlow<ShoppingListUiState> =
+        combine(shoppingList, pressedPurchases, showsPurchaseSaveFailure) { result, pressed, showsFailure ->
+            result.toUiState(pressed, showsFailure)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingListUiState.Loading)
 
     fun retry() {
@@ -83,11 +88,22 @@ class ShoppingListViewModel(
                 MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
                 -> if (isLatestRecording) pressedPurchases.update { it - sessionItemId }
                 // 保存できないのは空き容量の不足かファイルの破損で、すぐには直らない。その日の買い物を続けられるよう、押した値を出し続ける。
-                is MarkShoppingListItemPurchasedResult.Unexpected -> logger.e(result.cause) { "購入済みを記録できなかった" }
+                is MarkShoppingListItemPurchasedResult.Unexpected -> {
+                    logger.e(result.cause) { "購入済みを記録できなかった" }
+                    // 保存できない間は押すたびに失敗するので、知らせるのはアプリを起動している間に1回だけにする。
+                    if (!hasNotifiedPurchaseSaveFailure) {
+                        hasNotifiedPurchaseSaveFailure = true
+                        showsPurchaseSaveFailure.value = true
+                    }
+                }
             }
         }
         purchaseRecordings[sessionItemId] = recording
         recording.start()
+    }
+
+    fun dismissPurchaseSaveFailure() {
+        showsPurchaseSaveFailure.value = false
     }
 
     private companion object {
@@ -99,7 +115,10 @@ class ShoppingListViewModel(
 sealed interface ShoppingListUiState {
     data object Loading : ShoppingListUiState
     data object NoActiveSession : ShoppingListUiState
-    data class Shown(val items: ImmutableList<ShoppingListItemUiModel>) : ShoppingListUiState
+    data class Shown(
+        val items: ImmutableList<ShoppingListItemUiModel>,
+        val showsPurchaseSaveFailure: Boolean = false,
+    ) : ShoppingListUiState
     data object LoadFailed : ShoppingListUiState
 }
 
@@ -112,8 +131,12 @@ data class ShoppingListItemUiModel(
     val canMarkPurchased: Boolean,
 )
 
-private fun ObserveShoppingListResult.toUiState(pressedPurchases: Map<SessionItemId, Boolean>): ShoppingListUiState = when (this) {
-    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(items.map { it.toUiModel(pressedPurchases) }.toImmutableList())
+private fun ObserveShoppingListResult.toUiState(
+    pressedPurchases: Map<SessionItemId, Boolean>,
+    showsPurchaseSaveFailure: Boolean,
+): ShoppingListUiState = when (this) {
+    is ObserveShoppingListResult.Listed ->
+        ShoppingListUiState.Shown(items.map { it.toUiModel(pressedPurchases) }.toImmutableList(), showsPurchaseSaveFailure)
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
 }
