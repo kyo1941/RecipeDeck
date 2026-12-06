@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onEach
@@ -54,13 +55,15 @@ class ShoppingListViewModel(
             }
         }
         .filterNot { it is ObserveShoppingListResult.Unexpected && hasRestoredPurchases }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val uiState: StateFlow<ShoppingListUiState> =
-        combine(shoppingList.filterNotNull(), purchasedBySourceId, purchaseSaveFailureNotice) { result, purchases, saveNotice ->
-            result.toUiState(purchases.orEmpty(), saveNotice)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingListUiState.Loading)
+        combine(shoppingList.filterNotNull(), purchasedBySourceId) { result, purchases -> result.toUiState(purchases.orEmpty()) }
+            .stateIn(viewModelScope, SharingStarted.Lazily, ShoppingListUiState.Loading)
+
+    val showsPurchaseSaveFailure: StateFlow<Boolean> = purchaseSaveFailureNotice
+        .map { it == PurchaseSaveFailureNotice.SHOWING }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 
     init {
         viewModelScope.launch {
@@ -126,10 +129,7 @@ private enum class PurchaseSaveFailureNotice { NOT_NEEDED, SHOWING, SHOWN }
 sealed interface ShoppingListUiState {
     data object Loading : ShoppingListUiState
     data object NoActiveSession : ShoppingListUiState
-    data class Shown(
-        val items: ImmutableList<ShoppingListItemUiModel>,
-        val showsPurchaseSaveFailure: Boolean = false,
-    ) : ShoppingListUiState
+    data class Shown(val items: ImmutableList<ShoppingListItemUiModel>) : ShoppingListUiState
     data object LoadFailed : ShoppingListUiState
 }
 
@@ -142,14 +142,8 @@ data class ShoppingListItemUiModel(
     val canMarkPurchased: Boolean,
 )
 
-private fun ObserveShoppingListResult.toUiState(
-    purchases: Map<ShoppingListItemSourceId, Boolean>,
-    saveNotice: PurchaseSaveFailureNotice,
-): ShoppingListUiState = when (this) {
-    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(
-        items = items.map { it.withPurchases(purchases).toUiModel() }.toImmutableList(),
-        showsPurchaseSaveFailure = saveNotice == PurchaseSaveFailureNotice.SHOWING,
-    )
+private fun ObserveShoppingListResult.toUiState(purchases: Map<ShoppingListItemSourceId, Boolean>): ShoppingListUiState = when (this) {
+    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(items.map { it.withPurchases(purchases).toUiModel() }.toImmutableList())
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
 }

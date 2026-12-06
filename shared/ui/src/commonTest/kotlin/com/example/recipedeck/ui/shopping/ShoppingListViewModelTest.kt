@@ -108,7 +108,10 @@ class ShoppingListViewModelTest {
         get() = (this as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")).items.map { it.displayName }
 
     private fun TestScope.subscribe(viewModel: ShoppingListViewModel) =
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            launch { viewModel.uiState.collect {} }
+            viewModel.showsPurchaseSaveFailure.collect {}
+        }
 
     @Test
     fun 最初の結果が届くまでは読み込み中になる() = runTest {
@@ -476,14 +479,14 @@ class ShoppingListViewModelTest {
 
         viewModel.togglePurchased(negiId)
         mark.finish(0, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
-        assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
+        assertEquals(true, viewModel.showsPurchaseSaveFailure.value)
 
         viewModel.finishPurchaseSaveFailureNotice()
-        assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
+        assertEquals(false, viewModel.showsPurchaseSaveFailure.value)
 
         viewModel.togglePurchased(negiId)
         mark.finish(1, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
-        assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
+        assertEquals(false, viewModel.showsPurchaseSaveFailure.value)
     }
 
     @Test
@@ -492,14 +495,14 @@ class ShoppingListViewModelTest {
             MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException())
         }
         viewModel.togglePurchased(negiId)
-        assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
+        assertEquals(true, viewModel.showsPurchaseSaveFailure.value)
 
         viewModel.interruptPurchaseSaveFailureNotice()
-        assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
+        assertEquals(false, viewModel.showsPurchaseSaveFailure.value)
         assertEquals(true, viewModel.isNegiPurchased)
 
         viewModel.togglePurchased(negiId)
-        assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
+        assertEquals(true, viewModel.showsPurchaseSaveFailure.value)
     }
 
     @Test
@@ -515,7 +518,7 @@ class ShoppingListViewModelTest {
 
             viewModel.togglePurchased(negiId)
 
-            assertEquals(false, viewModel.shown.showsPurchaseSaveFailure, "$result")
+            assertEquals(false, viewModel.showsPurchaseSaveFailure.value, "$result")
         }
     }
 
@@ -541,6 +544,20 @@ class ShoppingListViewModelTest {
         viewModel.interruptPurchaseSaveFailureNotice()
         viewModel.togglePurchased(negiId)
 
-        assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
+        assertEquals(false, viewModel.showsPurchaseSaveFailure.value)
+    }
+
+    @Test
+    fun 画面を見ていない間に買い物リストが変わっても戻ったときに変わった後のリストを出す() = runTest {
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
+        val viewModel = shoppingListViewModel(observeShoppingList = { results })
+        val subscription = subscribe(viewModel)
+
+        subscription.cancel()
+        advanceTimeBy(5_001)
+        results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐"))
+        subscribe(viewModel)
+
+        assertEquals(listOf("長ネギ", "豆腐"), viewModel.uiState.value.itemNames)
     }
 }
