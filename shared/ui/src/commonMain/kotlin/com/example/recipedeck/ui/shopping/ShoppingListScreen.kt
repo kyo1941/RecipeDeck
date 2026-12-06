@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,12 +53,15 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.interruptPurchaseSaveFailureNotice() }
+    }
 
     ShoppingListScreen(
         uiState = uiState,
         onRetry = viewModel::retry,
         onPurchasedToggle = viewModel::togglePurchased,
-        onPurchaseSaveFailureFinished = viewModel::finishShowingPurchaseSaveFailure,
+        onPurchaseSaveFailureNoticeFinished = viewModel::finishPurchaseSaveFailureNotice,
         modifier = modifier,
     )
 }
@@ -67,7 +71,7 @@ fun ShoppingListScreen(
     uiState: ShoppingListUiState,
     onRetry: () -> Unit,
     onPurchasedToggle: (SessionItemId) -> Unit,
-    onPurchaseSaveFailureFinished: (completed: Boolean) -> Unit,
+    onPurchaseSaveFailureNoticeFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -75,13 +79,8 @@ fun ShoppingListScreen(
     val purchaseSaveFailedMessage = stringResource(Res.string.shopping_list_purchase_save_failed)
     LaunchedEffect(showsPurchaseSaveFailure) {
         if (!showsPurchaseSaveFailure) return@LaunchedEffect
-        var completed = false
-        try {
-            snackbarHostState.showSnackbar(purchaseSaveFailedMessage, duration = SnackbarDuration.Long)
-            completed = true
-        } finally {
-            onPurchaseSaveFailureFinished(completed)
-        }
+        snackbarHostState.showSnackbar(purchaseSaveFailedMessage, duration = SnackbarDuration.Long)
+        onPurchaseSaveFailureNoticeFinished()
     }
     Box(modifier.fillMaxSize()) {
         when (val state = uiState) {
@@ -205,7 +204,12 @@ private val previewItems = persistentListOf(
 @Composable
 private fun ShoppingListScreenListedPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.Shown(previewItems), onRetry = {}, onPurchasedToggle = {}, onPurchaseSaveFailureFinished = {})
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.Shown(previewItems),
+            onRetry = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+        )
     }
 }
 
@@ -213,7 +217,12 @@ private fun ShoppingListScreenListedPreview() {
 @Composable
 private fun ShoppingListScreenNoItemsPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.Shown(persistentListOf()), onRetry = {}, onPurchasedToggle = {}, onPurchaseSaveFailureFinished = {})
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.Shown(persistentListOf()),
+            onRetry = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+        )
     }
 }
 
@@ -221,7 +230,12 @@ private fun ShoppingListScreenNoItemsPreview() {
 @Composable
 private fun ShoppingListScreenNoActiveSessionPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.NoActiveSession, onRetry = {}, onPurchasedToggle = {}, onPurchaseSaveFailureFinished = {})
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.NoActiveSession,
+            onRetry = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+        )
     }
 }
 
@@ -229,6 +243,11 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
 @Composable
 private fun ShoppingListScreenLoadFailedPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.LoadFailed, onRetry = {}, onPurchasedToggle = {}, onPurchaseSaveFailureFinished = {})
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.LoadFailed,
+            onRetry = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+        )
     }
 }

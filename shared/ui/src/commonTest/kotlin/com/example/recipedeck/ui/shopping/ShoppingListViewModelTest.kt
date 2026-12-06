@@ -478,7 +478,7 @@ class ShoppingListViewModelTest {
         mark.finish(0, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
         assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
 
-        viewModel.finishShowingPurchaseSaveFailure(completed = true)
+        viewModel.finishPurchaseSaveFailureNotice()
         assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
 
         viewModel.togglePurchased(negiId)
@@ -494,7 +494,7 @@ class ShoppingListViewModelTest {
         viewModel.togglePurchased(negiId)
         assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
 
-        viewModel.finishShowingPurchaseSaveFailure(completed = false)
+        viewModel.interruptPurchaseSaveFailureNotice()
         assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
         assertEquals(true, viewModel.isNegiPurchased)
 
@@ -528,5 +528,19 @@ class ShoppingListViewModelTest {
         results.value = ObserveShoppingListResult.Unexpected(IllegalStateException())
 
         assertEquals(ShoppingListUiState.NoActiveSession, viewModel.uiState.value)
+    }
+
+    @Test
+    fun 保存の知らせを出し終えた後に途中で離れたと届いても出し直さない() = runTest {
+        val viewModel = shownViewModel(negi(isPurchased = false)) { _, _ ->
+            MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException())
+        }
+        viewModel.togglePurchased(negiId)
+
+        viewModel.finishPurchaseSaveFailureNotice()
+        viewModel.interruptPurchaseSaveFailureNotice()
+        viewModel.togglePurchased(negiId)
+
+        assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
     }
 }

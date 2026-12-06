@@ -105,9 +105,12 @@ class ShoppingListViewModel(
         }
     }
 
-    fun finishShowingPurchaseSaveFailure(completed: Boolean) {
-        val next = if (completed) PurchaseSaveFailureNotice.SHOWN else PurchaseSaveFailureNotice.NOT_NEEDED
-        purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.SHOWING) next else it }
+    fun finishPurchaseSaveFailureNotice() {
+        purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.SHOWING) PurchaseSaveFailureNotice.SHOWN else it }
+    }
+
+    fun interruptPurchaseSaveFailureNotice() {
+        purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.SHOWING) PurchaseSaveFailureNotice.NOT_NEEDED else it }
     }
 
     private companion object {
