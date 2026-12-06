@@ -24,7 +24,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -105,9 +107,8 @@ class ShoppingListViewModelTest {
     private val ShoppingListUiState.itemNames: List<String>
         get() = (this as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")).items.map { it.displayName }
 
-    private fun TestScope.subscribe(viewModel: ShoppingListViewModel) {
+    private fun TestScope.subscribe(viewModel: ShoppingListViewModel) =
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-    }
 
     @Test
     fun 最初の結果が届くまでは読み込み中になる() = runTest {
@@ -227,18 +228,21 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 結果が届き直すたびに状態を置き換える() = runTest {
+    fun 表示した後に読み込みに失敗したら表示しているリストのままチェックでき成功したら新しいリストを出す() = runTest {
         val results = MutableSharedFlow<ObserveShoppingListResult>()
         val viewModel = shoppingListViewModel(observeShoppingList = { results })
         subscribe(viewModel)
 
-        results.emit(ObserveShoppingListResult.Listed(persistentListOf(shoppingListItem("長ネギ"))))
-        assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
-
+        results.emit(listed(negi(isPurchased = false)))
+        viewModel.togglePurchased(negiId)
         results.emit(ObserveShoppingListResult.Unexpected(IllegalStateException()))
-        assertEquals(ShoppingListUiState.LoadFailed, viewModel.uiState.value)
 
-        results.emit(ObserveShoppingListResult.Listed(persistentListOf(shoppingListItem("豆腐"))))
+        assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
+        assertEquals(true, viewModel.isNegiPurchased)
+        viewModel.togglePurchased(negiId)
+        assertEquals(false, viewModel.isNegiPurchased)
+
+        results.emit(listed(shoppingListItem("豆腐")))
         assertEquals(listOf("豆腐"), viewModel.uiState.value.itemNames)
     }
 
@@ -277,11 +281,17 @@ class ShoppingListViewModelTest {
 
     @Test
     fun 内訳がすべて除外された買い物項目は購入済みで切り替えられない() = runTest {
-        val viewModel = shownViewModel(shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isExcluded = true)))
+        val viewModel = shownViewModel(
+            shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isExcluded = true)),
+            markShoppingListItemPurchased = { _, _ -> fail("買う内訳がない品目の書き込みが要求された") },
+        )
+
+        viewModel.togglePurchased(negiId)
 
         val item = viewModel.shown.items.single()
         assertEquals(true, item.isPurchased)
         assertEquals(false, item.canMarkPurchased)
+        assertEquals(false, item.sources.single().isPurchased)
     }
 
     @Test
@@ -303,11 +313,11 @@ class ShoppingListViewModelTest {
     }
 
     private class HeldMarkShoppingListItemPurchased : MarkShoppingListItemPurchasedUseCase {
-        val requestedValues = mutableListOf<Boolean>()
+        val requests = mutableListOf<Pair<SessionItemId, Boolean>>()
         private val pendingResults = mutableListOf<CompletableDeferred<MarkShoppingListItemPurchasedResult>>()
 
         override suspend fun invoke(sessionItemId: SessionItemId, isPurchased: Boolean): MarkShoppingListItemPurchasedResult {
-            requestedValues += isPurchased
+            requests += sessionItemId to isPurchased
             val result = CompletableDeferred<MarkShoppingListItemPurchasedResult>()
             pendingResults += result
             return result.await()
@@ -319,6 +329,7 @@ class ShoppingListViewModelTest {
     }
 
     private val negiId = SessionItemId("session-item-長ネギ")
+    private val tofuId = SessionItemId("session-item-豆腐")
 
     private fun negi(isPurchased: Boolean) = shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isPurchased = isPurchased))
 
@@ -348,48 +359,84 @@ class ShoppingListViewModelTest {
 
     @Test
     fun 書き終わる前に続けて押すと押した順にすべて書く() = runTest {
-        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
+        val tofu = shoppingListItem("豆腐", manualSource("tofu", amount = null))
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false), tofu))
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
 
         viewModel.togglePurchased(negiId)
+        viewModel.togglePurchased(tofuId)
         viewModel.togglePurchased(negiId)
         assertEquals(false, viewModel.isNegiPurchased)
-        viewModel.togglePurchased(negiId)
-        assertEquals(true, viewModel.isNegiPurchased)
 
-        assertEquals(listOf(true), mark.requestedValues)
+        assertEquals(listOf(negiId to true), mark.requests)
         mark.finish(0)
+        assertEquals(listOf(negiId to true, tofuId to true), mark.requests)
         mark.finish(1)
-        assertEquals(listOf(true, false, true), mark.requestedValues)
+        assertEquals(listOf(negiId to true, tofuId to true, negiId to false), mark.requests)
+        mark.finish(2)
     }
 
     @Test
-    fun 書き終わっても同じ値が買い物リストに届くまでは押した値を表示する() = runTest {
-        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
-        val mark = HeldMarkShoppingListItemPurchased()
-        val viewModel = observedViewModel(results, mark)
+    fun 最初に読んだ記録と押した値を内訳ごとに持ち後から届く記録で上書きしない() = runTest {
+        val purchased = recipeSource("1", fraction(1, 2), isPurchased = true)
+        val manual = manualSource("2", amount = null)
+        val excluded = recipeSource("3", amount = null, isExcluded = true)
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(shoppingListItem("長ネギ", purchased, manual, excluded)))
+        val viewModel = observedViewModel(results) { _, _ -> MarkShoppingListItemPurchasedResult.Marked }
+
+        results.value = listed(shoppingListItem("長ネギ", purchased.copy(isPurchased = false), manual.copy(isPurchased = true), excluded))
+        assertEquals(listOf(true, false, false), viewModel.shown.items.single().sources.map { it.isPurchased })
 
         viewModel.togglePurchased(negiId)
-        mark.finish(0)
+        results.value = listed(shoppingListItem("長ネギ", purchased, manual.copy(isPurchased = true), excluded))
+        results.value = listed(shoppingListItem("長ネギ", purchased.copy(isPurchased = false), manual, excluded))
+
+        assertEquals(listOf(true, true, false), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(true, viewModel.isNegiPurchased)
+    }
+
+    @Test
+    fun 別のRecipeから買う内訳が増えると既存の内訳のチェックを保ったまま品目は未購入に戻る() = runTest {
+        val original = recipeSource("1", fraction(1, 2))
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(shoppingListItem("長ネギ", original)))
+        val viewModel = observedViewModel(results) { _, _ -> MarkShoppingListItemPurchasedResult.Marked }
+        viewModel.togglePurchased(negiId)
+
+        val excluded = recipeSource("2", fraction(1, 3), isExcluded = true)
+        results.value = listed(shoppingListItem("長ネギ", original, excluded))
         assertEquals(true, viewModel.isNegiPurchased)
 
+        val added = recipeSource("3", fraction(1, 4))
+        results.value = listed(shoppingListItem("長ネギ", original, excluded, added))
+        assertEquals(listOf(true, false, false), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(false, viewModel.isNegiPurchased)
+
         viewModel.togglePurchased(negiId)
-        assertEquals(listOf(true, false), mark.requestedValues)
+        assertEquals(listOf(true, false, true), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(true, viewModel.isNegiPurchased)
     }
 
     @Test
-    fun 押した値と同じ値が買い物リストに届いたら以後は届いた値を表示する() = runTest {
+    fun 監視を張り直して読み込みに失敗しても表示しているリストのまま使い新しいViewModelでは記録から復元する() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
-        val mark = HeldMarkShoppingListItemPurchased()
-        val viewModel = observedViewModel(results, mark)
-
+        val viewModel = shoppingListViewModel(observeShoppingList = { results })
+        val subscription = subscribe(viewModel)
         viewModel.togglePurchased(negiId)
-        mark.finish(0)
-        results.value = listed(negi(isPurchased = true))
-        results.value = listed(negi(isPurchased = false))
 
-        assertEquals(false, viewModel.isNegiPurchased)
+        subscription.cancel()
+        advanceTimeBy(5_001)
+        results.value = ObserveShoppingListResult.Unexpected(IllegalStateException())
+        subscribe(viewModel)
+        runCurrent()
+
+        assertEquals(true, viewModel.isNegiPurchased)
+        results.value = listed(negi(isPurchased = false))
+        assertEquals(true, viewModel.isNegiPurchased)
+
+        val newViewModel = shoppingListViewModel(observeShoppingList = { results })
+        subscribe(newViewModel)
+        assertEquals(false, newViewModel.isNegiPurchased)
     }
 
     @Test
@@ -406,7 +453,7 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 記録しなかった想定内の結果でも記録の値に戻す() = runTest {
+    fun 記録しなかった想定内の結果でもチェックを戻さない() = runTest {
         val results = listOf(
             MarkShoppingListItemPurchasedResult.NoActiveSession,
             MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
@@ -417,12 +464,12 @@ class ShoppingListViewModelTest {
 
             viewModel.togglePurchased(negiId)
 
-            assertEquals(false, viewModel.isNegiPurchased, "$result")
+            assertEquals(true, viewModel.isNegiPurchased, "$result")
         }
     }
 
     @Test
-    fun 記録できなかったらアプリを起動している間に1回だけそのことを状態にする() = runTest {
+    fun 保存の知らせを出し切ったらその後の保存失敗は知らせない() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = observedViewModel(results, mark)
@@ -431,12 +478,28 @@ class ShoppingListViewModelTest {
         mark.finish(0, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
         assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
 
-        viewModel.finishShowingPurchaseSaveFailure()
+        viewModel.finishShowingPurchaseSaveFailure(completed = true)
         assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
 
         viewModel.togglePurchased(negiId)
         mark.finish(1, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
         assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
+    }
+
+    @Test
+    fun 保存の知らせの途中で離れたら次の保存失敗まで出し直さない() = runTest {
+        val viewModel = shownViewModel(negi(isPurchased = false)) { _, _ ->
+            MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException())
+        }
+        viewModel.togglePurchased(negiId)
+        assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
+
+        viewModel.finishShowingPurchaseSaveFailure(completed = false)
+        assertEquals(false, viewModel.shown.showsPurchaseSaveFailure)
+        assertEquals(true, viewModel.isNegiPurchased)
+
+        viewModel.togglePurchased(negiId)
+        assertEquals(true, viewModel.shown.showsPurchaseSaveFailure)
     }
 
     @Test
@@ -454,5 +517,16 @@ class ShoppingListViewModelTest {
 
             assertEquals(false, viewModel.shown.showsPurchaseSaveFailure, "$result")
         }
+    }
+
+    @Test
+    fun Sessionがなくなった後に読み込みに失敗しても前のリストを出さない() = runTest {
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
+        val viewModel = observedViewModel(results, HeldMarkShoppingListItemPurchased())
+
+        results.value = ObserveShoppingListResult.NoActiveSession
+        results.value = ObserveShoppingListResult.Unexpected(IllegalStateException())
+
+        assertEquals(ShoppingListUiState.NoActiveSession, viewModel.uiState.value)
     }
 }

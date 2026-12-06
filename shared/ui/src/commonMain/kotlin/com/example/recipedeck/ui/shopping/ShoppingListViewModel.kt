@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
+import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedResult
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
@@ -13,17 +14,19 @@ import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 class ShoppingListViewModel(
@@ -31,7 +34,9 @@ class ShoppingListViewModel(
     private val markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    private val pressedPurchases = MutableStateFlow<Map<SessionItemId, Boolean>>(emptyMap())
+    private val purchasedBySourceId = MutableStateFlow<Map<ShoppingListItemSourceId, Boolean>?>(null)
+    private val hasRestoredPurchases: Boolean
+        get() = purchasedBySourceId.value != null
 
     // CONFLATED にすると、別の品目を続けて押したときに前の品目の書き込みが捨てられるため。
     private val purchaseRequests = Channel<PurchaseRequest>(Channel.UNLIMITED)
@@ -43,19 +48,17 @@ class ShoppingListViewModel(
         .flatMapLatest { observeShoppingList() }
         .onEach { result ->
             when (result) {
-                is ObserveShoppingListResult.Listed -> pressedPurchases.update { pressed ->
-                    pressed.filterNot { (sessionItemId, isPurchased) ->
-                        result.items.any { it.sessionItemId == sessionItemId && it.isPurchased == isPurchased }
-                    }
-                }
+                is ObserveShoppingListResult.Listed -> addPurchasesOfNewSources(result.items)
                 ObserveShoppingListResult.NoActiveSession -> Unit
                 is ObserveShoppingListResult.Unexpected -> logger.e(result.cause) { "買い物リストを読み込めなかった" }
             }
         }
+        .filterNot { it is ObserveShoppingListResult.Unexpected && hasRestoredPurchases }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     val uiState: StateFlow<ShoppingListUiState> =
-        combine(shoppingList, pressedPurchases, purchaseSaveFailureNotice) { result, pressed, notice ->
-            result.toUiState(pressed, notice)
+        combine(shoppingList.filterNotNull(), purchasedBySourceId, purchaseSaveFailureNotice) { result, purchases, saveNotice ->
+            result.toUiState(purchases.orEmpty(), saveNotice)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ShoppingListUiState.Loading)
 
@@ -70,25 +73,31 @@ class ShoppingListViewModel(
     }
 
     fun togglePurchased(sessionItemId: SessionItemId) {
-        // 画面に描かれている値から反転すると、描き直される前に続けて押したとき、同じ値を2回渡すため。
-        val shown = uiState.value as? ShoppingListUiState.Shown ?: return
-        val item = shown.items.find { it.sessionItemId == sessionItemId } ?: return
-        val isPurchasedNow = pressedPurchases.value[sessionItemId] ?: item.isPurchased
-        markPurchased(sessionItemId, isPurchased = !isPurchasedNow)
+        val listed = shoppingList.value as? ObserveShoppingListResult.Listed ?: return
+        val item = listed.items.find { it.sessionItemId == sessionItemId }?.withPurchases(purchasedBySourceId.value.orEmpty()) ?: return
+        if (item.sourcesToBuy.isEmpty()) return
+        markPurchased(item, isPurchased = !item.isPurchased)
     }
 
-    private fun markPurchased(sessionItemId: SessionItemId, isPurchased: Boolean) {
-        pressedPurchases.update { it + (sessionItemId to isPurchased) }
-        purchaseRequests.trySend(PurchaseRequest(sessionItemId, isPurchased))
+    private fun markPurchased(item: ShoppingListItem, isPurchased: Boolean) {
+        purchasedBySourceId.update { it.orEmpty() + item.sourcesToBuy.associate { source -> source.id to isPurchased } }
+        purchaseRequests.trySend(PurchaseRequest(item.sessionItemId, isPurchased))
+    }
+
+    private fun addPurchasesOfNewSources(items: ImmutableList<ShoppingListItem>) {
+        purchasedBySourceId.update { purchases ->
+            val known = purchases.orEmpty()
+            known + items.flatMap { it.sources }.filterNot { it.id in known }.associate { it.id to it.isPurchased }
+        }
     }
 
     private suspend fun record(request: PurchaseRequest) {
         when (val result = markShoppingListItemPurchased(request.sessionItemId, request.isPurchased)) {
-            MarkShoppingListItemPurchasedResult.Marked -> Unit
+            MarkShoppingListItemPurchasedResult.Marked,
             MarkShoppingListItemPurchasedResult.NoActiveSession,
             MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
             MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
-            -> pressedPurchases.update { it - request.sessionItemId }
+            -> Unit
             is MarkShoppingListItemPurchasedResult.Unexpected -> {
                 logger.e(result.cause) { "購入済みを記録できなかった" }
                 purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.NOT_NEEDED) PurchaseSaveFailureNotice.SHOWING else it }
@@ -96,8 +105,9 @@ class ShoppingListViewModel(
         }
     }
 
-    fun finishShowingPurchaseSaveFailure() {
-        purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.SHOWING) PurchaseSaveFailureNotice.SHOWN else it }
+    fun finishShowingPurchaseSaveFailure(completed: Boolean) {
+        val next = if (completed) PurchaseSaveFailureNotice.SHOWN else PurchaseSaveFailureNotice.NOT_NEEDED
+        purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.SHOWING) next else it }
     }
 
     private companion object {
@@ -130,23 +140,31 @@ data class ShoppingListItemUiModel(
 )
 
 private fun ObserveShoppingListResult.toUiState(
-    pressedPurchases: Map<SessionItemId, Boolean>,
-    purchaseSaveFailureNotice: PurchaseSaveFailureNotice,
+    purchases: Map<ShoppingListItemSourceId, Boolean>,
+    saveNotice: PurchaseSaveFailureNotice,
 ): ShoppingListUiState = when (this) {
-    is ObserveShoppingListResult.Listed ->
-        ShoppingListUiState.Shown(
-            items = items.map { it.toUiModel(pressedPurchases) }.toImmutableList(),
-            showsPurchaseSaveFailure = purchaseSaveFailureNotice == PurchaseSaveFailureNotice.SHOWING,
-        )
+    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(
+        items = items.map { it.withPurchases(purchases).toUiModel() }.toImmutableList(),
+        showsPurchaseSaveFailure = saveNotice == PurchaseSaveFailureNotice.SHOWING,
+    )
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
 }
 
-private fun ShoppingListItem.toUiModel(pressedPurchases: Map<SessionItemId, Boolean>) = ShoppingListItemUiModel(
+private fun ShoppingListItem.withPurchases(purchases: Map<ShoppingListItemSourceId, Boolean>): ShoppingListItem =
+    copy(sources = sources.map { source ->
+        val isPurchased = purchases[source.id] ?: source.isPurchased
+        when (source) {
+            is ShoppingListItemSource.FromRecipe -> source.copy(isPurchased = isPurchased)
+            is ShoppingListItemSource.Manual -> source.copy(isPurchased = isPurchased)
+        }
+    }.toImmutableList())
+
+private fun ShoppingListItem.toUiModel() = ShoppingListItemUiModel(
     sessionItemId = sessionItemId,
     displayName = displayName.value,
     combinedAmount = CombinedAmount.of(sourcesToBuy),
     sources = sources,
-    isPurchased = pressedPurchases[sessionItemId] ?: isPurchased,
+    isPurchased = isPurchased,
     canMarkPurchased = sourcesToBuy.isNotEmpty(),
 )
