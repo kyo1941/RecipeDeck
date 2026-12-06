@@ -1,48 +1,228 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.recipedeck.domain.NotBlankString
+import com.example.recipedeck.domain.amount.Amount
+import com.example.recipedeck.domain.amount.AmountUnit
+import com.example.recipedeck.domain.amount.Multiplier
+import com.example.recipedeck.domain.amount.Quantity
+import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.shopping.SessionItemId
+import com.example.recipedeck.domain.shopping.ShoppingListItemSource
+import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.amount.amountText
+import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.resources.Res
+import com.example.recipedeck.ui.resources.shopping_list_amount_separator
+import com.example.recipedeck.ui.resources.shopping_list_excluded
 import com.example.recipedeck.ui.resources.shopping_list_load_failed
+import com.example.recipedeck.ui.resources.shopping_list_manual_addition
 import com.example.recipedeck.ui.resources.shopping_list_no_active_session
+import com.example.recipedeck.ui.resources.shopping_list_no_items
+import com.example.recipedeck.ui.resources.shopping_list_purchase_save_failed
+import com.example.recipedeck.ui.resources.shopping_list_times_multiplier
+import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.interruptPurchaseSaveFailureNotice() }
+    }
 
-    ShoppingListScreen(uiState, onRetry = viewModel::retry, modifier = modifier)
+    ShoppingListScreen(
+        uiState = uiState,
+        onRetry = viewModel::retry,
+        onPurchasedToggle = viewModel::togglePurchased,
+        onPurchaseSaveFailureNoticeFinished = viewModel::finishPurchaseSaveFailureNotice,
+        modifier = modifier,
+    )
 }
 
 @Composable
-fun ShoppingListScreen(uiState: ShoppingListUiState, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    when (val state = uiState) {
-        ShoppingListUiState.Loading -> CenteredContent(modifier) { CircularProgressIndicator() }
-        ShoppingListUiState.NoActiveSession -> CenteredContent(modifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
-        is ShoppingListUiState.Shown -> LazyColumn(modifier.fillMaxSize()) {
-            items(state.itemNames) { itemName -> Text(itemName) }
+fun ShoppingListScreen(
+    uiState: ShoppingListUiState,
+    onRetry: () -> Unit,
+    onPurchasedToggle: (SessionItemId) -> Unit,
+    onPurchaseSaveFailureNoticeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val showsPurchaseSaveFailure = (uiState as? ShoppingListUiState.Shown)?.showsPurchaseSaveFailure == true
+    val purchaseSaveFailedMessage = stringResource(Res.string.shopping_list_purchase_save_failed)
+    LaunchedEffect(showsPurchaseSaveFailure) {
+        if (!showsPurchaseSaveFailure) return@LaunchedEffect
+        snackbarHostState.showSnackbar(purchaseSaveFailedMessage, duration = SnackbarDuration.Long)
+        onPurchaseSaveFailureNoticeFinished()
+    }
+    Box(modifier.fillMaxSize()) {
+        when (val state = uiState) {
+            ShoppingListUiState.Loading -> CenteredContent(Modifier) { CircularProgressIndicator() }
+            ShoppingListUiState.NoActiveSession -> CenteredContent(Modifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
+            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, Modifier)
+            ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, Modifier)
         }
-        ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, modifier)
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
     }
 }
+
+@Composable
+private fun ShoppingListContent(
+    state: ShoppingListUiState.Shown,
+    onPurchasedToggle: (SessionItemId) -> Unit,
+    modifier: Modifier,
+) {
+    if (state.items.isEmpty()) {
+        CenteredContent(modifier) { Text(stringResource(Res.string.shopping_list_no_items)) }
+        return
+    }
+    LazyColumn(modifier.fillMaxSize()) {
+        items(state.items, key = { it.sessionItemId.value }) { item ->
+            ShoppingListItemContent(item, onPurchasedToggle = { onPurchasedToggle(item.sessionItemId) })
+        }
+    }
+}
+
+@Composable
+private fun ShoppingListItemContent(item: ShoppingListItemUiModel, onPurchasedToggle: () -> Unit) {
+    ListItem(
+        modifier = Modifier.toggleable(
+            value = item.isPurchased,
+            enabled = item.canMarkPurchased,
+            role = Role.Checkbox,
+            onValueChange = { onPurchasedToggle() },
+        ),
+        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null, enabled = item.canMarkPurchased) },
+        headlineContent = { Text(item.displayName) },
+        supportingContent = {
+            Column {
+                item.sources.forEach { source -> Text(sourceText(source)) }
+            }
+        },
+        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+    )
+}
+
+@Composable
+private fun combinedAmountText(combinedAmount: CombinedAmount): String {
+    val parts = combinedAmount.amounts.map { amountText(it) } +
+        if (combinedAmount.hasUnspecifiedAmount) listOf(stringResource(Res.string.shopping_list_unspecified_amount)) else emptyList()
+    return parts.joinToString(stringResource(Res.string.shopping_list_amount_separator))
+}
+
+@Composable
+private fun sourceText(source: ShoppingListItemSource): String = when (source) {
+    is ShoppingListItemSource.FromRecipe -> listOfNotNull(
+        source.recipeName.value,
+        stringResource(Res.string.shopping_list_times_multiplier, source.multiplier.text()),
+        source.amount?.let { amountText(it) },
+        if (source.isExcluded) stringResource(Res.string.shopping_list_excluded) else null,
+    ).joinToString(" ")
+    is ShoppingListItemSource.Manual -> listOfNotNull(
+        stringResource(Res.string.shopping_list_manual_addition),
+        source.amount?.let { amountText(it) },
+    ).joinToString(" ")
+}
+
+private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?, isExcluded: Boolean = false) =
+    ShoppingListItemSource.FromRecipe(
+        id = ShoppingListItemSourceId(id),
+        recipeName = checkNotNull(NotBlankString.of(recipeName)) { "空白でない名前を渡している" },
+        multiplier = checkNotNull(Multiplier.of(1)) { "1 は倍率になる" },
+        amount = amount,
+        isExcluded = isExcluded,
+        isPurchased = false,
+    )
+
+private fun previewAmount(numerator: Long, denominator: Long, unit: AmountUnit?) =
+    Amount(checkNotNull(Quantity.of(numerator, denominator)) { "正の分数を渡している" }, QuantityNotation.FRACTION, unit)
+
+private val previewNegiSources = persistentListOf(
+    previewRecipeSource("negi-1", "麻婆豆腐", previewAmount(1, 2, AmountUnit.PIECE)),
+    previewRecipeSource("negi-2", "味噌汁", previewAmount(1, 3, AmountUnit.PIECE)),
+)
+
+private val previewSaltSources = persistentListOf<ShoppingListItemSource>(
+    ShoppingListItemSource.Manual(ShoppingListItemSourceId("salt-1"), amount = null, isPurchased = true),
+)
+
+private val previewItems = persistentListOf(
+    ShoppingListItemUiModel(
+        sessionItemId = SessionItemId("negi"),
+        displayName = "長ネギ",
+        combinedAmount = CombinedAmount.of(previewNegiSources),
+        sources = previewNegiSources,
+        isPurchased = false,
+        canMarkPurchased = true,
+    ),
+    ShoppingListItemUiModel(
+        sessionItemId = SessionItemId("tofu"),
+        displayName = "豆腐",
+        combinedAmount = CombinedAmount.of(emptyList()),
+        sources = persistentListOf(previewRecipeSource("tofu-1", "麻婆豆腐", previewAmount(1, 1, AmountUnit.PIECE), isExcluded = true)),
+        isPurchased = true,
+        canMarkPurchased = false,
+    ),
+    ShoppingListItemUiModel(
+        sessionItemId = SessionItemId("salt"),
+        displayName = "塩",
+        combinedAmount = CombinedAmount.of(previewSaltSources),
+        sources = previewSaltSources,
+        isPurchased = true,
+        canMarkPurchased = true,
+    ),
+)
 
 @Preview
 @Composable
 private fun ShoppingListScreenListedPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.Shown(persistentListOf("長ネギ", "豆腐", "豚こま肉")), onRetry = {})
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.Shown(previewItems),
+            onRetry = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun ShoppingListScreenNoItemsPreview() {
+    ScreenPreview {
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.Shown(persistentListOf()),
+            onRetry = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+        )
     }
 }
 
@@ -50,7 +230,12 @@ private fun ShoppingListScreenListedPreview() {
 @Composable
 private fun ShoppingListScreenNoActiveSessionPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.NoActiveSession, onRetry = {})
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.NoActiveSession,
+            onRetry = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+        )
     }
 }
 
@@ -58,6 +243,11 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
 @Composable
 private fun ShoppingListScreenLoadFailedPreview() {
     ScreenPreview {
-        ShoppingListScreen(ShoppingListUiState.LoadFailed, onRetry = {})
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.LoadFailed,
+            onRetry = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+        )
     }
 }

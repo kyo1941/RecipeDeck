@@ -250,6 +250,11 @@ interface AppGraph : ScreenViewModels {
     )
 
     @Provides
-    fun provideShoppingListViewModel(observeShoppingListUseCase: ObserveShoppingListUseCase): ShoppingListViewModel =
-        ShoppingListViewModel(observeShoppingList = observeShoppingListUseCase)
+    fun provideShoppingListViewModel(
+        observeShoppingListUseCase: ObserveShoppingListUseCase,
+        markShoppingListItemPurchasedUseCase: MarkShoppingListItemPurchasedUseCase,
+    ): ShoppingListViewModel = ShoppingListViewModel(
+        observeShoppingList = observeShoppingListUseCase,
+        markShoppingListItemPurchased = markShoppingListItemPurchasedUseCase,
+    )
 }
