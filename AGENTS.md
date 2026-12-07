@@ -8,6 +8,20 @@
 - 案を推すときは、その案がどの条件や場面のために要るのかと、その条件や場面がこのアプリにあるかを書く。なければ、ないと書く。前例や原則を当てはめるときは、前例でその形が要った理由が、今回にも当てはまるかを確かめる
 - 仕様や設計に関わる変更をした PR では、`docs/` の該当ファイルも同じ PR で更新する
 
+## コードを探す
+
+Android Studio でこのプロジェクトを開いているときは、IDE Index MCP Server（MCP サーバー `android-studio-index`）で IDE の索引を使える。
+
+- コードのシンボル（クラス・関数・プロパティなど）を探すときや、名前を変える・ファイルを移すときは、IDE の索引を使う。grep で探すのは、文字列やコメントを探すときと、IDE につながらないときだけにする
+  - 使われている箇所：`ide_find_references`
+  - 宣言：`ide_find_definition`
+  - 呼び出し元・呼び出し先：`ide_call_hierarchy`
+  - interface の実装（UseCase の Fake など）：`ide_find_implementations`
+  - 名前の変更：`ide_refactor_rename`。ファイルを移す：`ide_move_file`
+  - ファイルのエラー・警告：`ide_diagnostics`
+- ターミナルでファイルを書き換えた後に IDE の索引で探すときは、先に `ide_sync_files` で索引を追いつかせる
+- IDE につながらずに grep で代えたときは、報告にそう書く
+
 ## 確認コマンド
 
 ```sh
