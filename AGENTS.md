@@ -21,7 +21,14 @@ Android Studio でこのプロジェクトを開いているときは、Android 
   - interface の実装（UseCase の Fake など）：`ide_find_implementations`
   - 名前の変更：`ide_refactor_rename`。ファイルを移す：`ide_move_file`。どちらも `iosApp` の Swift は書き換わらないので、Swift から呼ばれているもの（`MainViewControllerKt` など）を変えたときは、Swift 側も直す
   - ファイルのエラー・警告：`ide_diagnostics`
-- ターミナルでファイルを書き換えた後に IDE の索引で探すときは、先に `ide_sync_files` で索引を追いつかせる
+  - 型や説明だけを知りたいとき：`ide_symbol_info`（宣言のファイルを開いて読まずに済む）
+  - ファイルの中のクラスや関数の並び：`ide_file_structure`（大きいファイルを読む前に、どこを読むかを決める）
+  - ライブラリ（Compose・Room など）のソース：`ide_read_file`
+- IDE の索引が古いままだと、見つかるはずのものが見つからない。次のときは、探す前に索引を追いつかせる
+  - Android Studio を開いた直後や Gradle の同期の後：`ide_index_status` で索引を作り終えているかを確かめる。作っている途中は、結果が欠ける
+  - ターミナルでファイルを書き換えた後：`ide_sync_files`
+  - `build.gradle.kts` や依存を変えた後：`ide_reload_project`
+  - それでもあるはずのものが見つからないときは、grep で確かめ、索引の食い違いを報告に書く（キャッシュの作り直しは人が Android Studio で行う）
 - IDE につながらずに grep で代えたときは、報告にそう書く
 
 ## 確認コマンド
