@@ -17,6 +17,7 @@
   - ViewModel にも `@Inject` を付けず、`:shared:app` に作り方（`@Provides`）を書く。DI のライブラリへの依存を `:shared:app` に集めていて、ViewModel だけをほかの場所で組み立てる理由がないため。Metro の ViewModel 用の成果物（metrox-viewmodel）は使わない。ViewModel をクラスで引くので、登録の書き漏れが実行時の例外になるためである
 - ViewModel は JetBrains の `lifecycle-viewmodel-compose` を使う
 - 画面の部品は Material 3 を使う。版は Compose Multiplatform の対応表にあるもの（今は `1.12.0-alpha03`）にする。対応表の Material 3 は alpha だが、API が変わって困るのは版を上げるときだけで、版は固定している。使っていて不具合に当たったら、別の版を検討する
+  - 色や形はテーマで整え、Material らしさを前面に出さない（[spec.md](spec.md#画面の構成)）。部品の振る舞いは Material 3 のものを使う
 - Android と iOS のローカルの保存は Room 3（`androidx.room3`）を使う。Room 2 系（`androidx.room`）も KMP に対応しているが、Room 3 はドライバ（`SQLiteDriver`）を必須にして、Android だけの古い経路（SupportSQLite）を外した。そのため、Android と iOS で同じコードの経路を通しやすい。コードの生成には KSP を使う
   - ドライバは、Android・iOS とも、アプリに同梱する SQLite（`BundledSQLiteDriver`）を使う。OS の SQLite を使うドライバ（`AndroidSQLiteDriver`）では、Room 2 と同じく、トランザクションをスレッドに縛る Android だけの経路になり（「データ層の方針」）、SQLite の版も OS の版で変わる（minSdk 24 の端末では古い）。代わりに、アプリのサイズが同梱の SQLite の分だけ増える
 - 残った編集（「UI の方針」）は、型付きの DataStore（`datastore-core-okio`）に JSON で書く。版は 1.2.1
