@@ -4,7 +4,7 @@
 背景と経緯は [architecture.md](architecture.md) を正本とし、各節・各項から対応する箇所を指す。
 書き方の細かい決めごとで、architecture.md に元の記述がなく、規約だけに置く項もある。
 既存コードをまねれば同じ形になるもの（UseCase の受け取り方、`ScreenHolder` と `Screen` の分け方、Fake の作り方など）は、ここには書かない。
-規約にないコードの組み立て方は、[Guide to app architecture](https://developer.android.com/topic/architecture) の推奨に合わせる。規約や architecture.md と食い違うときは、こちらを優先する。
+規約にないコードの組み立て方は、[Guide to app architecture](https://developer.android.com/topic/architecture) の推奨に合わせる。規約や architecture.md と食い違うときは、規約と architecture.md を優先する。
 
 ## 命名
 
