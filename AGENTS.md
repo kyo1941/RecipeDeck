@@ -10,7 +10,8 @@
 
 ## コードを探す
 
-Android Studio でこのプロジェクトを開いているときは、IDE Index MCP Server（MCP サーバー `android-studio-index`）で IDE の索引を使える。
+Android Studio でこのプロジェクトを開いているときは、Android Studio のプラグインの IDE Index MCP Server で IDE の索引を使える。
+エージェントへの登録の名前とポートは、各自の環境に合わせる（例：`claude mcp add --transport http --scope user android-studio-index http://127.0.0.1:29171/index-mcp/streamable-http`）。
 
 - コードのシンボル（クラス・関数・プロパティなど）を探すときや、名前を変える・ファイルを移すときは、IDE の索引を使う。grep で探すのは、文字列やコメントを探すときと、IDE につながらないときだけにする
   - 使われている箇所：`ide_find_references`
