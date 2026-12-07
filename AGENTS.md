@@ -10,25 +10,13 @@
 
 ## コードを探す
 
-Android Studio でこのプロジェクトを開いているときは、Android Studio のプラグインの IDE Index MCP Server で IDE の索引を使える。
-エージェントへの登録の名前とポートは、各自の環境に合わせる（例：`claude mcp add --transport http --scope user android-studio-index http://127.0.0.1:29171/index-mcp/streamable-http`）。
+Android Studio でこのプロジェクトを開いているときは、IDE Index MCP Server で IDE の索引を使える。
 
-- コードのシンボル（クラス・関数・プロパティなど）を探すときや、名前を変える・ファイルを移すときは、IDE の索引を使う。grep で探すのは、文字列やコメント、`iosApp` の Swift のコードを探すときと、IDE につながらないときだけにする
-  - 名前から場所を探す：`ide_find_class`（クラス・interface）、`ide_find_symbol`（関数・プロパティなど）。ほかのツールはファイルと位置を受け取るので、名前しか分からないときは先にこれで場所を探す
-  - 使われている箇所：`ide_find_references`
-  - 宣言：`ide_find_definition`
-  - 呼び出し元・呼び出し先：`ide_call_hierarchy`
-  - interface の実装（UseCase の Fake など）：`ide_find_implementations`
-  - 名前の変更：`ide_refactor_rename`。ファイルを移す：`ide_move_file`。どちらも `iosApp` の Swift は書き換わらないので、Swift から呼ばれているもの（`MainViewControllerKt` など）を変えたときは、Swift 側も直す
-  - ファイルのエラー・警告：`ide_diagnostics`
-  - 型や説明だけを知りたいとき：`ide_symbol_info`（宣言のファイルを開いて読まずに済む）
-  - ファイルの中のクラスや関数の並び：`ide_file_structure`（大きいファイルを読む前に、どこを読むかを決める）
-  - ライブラリ（Compose・Room など）のソース：`ide_read_file`
-- IDE の索引が古いままだと、見つかるはずのものが見つからない。次のときは、探す前に索引を追いつかせる
-  - Android Studio を開いた直後や Gradle の同期の後：`ide_index_status` で索引を作り終えているかを確かめる。作っている途中は、結果が欠ける
-  - ターミナルでファイルを書き換えた後：`ide_sync_files`
-  - `build.gradle.kts` や依存を変えた後：`ide_reload_project`
-  - それでもあるはずのものが見つからないときは、grep で確かめ、索引の食い違いを報告に書く（キャッシュの作り直しは人が Android Studio で行う）
+- コードのシンボル（クラス・関数・プロパティなど）は、IDE の索引で探す。grep で探すのは、文字列やコメント、`iosApp` の Swift のコードを探すときと、IDE につながらないときだけにする
+  - 名前から場所を探す：`ide_find_class`（クラス・interface）、`ide_find_symbol`（関数・プロパティなど）
+  - 使われている箇所：`ide_find_references`。宣言：`ide_find_definition`
+  - 名前の変更：`ide_refactor_rename`。`iosApp` の Swift は書き換わらないので、Swift から呼ばれているもの（`MainViewControllerKt` など）を変えたときは、Swift 側も直す
+- ほかのツールの使い分け、探しても見つからないとき（索引が古いとき）の対処、準備は、[docs/ide-index.md](docs/ide-index.md) を読む
 - IDE につながらずに grep で代えたときは、報告にそう書く
 
 ## 確認コマンド
