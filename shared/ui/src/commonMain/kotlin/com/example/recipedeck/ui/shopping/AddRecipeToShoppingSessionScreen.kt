@@ -48,6 +48,7 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.ModalBackHandler
 import com.example.recipedeck.ui.navigation.ModalCloseButton
 import com.example.recipedeck.ui.recipe.IngredientAmountFields
@@ -280,8 +281,6 @@ private fun RecipeIngredientRow(
         }
     }
 }
-
-private fun Multiplier.text(): String = if (denominator == 1L) "$numerator" else "$numerator/$denominator"
 
 private const val MAX_SHOWN_FOUND_ITEMS = 5
 

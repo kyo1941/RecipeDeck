@@ -20,6 +20,7 @@
 ### UiState
 
 - 画面に複数の段階（読み込み中、表示中、失敗、`Closed` など）があるときは、画面ごとに独立した `sealed interface` を作る。共通のベース型を作って複数画面の UiState で継承せず、共有したい状態はプロパティとして持つ
+- 互いに関係し合う状態は1つの UiState にまとめ、1つの `StateFlow` で公開する。互いに独立した状態（関係のない知らせなど）や、監視を止めるかの方針が違う状態は、別の `StateFlow` で公開してよい（[UI の方針](architecture.md#ui-の方針)）
 - 画面を抜けることは、UiState の状態（`Closed` など）で表す。ViewModel から画面への1回限りのイベントは、`Channel` や `SharedFlow` ではなく UiState の状態として渡す
 - 基本は、ViewModel が条件を判定して UiState のプライマリコンストラクタを直接組み立て・更新してよい
 - 入力欄や操作が多く、同じ判定や制約を複数箇所で書き直すことでズレが起きやすい画面（Recipe の作成・編集など）では、必要な分だけ UiState の data class 側に寄せる
