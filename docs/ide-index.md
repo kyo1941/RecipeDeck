@@ -19,8 +19,8 @@ Android Studio でこのプロジェクトを開いているときに、エー�
 | 名前の変更 | `ide_refactor_rename` |
 | ファイルを移す | `ide_move_file` |
 
-名前の変更とファイルの移動では、`iosApp` の Swift は書き換わらない。
-Swift から呼ばれているもの（`MainViewControllerKt` など）を変えたときは、Swift 側も直す。
+名前の変更とファイルの移動では、`iosApp` の Swift と `docs/` の Markdown は書き換わらない。
+変えた後に、古い名前を grep で探して直す。
 
 ## 索引が古いとき
 

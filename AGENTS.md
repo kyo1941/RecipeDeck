@@ -15,7 +15,7 @@ Android Studio でこのプロジェクトを開いているときは、IDE Inde
 - コードのシンボル（クラス・関数・プロパティなど）は、IDE の索引で探す。grep で探すのは、文字列やコメント、`iosApp` の Swift のコードを探すときと、IDE につながらないときだけにする
   - 名前から場所を探す：`ide_find_class`（クラス・interface）、`ide_find_symbol`（関数・プロパティなど）
   - 使われている箇所：`ide_find_references`。宣言：`ide_find_definition`
-  - 名前の変更：`ide_refactor_rename`。`iosApp` の Swift は書き換わらないので、Swift から呼ばれているもの（`MainViewControllerKt` など）を変えたときは、Swift 側も直す
+  - 名前の変更：`ide_refactor_rename`。`iosApp` の Swift と `docs/` は書き換わらないので、古い名前を grep で探して直す
 - ほかのツールの使い分け、探しても見つからないとき（索引が古いとき）の対処、準備は、[docs/ide-index.md](docs/ide-index.md) を読む
 - IDE につながらずに grep で代えたときは、報告にそう書く
 
