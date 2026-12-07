@@ -548,7 +548,7 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 画面を見ていない間に買い物リストが変わっても戻ったときに変わった後のリストを出す() = runTest {
+    fun 画面を見ていない間も買い物リストの変化を状態に反映し続ける() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val viewModel = shoppingListViewModel(observeShoppingList = { results })
         val subscription = subscribe(viewModel)
@@ -556,7 +556,6 @@ class ShoppingListViewModelTest {
         subscription.cancel()
         advanceTimeBy(5_001)
         results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐"))
-        subscribe(viewModel)
 
         assertEquals(listOf("長ネギ", "豆腐"), viewModel.uiState.value.itemNames)
     }
