@@ -16,6 +16,7 @@ Android Studio でこのプロジェクトを開いているときは、IDE Inde
   - 名前から場所を探す：`ide_find_class`（クラス・interface）、`ide_find_symbol`（関数・プロパティなど）
   - 使われている箇所：`ide_find_references`。宣言：`ide_find_definition`
   - 名前の変更：`ide_refactor_rename`。`iosApp` の Swift と `docs/` は書き換わらないので、古い名前を grep で探して直す
+- ファイルを書き換えた後に索引を使うときは、先に `ide_sync_files` で索引を追いつかせる。追いつかせないと、書き足した箇所が結果から抜けても気づけない
 - ほかのツールの使い分け、探しても見つからないとき（索引が古いとき）の対処、準備は、[docs/ide-index.md](docs/ide-index.md) を読む
 - IDE につながらずに grep で代えたときは、報告にそう書く
 
