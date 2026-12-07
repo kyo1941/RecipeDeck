@@ -14,6 +14,7 @@ Android Studio でこのプロジェクトを開いているときは、Android 
 エージェントへの登録の名前とポートは、各自の環境に合わせる（例：`claude mcp add --transport http --scope user android-studio-index http://127.0.0.1:29171/index-mcp/streamable-http`）。
 
 - コードのシンボル（クラス・関数・プロパティなど）を探すときや、名前を変える・ファイルを移すときは、IDE の索引を使う。grep で探すのは、文字列やコメント、`iosApp` の Swift のコードを探すときと、IDE につながらないときだけにする
+  - 名前から場所を探す：`ide_find_class`（クラス・interface）、`ide_find_symbol`（関数・プロパティなど）。ほかのツールはファイルと位置を受け取るので、名前しか分からないときは先にこれで場所を探す
   - 使われている箇所：`ide_find_references`
   - 宣言：`ide_find_definition`
   - 呼び出し元・呼び出し先：`ide_call_hierarchy`
