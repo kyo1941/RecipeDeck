@@ -12,7 +12,7 @@ Android Studio でこのプロジェクトを開いているときに、エー�
 | 宣言 | `ide_find_definition` |
 | 型や説明だけ | `ide_symbol_info`（宣言のファイルを開いて読まずに済む） |
 | 呼び出し元・呼び出し先 | `ide_call_hierarchy` |
-| interface の実装 | `ide_find_implementations`（UseCase の Fake など） |
+| interface の実装 | `ide_find_implementations`（Repository の Fake など）。UseCase（`fun interface`）のテスト用の代わりはラムダで作っていることが多く、これでは見つからないことがあるので、`ide_find_references` でも探す |
 | ファイルの中のクラスや関数の並び | `ide_file_structure`（大きいファイルを読む前に、どこを読むかを決める） |
 | ライブラリ（Compose・Room など）のソース | `ide_read_file` |
 | ファイルのエラー・警告 | `ide_diagnostics` |
