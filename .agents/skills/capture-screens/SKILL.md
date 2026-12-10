@@ -11,9 +11,11 @@ description: Android エミュレータと iOS シミュレータでアプリを
 ## 前提
 
 Android Studio（SDK・cmdline-tools・emulator）と Xcode が入っていることを前提にする。
-スキルのコマンドは、次の名前の端末と道具を使う。ないマシンでは先に用意する。
+撮る端末は、既定では次の2台にする。
+同じ PR の中で端末が変わると画面の大きさが変わって比べにくいので、PR ごとに1つの端末で撮り、撮った端末の名前を PR に書く。
+PR が対象にする画面の大きさ（タブレットなど）がほかにあるときは、準備の `AVD`・`SIM` をその端末の名前に変える。
 
-- AVD `Pixel_9_Pro`：PR ごとに画面の大きさが変わらないよう、同じ構成の端末で撮る
+- AVD `Pixel_9_Pro`。ないマシンでは、次のように作る
 
   ```sh
   sdkmanager "system-images;android-36;google_apis_playstore;arm64-v8a"
@@ -21,6 +23,9 @@ Android Studio（SDK・cmdline-tools・emulator）と Xcode が入っている�
   ```
 
 - シミュレータ `iPhone 18 Pro`
+
+道具は、ないマシンでは先に入れる。
+
 - AXe（iOS の操作）：`brew install cameroncooke/axe/axe`
 - ffmpeg（動画を縮める・コマを並べる）：`brew install ffmpeg`
 
@@ -29,7 +34,6 @@ Android Studio（SDK・cmdline-tools・emulator）と Xcode が入っている�
 - エミュレータとシミュレータを同時に動かさない。同時に動かすとエミュレータが落ちやすい。片方の OS を撮り終えて止めてから、もう片方を起動する
 - 撮る前にアプリのデータを控え、撮り終えたら戻す。確かめで足したデータが、次の確認や画像に写り込むため
 - アプリのデータを消す・書き換える操作は、[scripts/app-data.sh](scripts/app-data.sh) を通す。`rm` や `chmod` を手で組み立てない。スクリプトは触る先をこのアプリのデータに限っていて、Claude Code ではプロジェクトの設定で確認なしに動かせる。許可の規則は変数を展開する前の文字列と照らすので、repo のルートから、パスをそのまま書いて呼ぶ
-- 動画は、1本に1つの状態か1つの流れだけを撮る。うまくいかなかった1本だけを撮り直せるようにするため
 - adb・Android CLI・`xcrun simctl` は、サンドボックスの中では端末につながらずに失敗する（adb はサーバーを起動できず、`simctl` は CoreSimulatorService への接続を拒まれる）。サンドボックスの中で動くエージェントは、外で動かす
 - 日本語を打つ手段はないので、確かめで入れる名前は英字にする
 
@@ -38,7 +42,9 @@ Android Studio（SDK・cmdline-tools・emulator）と Xcode が入っている�
 ```sh
 export PATH="$PATH:$HOME/Library/Android/sdk/cmdline-tools/latest/bin:$HOME/Library/Android/sdk/platform-tools:$HOME/Library/Android/sdk/emulator"
 P=com.example.recipedeck                          # Android の applicationId と iOS の bundle ID
-U=$(xcrun simctl list devices | grep 'iPhone 18 Pro (' | head -1 | grep -oE '[0-9A-F-]{36}')
+AVD=${AVD:-Pixel_9_Pro}
+SIM=${SIM:-"iPhone 18 Pro"}
+U=$(xcrun simctl list devices | grep -F "$SIM (" | head -1 | grep -oE '[0-9A-F-]{36}')
 OUT=<撮ったものを置くディレクトリ>                     # repo の外（scratchpad など）
 ```
 
@@ -46,13 +52,13 @@ OUT=<撮ったものを置くディレクトリ>                     # repo の�
 
 ```sh
 ./gradlew :androidApp:assembleDebug
-android emulator start --headless Pixel_9_Pro     # 起動しきるまで待って返る
+android emulator start --headless $AVD     # 起動しきるまで待って返る
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 .agents/skills/capture-screens/scripts/app-data.sh android backup $OUT
 adb shell am start -n $P/.MainActivity
 ```
 
-- 止めるときは `android emulator stop Pixel_9_Pro`。データは次の起動に残る
+- 止めるときは `android emulator stop $AVD`。データは次の起動に残る
 - `adb emu kill` は使わない。止める途中でエミュレータが落ち、次の起動がクラッシュの報告の確認で止まる
 
 ### iOS
@@ -115,6 +121,11 @@ xcrun simctl io $U screenshot $OUT/ios-<状態>.png
 ```
 
 ## 動画
+
+1本には、確かめたい事柄を1つだけ撮る（例：保存に失敗すると Snackbar が出る、出している途中で画面を離れると出し直さない）。
+長い1本にまとめると、途中でつまずいたときに全体を撮り直すことになる。
+分けておけば、うまく撮れなかった1本だけを撮り直せる。
+ファイル名の `<流れ>` には、その事柄を表す名前を付ける（`save-failed-snackbar` など）。
 
 ### Android
 
@@ -211,7 +222,7 @@ ffmpeg -i $OUT/<名前>.mp4 -vf "fps=2,scale=200:-2,tile=10x1" $OUT/<名前>-fra
 # Android
 .agents/skills/capture-screens/scripts/app-data.sh android unfill
 .agents/skills/capture-screens/scripts/app-data.sh android restore $OUT
-android emulator stop Pixel_9_Pro
+android emulator stop $AVD
 
 # iOS
 .agents/skills/capture-screens/scripts/app-data.sh ios unmount-small      # 重ねていなければ「重なっていない」で止まるだけ
@@ -225,6 +236,6 @@ xcrun simctl shutdown $U
 
 - エミュレータは、`android emulator start` が起動しきったと返した直後に落ちることもある。進める前に `adb devices` で `device` と出ているかを確かめる。`app-data.sh` は、端末につながらなければ止まる
 - エミュレータが操作の途中で落ちることがある。止める途中にウィンドウの描画が落ちるものと、録画を始めた直後に15秒止まって見張りの仕組みが終了させるものを見た。後者の原因は調べていない
-  - `adb devices` から消えていたら、`android emulator start --headless Pixel_9_Pro` で起動し直し、落ちたときの1本から撮り直す
-  - 起動がクラッシュの報告の確認で止まるときは、`emulator -avd Pixel_9_Pro -no-window -crash-report-mode never` で起動する
+  - `adb devices` から消えていたら、`android emulator start --headless $AVD` で起動し直し、落ちたときの1本から撮り直す
+  - 起動がクラッシュの報告の確認で止まるときは、`emulator -avd $AVD -no-window -crash-report-mode never` で起動する
 - 同じ落ち方が続いて先へ進めないときは、撮るのをやめて利用者に知らせる
