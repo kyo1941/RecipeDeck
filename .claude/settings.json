@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.agents/skills/capture-screens/scripts/app-data.sh:*)"
+    ]
+  }
+}
