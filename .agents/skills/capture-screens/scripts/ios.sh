@@ -14,7 +14,7 @@ retry() {
 tp() { retry axe tap -x $1 -y $2; }
 tl() { retry axe tap --label "$1"; }
 ty() { retry axe type "$1" --layout us; }
-bs() { for i in $(seq $1); do retry axe key 42; done; }
+bs() { for i in $(seq $1); do retry axe key 42 || return; done; }
 
 walk_ui() {
   axe describe-ui --udid $U | python3 -c "

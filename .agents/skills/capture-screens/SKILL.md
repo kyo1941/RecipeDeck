@@ -8,7 +8,21 @@ description: Android エミュレータと iOS シミュレータでアプリを
 何を撮るか（影響を受ける状態の選び方）は AGENTS.md に従う。
 このスキルは、決めた状態を両 OS の端末で出して撮り、確かめるまでの手順を書く。
 
-端末やツールが入っていないマシンでは、先に [references/setup.md](references/setup.md) で環境を作る。
+## 前提
+
+Android Studio（SDK・cmdline-tools・emulator）と Xcode が入っていることを前提にする。
+スキルのコマンドは、次の名前の端末と道具を使う。ないマシンでは先に用意する。
+
+- AVD `Pixel_9_Pro`：PR ごとに画面の大きさが変わらないよう、同じ構成の端末で撮る
+
+  ```sh
+  sdkmanager "system-images;android-36;google_apis_playstore;arm64-v8a"
+  avdmanager create avd -n Pixel_9_Pro -k "system-images;android-36;google_apis_playstore;arm64-v8a" -d pixel_9_pro
+  ```
+
+- シミュレータ `iPhone 18 Pro`
+- AXe（iOS の操作）：`brew install cameroncooke/axe/axe`
+- ffmpeg（動画を縮める・コマを並べる）：`brew install ffmpeg`
 
 ## 守ること
 
@@ -22,7 +36,7 @@ description: Android エミュレータと iOS シミュレータでアプリを
 ## 準備
 
 ```sh
-export PATH="$PATH:$HOME/Library/Android/sdk/cmdline-tools/latest/bin:$HOME/Library/Android/sdk/platform-tools"
+export PATH="$PATH:$HOME/Library/Android/sdk/cmdline-tools/latest/bin:$HOME/Library/Android/sdk/platform-tools:$HOME/Library/Android/sdk/emulator"
 P=com.example.recipedeck                          # Android の applicationId と iOS の bundle ID
 U=$(xcrun simctl list devices | grep 'iPhone 18 Pro (' | head -1 | grep -oE '[0-9A-F-]{36}')
 OUT=<撮ったものを置くディレクトリ>                     # repo の外（scratchpad など）
@@ -57,6 +71,8 @@ xcrun simctl launch $U $P
 ## 操作する
 
 ### Android
+
+API 36 のエミュレータは描画がソフトウェア（SwiftShader）になり、動きが重い。押した後は画面が変わるのを待ってから次を押す。
 
 Android CLI で、文字を指定して押す。
 
@@ -181,7 +197,7 @@ xcrun simctl launch $U $P
 撮った動画は、コマを並べて見る。
 
 ```sh
-ffmpeg -i $OUT/<名前>.mp4 -vf "fps=2,scale=200:-2,tile=10x1" -frames:v 1 $OUT/<名前>-frames.png
+ffmpeg -i $OUT/<名前>.mp4 -vf "fps=2,scale=200:-2,tile=10x1" $OUT/<名前>-frames-%02d.png   # 5秒ごとに1枚
 ```
 
 - PR に書いた流れと一致するか：余計な場面（別の確認・前の操作）が混ざっていないか、狙った失敗が起きているか（Snackbar や失敗の画面が写っているか）

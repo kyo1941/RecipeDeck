@@ -72,7 +72,10 @@ ios() {
     backup)
       need_dir; mkdir -p "$DIR"; stop_app
       rm -rf "$DIR/ios-backup"
-      cp -Rp "$as" "$DIR/ios-backup" ;;
+      # アプリを一度も開いていないと置き場所がまだないので、空の控えにする
+      mkdir -p "$as" "$DIR/ios-backup"
+      cp -Rp "$as/." "$DIR/ios-backup/"
+      diff -rq "$as" "$DIR/ios-backup" >/dev/null || die "控えが元のデータと一致しない" ;;
     restore)
       need_dir; [ -d "$DIR/ios-backup" ] || die "$DIR/ios-backup がない"
       $mounted && die "ディスクイメージが重なっている。先に unmount-small する"
