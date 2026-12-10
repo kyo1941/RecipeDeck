@@ -19,12 +19,23 @@ android() {
     backup)
       need_dir; mkdir -p "$DIR"
       adb shell am force-stop $P
+      # アプリを一度も開いていないとデータがまだないので、空の控えにする
+      if ! adb shell run-as $P ls databases/recipe-deck.db >/dev/null 2>&1; then
+        : > "$DIR/android-backup.tar"
+        return
+      fi
       adb exec-out run-as $P tar cf - databases files > "$DIR/android-backup.tar"
       tar tf "$DIR/android-backup.tar" 2>/dev/null | grep -q '^databases/recipe-deck.db$' \
-        || die "控えにデータベースが入っていない。端末がつながっているかを adb devices で確かめる" ;;
+        || die "控えにデータベースが入っていない" ;;
     restore)
-      need_dir; [ -s "$DIR/android-backup.tar" ] || die "$DIR/android-backup.tar がない"
+      need_dir; [ -e "$DIR/android-backup.tar" ] || die "$DIR/android-backup.tar がない"
+      # 埋めたままだと、今のデータを消した後に控えを端末に置けず、データを失う
+      adb shell "ls $tmp/capture-fill* >/dev/null 2>&1" && die "空き容量を埋めたまま。先に unfill する"
       adb shell am force-stop $P
+      if [ ! -s "$DIR/android-backup.tar" ]; then
+        adb shell pm clear $P >/dev/null
+        return
+      fi
       adb shell run-as $P rm -rf databases files
       # exec-in は端末の中で書き終える前に返るので、端末に置いてから、書き終えるまで待つ shell で展開する
       adb push "$DIR/android-backup.tar" $tmp/capture-restore.tar >/dev/null
@@ -70,7 +81,9 @@ ios() {
   stop_app() { xcrun simctl terminate booted $P 2>/dev/null || true; }
   case $CMD in
     backup)
-      need_dir; mkdir -p "$DIR"; stop_app
+      need_dir; mkdir -p "$DIR"
+      $mounted && die "ディスクイメージが重なっている。先に unmount-small する"
+      stop_app
       rm -rf "$DIR/ios-backup"
       # アプリを一度も開いていないと置き場所がまだないので、空の控えにする
       mkdir -p "$as" "$DIR/ios-backup"
@@ -117,7 +130,9 @@ ios() {
 }
 
 case $OS in
-  android) android ;;
+  android)
+    [ "$(adb get-state 2>/dev/null)" = device ] || die "端末につながらない。adb devices で確かめる"
+    android ;;
   ios) ios ;;
   *) die "android か ios を指定する: $OS" ;;
 esac
