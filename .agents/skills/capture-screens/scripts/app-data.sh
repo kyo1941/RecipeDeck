@@ -11,6 +11,8 @@ DIR=${3:-}
 SMALL_IMAGE="${TMPDIR:-/tmp}/capture-screens-small.dmg"
 
 die() { echo "app-data.sh: $*" >&2; exit 1; }
+# hdiutil は毎回、非推奨の警告を出すので、その行だけを除いてエラーを見せる
+hdiutil_quiet() { hdiutil "$@" 2> >(grep -v deprecated >&2) >/dev/null; }
 need_dir() { [ -n "$DIR" ] || die "$CMD には控えのディレクトリを指定する"; }
 
 android() {
@@ -19,14 +21,27 @@ android() {
     backup)
       need_dir; mkdir -p "$DIR"
       adb shell am force-stop $P
+      # 空にしてよいのは置き場所がないときだけ。run-as の失敗などで空の控えにすると、restore で本当のデータを消してしまう
+      local present=() d out
+      for d in databases files; do
+        if out=$(adb shell run-as $P ls -d $d 2>&1); then
+          present+=("$d")
+        else
+          case $out in
+            *"No such file"*) ;;
+            *) die "アプリのデータを読めない: $out" ;;
+          esac
+        fi
+      done
       # アプリを一度も開いていないとデータがまだないので、空の控えにする
-      if ! adb shell run-as $P ls databases/recipe-deck.db >/dev/null 2>&1; then
+      if [ ${#present[@]} -eq 0 ]; then
         : > "$DIR/android-backup.tar"
         return
       fi
-      adb exec-out run-as $P tar cf - databases files > "$DIR/android-backup.tar"
-      tar tf "$DIR/android-backup.tar" 2>/dev/null | grep -q '^databases/recipe-deck.db$' \
-        || die "控えにデータベースが入っていない" ;;
+      adb exec-out run-as $P tar cf - "${present[@]}" > "$DIR/android-backup.tar"
+      for d in "${present[@]}"; do
+        tar tf "$DIR/android-backup.tar" 2>/dev/null | grep -q "^$d/" || die "控えに $d が入っていない"
+      done ;;
     restore)
       need_dir; [ -e "$DIR/android-backup.tar" ] || die "$DIR/android-backup.tar がない"
       # 埋めたままだと、今のデータを消した後に控えを端末に置けず、データを失う
@@ -40,7 +55,9 @@ android() {
       # exec-in は端末の中で書き終える前に返るので、端末に置いてから、書き終えるまで待つ shell で展開する
       adb push "$DIR/android-backup.tar" $tmp/capture-restore.tar >/dev/null
       adb shell "cat $tmp/capture-restore.tar | run-as $P tar xf -; rm -f $tmp/capture-restore.tar"
-      adb exec-out run-as $P tar cf - databases files | tar tvf - | awk '{print $5, $NF}' | sort > "$DIR/android-restored.list"
+      local dirs
+      dirs=$(tar tf "$DIR/android-backup.tar" | cut -d/ -f1 | sort -u | tr '\n' ' ')
+      adb exec-out run-as $P tar cf - $dirs | tar tvf - | awk '{print $5, $NF}' | sort > "$DIR/android-restored.list"
       tar tvf "$DIR/android-backup.tar" | awk '{print $5, $NF}' | sort | diff - "$DIR/android-restored.list" >/dev/null \
         || die "戻したデータが控えと一致しない（$DIR/android-restored.list）" ;;
     empty)
@@ -108,14 +125,14 @@ ios() {
       local original
       original=$(mktemp -d)
       cp -Rp "$as/." "$original/"
-      hdiutil create -size 20m -fs HFS+ -volname capture-small -ov "$SMALL_IMAGE" >/dev/null 2>&1
-      hdiutil attach "$SMALL_IMAGE" -mountpoint "$as" -nobrowse >/dev/null 2>&1
+      hdiutil_quiet create -size 20m -fs HFS+ -volname capture-small -ov "$SMALL_IMAGE"
+      hdiutil_quiet attach "$SMALL_IMAGE" -mountpoint "$as" -nobrowse
       cp -Rp "$original/." "$as/"
       rm -rf "$original" ;;
     unmount-small)
       $mounted || die "重なっていない"
       stop_app
-      hdiutil detach "$as" >/dev/null 2>&1
+      hdiutil_quiet detach "$as" || die "外せなかった。アプリが止まっているかを確かめて、もう一度流す"
       rm -f "$SMALL_IMAGE" ;;
     fill)
       # シミュレータは Mac のディスクをそのまま使うので、重ねたディスクイメージの上でなければ埋めない
