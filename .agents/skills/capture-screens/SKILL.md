@@ -14,6 +14,7 @@ description: Android エミュレータと iOS シミュレータでアプリを
 
 - エミュレータとシミュレータを同時に動かさない。同時に動かすとエミュレータが落ちやすい。片方の OS を撮り終えて止めてから、もう片方を起動する
 - 撮る前にアプリのデータを控え、撮り終えたら戻す。確かめで足したデータが、次の確認や画像に写り込むため
+- アプリのデータを消す・書き換える操作は、[scripts/app-data.sh](scripts/app-data.sh) を通す。`rm` や `chmod` を手で組み立てない。スクリプトは触る先をこのアプリのデータに限っていて、Claude Code ではプロジェクトの設定で確認なしに動かせる。許可の規則は変数を展開する前の文字列と照らすので、repo のルートから、パスをそのまま書いて呼ぶ
 - 動画は、1本に1つの状態か1つの流れだけを撮る。うまくいかなかった1本だけを撮り直せるようにするため
 - adb と Android CLI は、サンドボックスの中では adb のサーバーを起動できずに失敗する。サンドボックスの中で動くエージェントは、外で動かす
 - 日本語を打つ手段はないので、確かめで入れる名前は英字にする
@@ -33,14 +34,12 @@ OUT=<撮ったものを置くディレクトリ>                     # repo の�
 ./gradlew :androidApp:assembleDebug
 android emulator start --headless Pixel_9_Pro     # 起動しきるまで待って返る
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
-adb shell am force-stop $P
-adb exec-out run-as $P tar cf - databases files > $OUT/android-backup.tar
+.agents/skills/capture-screens/scripts/app-data.sh android backup $OUT
 adb shell am start -n $P/.MainActivity
 ```
 
 - 止めるときは `android emulator stop Pixel_9_Pro`。データは次の起動に残る
 - `adb emu kill` は使わない。止める途中でエミュレータが落ち、次の起動がクラッシュの報告の確認で止まる
-- データを控えるのは、アプリを止めてからにする。動いている間は、データベースの書き込みが控えに入りきらないことがある
 
 ### iOS
 
@@ -48,13 +47,12 @@ adb shell am start -n $P/.MainActivity
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-derived CODE_SIGNING_ALLOWED=NO build -quiet
 xcrun simctl boot $U && xcrun simctl bootstatus $U -b
 xcrun simctl install $U build/ios-derived/Build/Products/Debug-iphonesimulator/RecipeDeck.app
-AS="$(xcrun simctl get_app_container $U $P data)/Library/Application Support"
-xcrun simctl terminate $U $P 2>/dev/null; cp -Rp "$AS" $OUT/ios-backup
+.agents/skills/capture-screens/scripts/app-data.sh ios backup $OUT
 xcrun simctl launch $U $P
 ```
 
 - 止めるときは `xcrun simctl shutdown $U`
-- データベースは `$AS/recipe-deck.db`（と `-wal`・`-shm`）にある
+- `app-data.sh` は、起動しているシミュレータを相手にする。シミュレータは1台だけ起動する
 
 ## 操作する
 
@@ -133,57 +131,46 @@ ffmpeg -i <元> -vf "scale=480:-2" -c:v libx264 -crf 28 -an $OUT/<名前>.mp4
 ## 状態を起こす
 
 撮る状態を起こす前に、その状態が要る理由（変えた UiState のケースなど）を PR に書いたものと照らす。
+`app-data.sh` の `fill` 以外のコマンドは、アプリを止める。終わったらアプリを開き直す。
 
 ### 保存の失敗（空き容量が足りない）
 
-Android は、エミュレータの空き容量を 0 にする。
-
 ```sh
-adb shell 'dd if=/dev/zero of=/data/local/tmp/fill bs=1M; dd if=/dev/zero of=/data/local/tmp/fill2 bs=4k; df /data'
-adb shell df /data        # 押す直前に Available が 0 かを確かめる
-```
+# Android
+.agents/skills/capture-screens/scripts/app-data.sh android fill          # 出力の Available が 0 かを確かめる
+# 失敗させたい操作をする
+.agents/skills/capture-screens/scripts/app-data.sh android unfill
 
-- 少しでも空きが残っていると、保存が成功する（44KB 残っていて成功した）。システムが空きを作ることもあるので、押す直前に確かめ、0 でなければ `dd` をもう一度流す
-- 空きが 0 の間は、`android layout` などの uiautomator を使う操作が動かないことがある。押す位置は埋める前に `android layout --flat` で控え、`adb shell input tap <x> <y>` で押す
-- 戻すときは `adb shell rm -f /data/local/tmp/fill /data/local/tmp/fill2`
-
-iOS は、シミュレータが Mac のディスクをそのまま使うので、Mac の空き容量を埋めない。
-小さなディスクイメージをアプリのデータの置き場所に重ねてマウントし、それを埋める。
-
-```sh
-xcrun simctl terminate $U $P
-hdiutil create -size 20m -fs HFS+ -volname capture-small -ov $OUT/small.dmg
-hdiutil attach $OUT/small.dmg -mountpoint "$AS" -nobrowse
-cp -Rp $OUT/ios-backup/. "$AS/"
+# iOS
+.agents/skills/capture-screens/scripts/app-data.sh ios mount-small       # 今のデータを写した小さなディスクイメージを重ねる
 xcrun simctl launch $U $P
-# 失敗させたい操作の直前に埋める
-dd if=/dev/zero of="$AS/fill" bs=64k; dd if=/dev/zero of="$AS/fill2" bs=512; df -k "$AS"
+# 失敗させたい操作の直前まで進める
+.agents/skills/capture-screens/scripts/app-data.sh ios fill
+# 失敗させたい操作をする
+.agents/skills/capture-screens/scripts/app-data.sh ios unmount-small     # 重ねる前のデータがそのまま出てくる
 ```
 
-- 外すときは、アプリを止めてから `hdiutil detach "$AS"`。重ねる前のデータがそのまま出てくる
+- 少しでも空きが残っていると、保存が成功する（44KB 残っていて成功した）。システムが空きを作ることもあるので、押す直前に `adb shell df /data` で確かめ、0 でなければ `fill` をもう一度流す
+- Android は、空きが 0 の間は `android layout` などの uiautomator を使う操作が動かないことがある。押す位置は `fill` の前に `android layout --flat` で控え、`adb shell input tap <x> <y>` で押す
+- iOS は、シミュレータが Mac のディスクをそのまま使うので、Mac の空き容量を埋めない。`fill` は、ディスクイメージが重なっていないと止まる
 
 ### 最初の読み込みの失敗
 
-データベースのファイルを読めなくしてから、アプリを開き直す。
-
 ```sh
-# Android
-adb shell am force-stop $P; adb shell run-as $P chmod 000 databases/recipe-deck.db
-adb shell am start -n $P/.MainActivity
-# 戻す：adb shell am force-stop $P; adb shell run-as $P chmod 600 databases/recipe-deck.db
+.agents/skills/capture-screens/scripts/app-data.sh android break-db; adb shell am start -n $P/.MainActivity
+.agents/skills/capture-screens/scripts/app-data.sh android repair-db
 
-# iOS
-xcrun simctl terminate $U $P; chmod 000 "$AS/recipe-deck.db"; xcrun simctl launch $U $P
-# 戻す：xcrun simctl terminate $U $P; chmod 644 "$AS/recipe-deck.db"
+.agents/skills/capture-screens/scripts/app-data.sh ios break-db; xcrun simctl launch $U $P
+.agents/skills/capture-screens/scripts/app-data.sh ios repair-db
 ```
 
-- iOS で容量を埋めたまま開き直しても、読み込みは失敗しなかった（データベースの `-shm` が残っていると開ける）
+- iOS で容量を埋めたまま開き直しても、読み込みは失敗しなかった（データベースの `-shm` が残っていると開ける）。ファイルを読めなくして起こす
 
 ### データが空の状態
 
 ```sh
-adb shell pm clear $P                                        # Android
-xcrun simctl terminate $U $P; rm -rf "$AS"/*                 # iOS
+.agents/skills/capture-screens/scripts/app-data.sh android empty
+.agents/skills/capture-screens/scripts/app-data.sh ios empty
 ```
 
 ## 確かめる
@@ -202,15 +189,13 @@ ffmpeg -i $OUT/<名前>.mp4 -vf "fps=2,scale=200:-2,tile=10x1" -frames:v 1 $OUT/
 
 ```sh
 # Android
-adb shell rm -f /data/local/tmp/fill /data/local/tmp/fill2
-adb shell am force-stop $P; adb shell run-as $P rm -rf databases files
-adb exec-in run-as $P tar xf - < $OUT/android-backup.tar
+.agents/skills/capture-screens/scripts/app-data.sh android unfill
+.agents/skills/capture-screens/scripts/app-data.sh android restore $OUT
 android emulator stop Pixel_9_Pro
 
 # iOS
-xcrun simctl terminate $U $P
-hdiutil detach "$AS" 2>/dev/null
-rm -rf "$AS"/*; cp -Rp $OUT/ios-backup/. "$AS/"
+.agents/skills/capture-screens/scripts/app-data.sh ios unmount-small      # 重ねていなければ「重なっていない」で止まるだけ
+.agents/skills/capture-screens/scripts/app-data.sh ios restore $OUT
 xcrun simctl shutdown $U
 ```
 
