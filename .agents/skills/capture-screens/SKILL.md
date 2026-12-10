@@ -65,6 +65,7 @@ android layout --flat                          # 画面の要素（文字・座�
 android input tap "text=/^買い物リスト$/"         # 文字の要素を押す
 ```
 
+- `android layout --flat` の出力は、ウィンドウごとに要素の配列を持つ JSON になる。文字から位置を探すときは `android layout --flat | grep -o '"text":"<文字>"[^}]*'` で、`center` を読む
 - `text=` は、大文字と小文字を区別しない部分一致になる。`text=tofu` は `Mapo Tofu` にも当たり、押さずに候補を返す。`/^…$/` で囲んで完全に一致させる
 - アプリを起動した直後（読み込み中）は、押しても効かないことがある。画面が出てから押す
 - `adb shell input text` で速く打つと、キーボードが出る途中の文字が欠ける。欄を押してから2秒ほど待つ
@@ -137,7 +138,7 @@ ffmpeg -i <元> -vf "scale=480:-2" -c:v libx264 -crf 28 -an $OUT/<名前>.mp4
 
 ```sh
 # Android
-.agents/skills/capture-screens/scripts/app-data.sh android fill          # 出力の Available が 0 かを確かめる
+.agents/skills/capture-screens/scripts/app-data.sh android fill          # 空きのブロックが 0 になるまで埋める
 # 失敗させたい操作をする
 .agents/skills/capture-screens/scripts/app-data.sh android unfill
 
@@ -147,10 +148,10 @@ xcrun simctl launch $U $P
 # 失敗させたい操作の直前まで進める
 .agents/skills/capture-screens/scripts/app-data.sh ios fill
 # 失敗させたい操作をする
-.agents/skills/capture-screens/scripts/app-data.sh ios unmount-small     # 重ねる前のデータがそのまま出てくる
+.agents/skills/capture-screens/scripts/app-data.sh ios unmount-small     # 重ねる前のデータがそのまま出てくる。ディスクイメージのファイルも消す
 ```
 
-- 少しでも空きが残っていると、保存が成功する（44KB 残っていて成功した）。システムが空きを作ることもあるので、押す直前に `adb shell df /data` で確かめ、0 でなければ `fill` をもう一度流す
+- 数ブロックでも空きが残っていると、保存が成功する。システムは埋めた後にも空きを作るので、Android は押す直前にもう一度 `fill` を流す。`df` は KB で丸めて 0 と見せることがあるので、空きは `fill` の出力（ブロック数）で見る
 - Android は、空きが 0 の間は `android layout` などの uiautomator を使う操作が動かないことがある。押す位置は `fill` の前に `android layout --flat` で控え、`adb shell input tap <x> <y>` で押す
 - iOS は、シミュレータが Mac のディスクをそのまま使うので、Mac の空き容量を埋めない。`fill` は、ディスクイメージが重なっていないと止まる
 
@@ -183,6 +184,7 @@ ffmpeg -i $OUT/<名前>.mp4 -vf "fps=2,scale=200:-2,tile=10x1" -frames:v 1 $OUT/
 
 - PR に書いた流れと一致するか：余計な場面（別の確認・前の操作）が混ざっていないか、狙った失敗が起きているか（Snackbar や失敗の画面が写っているか）
 - Snackbar は約4秒で消える。画面の要素を読んで確かめると、読む前に消えることがある。録画のコマで確かめる
+- Snackbar のスクリーンショットは、押してから1.5秒ほどで撮る。出る途中の動きが終わり、消える前に撮れる
 - 一致しなければ、その1本だけを撮り直す
 
 ## 片付ける
@@ -203,6 +205,7 @@ xcrun simctl shutdown $U
 
 ## 落ちたとき
 
+- エミュレータは、`android emulator start` が起動しきったと返した直後に落ちることもある。進める前に `adb devices` で `device` と出ているかを確かめる。`app-data.sh` は、端末につながらなければ止まる
 - エミュレータが操作の途中で落ちることがある。止める途中にウィンドウの描画が落ちるものと、録画を始めた直後に15秒止まって見張りの仕組みが終了させるものを見た。後者の原因は調べていない
   - `adb devices` から消えていたら、`android emulator start --headless Pixel_9_Pro` で起動し直し、落ちたときの1本から撮り直す
   - 起動がクラッシュの報告の確認で止まるときは、`emulator -avd Pixel_9_Pro -no-window -crash-report-mode never` で起動する

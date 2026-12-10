@@ -19,12 +19,19 @@ android() {
     backup)
       need_dir; mkdir -p "$DIR"
       adb shell am force-stop $P
-      adb exec-out run-as $P tar cf - databases files > "$DIR/android-backup.tar" ;;
+      adb exec-out run-as $P tar cf - databases files > "$DIR/android-backup.tar"
+      tar tf "$DIR/android-backup.tar" 2>/dev/null | grep -q '^databases/recipe-deck.db$' \
+        || die "控えにデータベースが入っていない。端末がつながっているかを adb devices で確かめる" ;;
     restore)
       need_dir; [ -s "$DIR/android-backup.tar" ] || die "$DIR/android-backup.tar がない"
       adb shell am force-stop $P
       adb shell run-as $P rm -rf databases files
-      adb exec-in run-as $P tar xf - < "$DIR/android-backup.tar" ;;
+      # exec-in は端末の中で書き終える前に返るので、端末に置いてから、書き終えるまで待つ shell で展開する
+      adb push "$DIR/android-backup.tar" $tmp/capture-restore.tar >/dev/null
+      adb shell "cat $tmp/capture-restore.tar | run-as $P tar xf -; rm -f $tmp/capture-restore.tar"
+      adb exec-out run-as $P tar cf - databases files | tar tvf - | awk '{print $5, $NF}' | sort > "$DIR/android-restored.list"
+      tar tvf "$DIR/android-backup.tar" | awk '{print $5, $NF}' | sort | diff - "$DIR/android-restored.list" >/dev/null \
+        || die "戻したデータが控えと一致しない（$DIR/android-restored.list）" ;;
     empty)
       adb shell pm clear $P ;;
     break-db)
@@ -34,11 +41,16 @@ android() {
       adb shell am force-stop $P
       adb shell run-as $P chmod 600 databases/recipe-deck.db ;;
     fill)
-      # 少しでも空きが残ると保存が成功するので、大きい単位で埋めた後に小さい単位で埋めきる
-      adb shell "dd if=/dev/zero of=$tmp/capture-fill bs=1M 2>/dev/null; dd if=/dev/zero of=$tmp/capture-fill2 bs=4k 2>/dev/null; true"
-      adb shell df /data | tail -1 ;;
+      # 数ブロックでも空きが残ると保存が成功し、システムは埋めた後にも空きを作る。df は KB で丸めて 0 と見せるので、ブロック数で 0 になるまで埋め足す
+      local free
+      for i in 1 2 3 4 5; do
+        adb shell "dd if=/dev/zero of=$tmp/capture-fill$i bs=1M 2>/dev/null; dd if=/dev/zero of=$tmp/capture-fill$i-small bs=4k 2>/dev/null; true"
+        free=$(adb shell stat -f -c %a /data | tr -d '\r')
+        [ "$free" = 0 ] && { echo "空きのブロック: 0"; return; }
+      done
+      die "空きのブロックが 0 にならない: $free" ;;
     unfill)
-      adb shell rm -f $tmp/capture-fill $tmp/capture-fill2
+      adb shell "rm -f $tmp/capture-fill*"
       adb shell df /data | tail -1 ;;
     *) die "android では使えないコマンド: $CMD" ;;
   esac
@@ -87,7 +99,8 @@ ios() {
     unmount-small)
       $mounted || die "重なっていない"
       stop_app
-      hdiutil detach "$as" >/dev/null 2>&1 ;;
+      hdiutil detach "$as" >/dev/null 2>&1
+      rm -f "$SMALL_IMAGE" ;;
     fill)
       # シミュレータは Mac のディスクをそのまま使うので、重ねたディスクイメージの上でなければ埋めない
       $mounted || die "ディスクイメージが重なっていない。先に mount-small する"
