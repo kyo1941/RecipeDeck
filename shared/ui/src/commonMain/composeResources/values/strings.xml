@@ -64,6 +64,7 @@
     <string name="session_recipe_editor_recipe_ingredients">レシピの材料</string>
     <string name="session_recipe_editor_excluded">今回は不要</string>
     <string name="session_recipe_editor_extra_ingredients">今回だけ足す材料</string>
+    <string name="session_recipe_editor_extra_ingredients_not_multiplied">今回だけ足す材料には、倍率は掛かりません</string>
     <string name="session_recipe_editor_add_failed">買い物リストに追加できませんでした</string>
     <string name="session_recipe_editor_discard_title">入力した内容を破棄しますか？</string>
     <string name="added_to_shopping_list">買い物リストに追加しました</string>
