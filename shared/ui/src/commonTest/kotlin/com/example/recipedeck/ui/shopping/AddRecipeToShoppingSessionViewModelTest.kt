@@ -22,8 +22,8 @@ import com.example.recipedeck.usecase.item.SearchItemsResult
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
-import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionResult
-import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionUseCase
+import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
+import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
@@ -87,16 +87,17 @@ class AddRecipeToShoppingSessionViewModelTest {
     private fun viewModel(
         recipe: ObserveRecipeResult = mapoTofu,
         observeRecipe: ObserveRecipeUseCase = ObserveRecipeUseCase { flowOf(recipe) },
-        result: suspend () -> AddRecipeToShoppingSessionResult = { AddRecipeToShoppingSessionResult.Added(addedSessionRecipeId, persistentListOf()) },
+        result: suspend () -> AddRecipesToShoppingSessionResult = { AddRecipesToShoppingSessionResult.Added(persistentListOf(addedSessionRecipeId), persistentListOf()) },
         searchItems: SearchItemsUseCase = SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) },
     ) = AddRecipeToShoppingSessionViewModel(
         recipeId = mapoTofu.recipe.id,
         observeRecipe = observeRecipe,
-        addRecipeToShoppingSession = AddRecipeToShoppingSessionUseCase { recipeId, multiplier, ingredients ->
-            assertEquals(mapoTofu.recipe.id, recipeId)
+        addRecipesToShoppingSession = AddRecipesToShoppingSessionUseCase { additions ->
+            val addition = additions.single()
+            assertEquals(mapoTofu.recipe.id, addition.recipeId)
             addCount++
-            addedMultiplier = multiplier
-            addedIngredients = ingredients
+            addedMultiplier = addition.multiplier
+            addedIngredients = addition.ingredients
             result()
         },
         itemCandidateSearcher = ItemCandidateSearcher(searchItems),
@@ -199,7 +200,7 @@ class AddRecipeToShoppingSessionViewModelTest {
 
     @Test
     fun 名前がなく分量だけある今回だけの材料は保存を断られたらその行に名前が要ると示す() = runTest {
-        val viewModel = viewModel(result = { AddRecipeToShoppingSessionResult.IngredientDisplayNameRequired(persistentListOf(2)) })
+        val viewModel = viewModel(result = { AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired(additionIndex = 0, persistentListOf(2)) })
         val extraKey = viewModel.addExtra()
         viewModel.changeExtraIngredientQuantity(extraKey, TextFieldValue("1"))
 
@@ -211,19 +212,19 @@ class AddRecipeToShoppingSessionViewModelTest {
 
     @Test
     fun 保存中にもう一度保存しても追加は1回だけ() = runTest {
-        val pending = CompletableDeferred<AddRecipeToShoppingSessionResult>()
+        val pending = CompletableDeferred<AddRecipesToShoppingSessionResult>()
         val viewModel = viewModel(result = { pending.await() })
 
         viewModel.save()
         viewModel.save()
-        pending.complete(AddRecipeToShoppingSessionResult.Added(addedSessionRecipeId, persistentListOf()))
+        pending.complete(AddRecipesToShoppingSessionResult.Added(persistentListOf(addedSessionRecipeId), persistentListOf()))
 
         assertEquals(1, addCount)
     }
 
     @Test
     fun 追加に失敗したら入力を残して失敗を示す() = runTest {
-        val viewModel = viewModel(result = { AddRecipeToShoppingSessionResult.Unexpected(IllegalStateException("disk is full")) })
+        val viewModel = viewModel(result = { AddRecipesToShoppingSessionResult.Unexpected(IllegalStateException("disk is full")) })
         viewModel.selectMultiplier(multiplier(2))
 
         viewModel.save()
@@ -234,7 +235,7 @@ class AddRecipeToShoppingSessionViewModelTest {
 
     @Test
     fun 追加するときにRecipeが無くなっていたら見つからないことを示す() = runTest {
-        val viewModel = viewModel(result = { AddRecipeToShoppingSessionResult.RecipeNoLongerExists })
+        val viewModel = viewModel(result = { AddRecipesToShoppingSessionResult.RecipeNoLongerExists(additionIndex = 0) })
 
         viewModel.save()
 
