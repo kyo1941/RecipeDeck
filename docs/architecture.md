@@ -233,6 +233,7 @@ erDiagram
   - 保存などの副作用は共有する UseCase に入れず、使う側の UseCase で1回だけ起こす。共有する側に入れると、副作用のいらない使い方ができなくなる
   - Session に Recipe を足した結果を書かずに求める処理（追加できるかの確かめ、材料の品目の決め方、進行中の Session がなければ作ること、Session に足すところまで）は、`PlanAddingRecipesToShoppingSessionUseCase` にする。Session への追加（`AddRecipesToShoppingSessionUseCase`）はそれを使って保存し、足した後の買い物リストを求める UseCase（`GetPlannedShoppingListUseCase`）はそれを使って買い物リストにする。足した後の買い物リストは「追加したらこうなる」を見せるものなので、追加できるかの判断も、進行中の Session がなければ作ることも、追加と食い違ってはならず、両者は同じ理由で変わるためである
   - 足した後の買い物リストは、保存せずに Session に足した結果から `toShoppingList()` で作り、足した分だけの買い物リストは、同じ Session から今足した Session 内の Recipe の分だけを `toShoppingListOfRecipes()` で取り出して作る。見せるためだけに UI で品目をまとめ直すと、同じ品目とみなす規則（Item へのつながりと表示名）を UI に書き直すことになるためである。足した分だけのリストを、保存しない空の Session に足し直して作る形は採らない。どの状態でもない Session を作ることになり、同じ足し方を2回することになるためである
+  - 計画した買い物リストにも、購入の記録どおりの購入状態を載せる。購入状態を見せない画面でも、空の集合を渡すと、実際には買ってある内訳まで未購入になり、正しい空と見分けがつかなくなるためである
 
 ## データ層の方針
 
