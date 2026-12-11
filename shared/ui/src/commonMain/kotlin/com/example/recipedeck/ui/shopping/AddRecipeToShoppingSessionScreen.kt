@@ -66,6 +66,7 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_add_failed
 import com.example.recipedeck.ui.resources.session_recipe_editor_discard_title
 import com.example.recipedeck.ui.resources.session_recipe_editor_excluded
 import com.example.recipedeck.ui.resources.session_recipe_editor_extra_ingredients
+import com.example.recipedeck.ui.resources.session_recipe_editor_extra_ingredients_not_multiplied
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier_choice
 import com.example.recipedeck.ui.resources.session_recipe_editor_recipe_ingredients
@@ -180,6 +181,14 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
             )
         }
         item { SectionTitle(stringResource(Res.string.session_recipe_editor_extra_ingredients)) }
+        item {
+            Text(
+                stringResource(Res.string.session_recipe_editor_extra_ingredients_not_multiplied),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         items(editor.form.extraIngredients.rows, key = { "extra-${it.key}" }) { row ->
             val quantityKey = "extra-${row.key}"
             IngredientRow(
@@ -204,9 +213,7 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
                 onFractionSlash = { actions.insertExtraIngredientFractionSlash(row.key) },
                 onUnitChange = { actions.changeExtraIngredientUnit(row.key, it) },
                 onRemove = { actions.removeExtraIngredient(row.key) },
-            ) {
-                Text(stringResource(Res.string.session_recipe_editor_times_multiplier, editor.form.multiplier.text()))
-            }
+            )
         }
         item {
             TextButton(onClick = actions::addExtraIngredient, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp)) {
