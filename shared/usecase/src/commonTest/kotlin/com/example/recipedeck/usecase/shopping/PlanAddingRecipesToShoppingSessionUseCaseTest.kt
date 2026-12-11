@@ -16,13 +16,13 @@ import com.example.recipedeck.usecase.multiplierOrFail
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import com.example.recipedeck.usecase.quantityOrFail
 import com.example.recipedeck.usecase.recipe.FakeRecipeRepository
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.test.runTest
 
 class PlanAddingRecipesToShoppingSessionUseCaseTest {
     private val recipeRepository = FakeRecipeRepository()
