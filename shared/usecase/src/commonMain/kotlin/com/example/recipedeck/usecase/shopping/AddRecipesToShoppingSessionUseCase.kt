@@ -13,25 +13,25 @@ fun interface AddRecipesToShoppingSessionUseCase {
 }
 
 fun AddRecipesToShoppingSessionUseCase(
-    getShoppingSessionWithAddedRecipes: GetShoppingSessionWithAddedRecipesUseCase,
+    planAddingRecipesToShoppingSession: PlanAddingRecipesToShoppingSessionUseCase,
     shoppingSessionRepository: ShoppingSessionRepository,
 ): AddRecipesToShoppingSessionUseCase = object : AddRecipesToShoppingSessionUseCase {
     override suspend fun invoke(additions: List<RecipeAdditionInput>): AddRecipesToShoppingSessionResult {
         if (additions.isEmpty()) return AddRecipesToShoppingSessionResult.Added(persistentListOf(), persistentListOf())
 
-        val addable = when (val result = getShoppingSessionWithAddedRecipes(additions)) {
-            is GetShoppingSessionWithAddedRecipesResult.Addable -> result
-            is GetShoppingSessionWithAddedRecipesResult.RecipeIsDraft -> return AddRecipesToShoppingSessionResult.RecipeIsDraft(result.additionIndex)
-            is GetShoppingSessionWithAddedRecipesResult.RecipeNoLongerExists ->
+        val planned = when (val result = planAddingRecipesToShoppingSession(additions)) {
+            is PlanAddingRecipesToShoppingSessionResult.Planned -> result
+            is PlanAddingRecipesToShoppingSessionResult.RecipeIsDraft -> return AddRecipesToShoppingSessionResult.RecipeIsDraft(result.additionIndex)
+            is PlanAddingRecipesToShoppingSessionResult.RecipeNoLongerExists ->
                 return AddRecipesToShoppingSessionResult.RecipeNoLongerExists(result.additionIndex)
-            is GetShoppingSessionWithAddedRecipesResult.SelectedItemNoLongerExists ->
+            is PlanAddingRecipesToShoppingSessionResult.SelectedItemNoLongerExists ->
                 return AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists(result.additionIndex, result.ingredientIndexes)
-            is GetShoppingSessionWithAddedRecipesResult.IngredientDisplayNameRequired ->
+            is PlanAddingRecipesToShoppingSessionResult.IngredientDisplayNameRequired ->
                 return AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired(result.additionIndex, result.ingredientIndexes)
-            is GetShoppingSessionWithAddedRecipesResult.Unexpected -> return AddRecipesToShoppingSessionResult.Unexpected(result.cause)
+            is PlanAddingRecipesToShoppingSessionResult.Unexpected -> return AddRecipesToShoppingSessionResult.Unexpected(result.cause)
         }
-        return when (val saved = shoppingSessionRepository.save(addable.session)) {
-            is Outcome.Success -> AddRecipesToShoppingSessionResult.Added(addable.sessionRecipeIds, addable.matchedExistingItems)
+        return when (val saved = shoppingSessionRepository.save(planned.session)) {
+            is Outcome.Success -> AddRecipesToShoppingSessionResult.Added(planned.sessionRecipeIds, planned.matchedExistingItems)
             is Outcome.Failure -> saved.error.toAddRecipesToShoppingSessionResult()
         }
     }

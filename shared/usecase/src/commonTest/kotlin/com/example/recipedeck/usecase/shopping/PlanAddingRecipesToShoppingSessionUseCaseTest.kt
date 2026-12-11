@@ -16,28 +16,28 @@ import com.example.recipedeck.usecase.multiplierOrFail
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import com.example.recipedeck.usecase.quantityOrFail
 import com.example.recipedeck.usecase.recipe.FakeRecipeRepository
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.test.runTest
 
-class GetShoppingSessionWithAddedRecipesUseCaseTest {
+class PlanAddingRecipesToShoppingSessionUseCaseTest {
     private val recipeRepository = FakeRecipeRepository()
     private val itemRepository = FakeItemRepository()
     private val shoppingSessionRepository = FakeShoppingSessionRepository()
     private val now = Instant.parse("2026-12-11T10:00:00Z")
-    private val getShoppingSessionWithAddedRecipes = GetShoppingSessionWithAddedRecipesUseCase(
+    private val planAddingRecipesToShoppingSession = PlanAddingRecipesToShoppingSessionUseCase(
         recipeRepository,
         itemRepository,
         shoppingSessionRepository,
         clock = object : Clock {
-            override fun now() = this@GetShoppingSessionWithAddedRecipesUseCaseTest.now
+            override fun now() = this@PlanAddingRecipesToShoppingSessionUseCaseTest.now
         },
     )
-    private val addRecipes = AddRecipesToShoppingSessionUseCase(getShoppingSessionWithAddedRecipes, shoppingSessionRepository)
+    private val addRecipes = AddRecipesToShoppingSessionUseCase(planAddingRecipesToShoppingSession, shoppingSessionRepository)
 
     private val tofu = Item(ItemId("item-tofu"), notBlankStringOrFail("豆腐"))
     private val mapoTofu = Recipe(
@@ -60,12 +60,12 @@ class GetShoppingSessionWithAddedRecipesUseCaseTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
 
-        val result = getShoppingSessionWithAddedRecipes(listOf(addition()))
+        val result = planAddingRecipesToShoppingSession(listOf(addition()))
 
-        val addable = assertIs<GetShoppingSessionWithAddedRecipesResult.Addable>(result)
-        assertEquals(SessionState.Active, addable.session.state)
-        assertEquals(now, addable.session.createdAt)
-        assertEquals(addable.session.recipes.map { it.id }, addable.sessionRecipeIds)
+        val planned = assertIs<PlanAddingRecipesToShoppingSessionResult.Planned>(result)
+        assertEquals(SessionState.Active, planned.session.state)
+        assertEquals(now, planned.session.createdAt)
+        assertEquals(planned.session.recipes.map { it.id }, planned.sessionRecipeIds)
         assertEquals(emptyList(), shoppingSessionRepository.savedSessions)
     }
 
@@ -76,18 +76,18 @@ class GetShoppingSessionWithAddedRecipesUseCaseTest {
         addRecipes(listOf(addition()))
         val active = shoppingSessionRepository.savedSessions.single()
 
-        val result = getShoppingSessionWithAddedRecipes(listOf(addition(multiplier = 2)))
+        val result = planAddingRecipesToShoppingSession(listOf(addition(multiplier = 2)))
 
-        val addable = assertIs<GetShoppingSessionWithAddedRecipesResult.Addable>(result)
-        assertEquals(active.id, addable.session.id)
-        assertEquals(listOf(multiplierOrFail(1), multiplierOrFail(2)), addable.session.recipes.map { it.multiplier })
+        val planned = assertIs<PlanAddingRecipesToShoppingSessionResult.Planned>(result)
+        assertEquals(active.id, planned.session.id)
+        assertEquals(listOf(multiplierOrFail(1), multiplierOrFail(2)), planned.session.recipes.map { it.multiplier })
         assertEquals(listOf(active), shoppingSessionRepository.savedSessions)
     }
 
     @Test
     fun 追加できないRecipeがあればその位置を返す() = runTest {
-        val result = getShoppingSessionWithAddedRecipes(listOf(addition()))
+        val result = planAddingRecipesToShoppingSession(listOf(addition()))
 
-        assertEquals(GetShoppingSessionWithAddedRecipesResult.RecipeNoLongerExists(additionIndex = 0), result)
+        assertEquals(PlanAddingRecipesToShoppingSessionResult.RecipeNoLongerExists(additionIndex = 0), result)
     }
 }

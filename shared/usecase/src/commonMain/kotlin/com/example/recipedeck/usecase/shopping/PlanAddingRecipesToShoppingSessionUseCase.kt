@@ -19,45 +19,45 @@ import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.ingredient.selectedItemIds
 import com.example.recipedeck.usecase.ingredient.typedDisplayNames
+import kotlin.time.Clock
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlin.time.Clock
 
-fun interface GetShoppingSessionWithAddedRecipesUseCase {
-    suspend operator fun invoke(additions: List<RecipeAdditionInput>): GetShoppingSessionWithAddedRecipesResult
+fun interface PlanAddingRecipesToShoppingSessionUseCase {
+    suspend operator fun invoke(additions: List<RecipeAdditionInput>): PlanAddingRecipesToShoppingSessionResult
 }
 
-fun GetShoppingSessionWithAddedRecipesUseCase(
+fun PlanAddingRecipesToShoppingSessionUseCase(
     recipeRepository: RecipeRepository,
     itemRepository: ItemRepository,
     shoppingSessionRepository: ShoppingSessionRepository,
     clock: Clock,
-): GetShoppingSessionWithAddedRecipesUseCase = object : GetShoppingSessionWithAddedRecipesUseCase {
-    override suspend fun invoke(additions: List<RecipeAdditionInput>): GetShoppingSessionWithAddedRecipesResult {
+): PlanAddingRecipesToShoppingSessionUseCase = object : PlanAddingRecipesToShoppingSessionUseCase {
+    override suspend fun invoke(additions: List<RecipeAdditionInput>): PlanAddingRecipesToShoppingSessionResult {
         for ((additionIndex, addition) in additions.withIndex()) {
             val invalidIndexes = addition.ingredients.indices.filter { addition.ingredients[it].ingredient.isInvalid }
             if (invalidIndexes.isNotEmpty()) {
-                return GetShoppingSessionWithAddedRecipesResult.IngredientDisplayNameRequired(additionIndex, invalidIndexes.toImmutableList())
+                return PlanAddingRecipesToShoppingSessionResult.IngredientDisplayNameRequired(additionIndex, invalidIndexes.toImmutableList())
             }
         }
 
         val recipes = additions.mapIndexed { additionIndex, addition ->
             val recipe = when (val found = recipeRepository.findById(addition.recipeId)) {
-                is Outcome.Success -> found.value ?: return GetShoppingSessionWithAddedRecipesResult.RecipeNoLongerExists(additionIndex)
-                is Outcome.Failure -> return found.error.toGetShoppingSessionWithAddedRecipesResult()
+                is Outcome.Success -> found.value ?: return PlanAddingRecipesToShoppingSessionResult.RecipeNoLongerExists(additionIndex)
+                is Outcome.Failure -> return found.error.toPlanAddingRecipesToShoppingSessionResult()
             }
-            if (recipe.status == RecipeStatus.DRAFT) return GetShoppingSessionWithAddedRecipesResult.RecipeIsDraft(additionIndex)
+            if (recipe.status == RecipeStatus.DRAFT) return PlanAddingRecipesToShoppingSessionResult.RecipeIsDraft(additionIndex)
             recipe
         }
 
         val ingredientInputs = additions.flatMap { addition -> addition.ingredients.map { it.ingredient } }
         val existingItemsById = when (val found = itemRepository.findByIds(ingredientInputs.selectedItemIds())) {
             is Outcome.Success -> found.value.associateBy { it.id }
-            is Outcome.Failure -> return found.error.toGetShoppingSessionWithAddedRecipesResult()
+            is Outcome.Failure -> return found.error.toPlanAddingRecipesToShoppingSessionResult()
         }
         val existingItemsByDisplayName = when (val found = itemRepository.findByDisplayNames(ingredientInputs.typedDisplayNames())) {
             is Outcome.Success -> found.value.associateBy { it.displayName }
-            is Outcome.Failure -> return found.error.toGetShoppingSessionWithAddedRecipesResult()
+            is Outcome.Failure -> return found.error.toPlanAddingRecipesToShoppingSessionResult()
         }
 
         val matchedExistingItems = mutableSetOf<Item>()
@@ -65,7 +65,7 @@ fun GetShoppingSessionWithAddedRecipesUseCase(
         for ((additionIndex, addition) in additions.withIndex()) {
             val linked = linkIngredientsToItems(addition.ingredients, existingItemsById, existingItemsByDisplayName)
             if (linked.missingSelectedIndexes.isNotEmpty()) {
-                return GetShoppingSessionWithAddedRecipesResult.SelectedItemNoLongerExists(additionIndex, linked.missingSelectedIndexes.toImmutableList())
+                return PlanAddingRecipesToShoppingSessionResult.SelectedItemNoLongerExists(additionIndex, linked.missingSelectedIndexes.toImmutableList())
             }
             recipeAdditions += RecipeAddition(recipes[additionIndex], addition.multiplier, linked.ingredients.toImmutableList())
             matchedExistingItems += linked.matchedExistingItems
@@ -73,26 +73,26 @@ fun GetShoppingSessionWithAddedRecipesUseCase(
 
         val session = when (val found = shoppingSessionRepository.findActive()) {
             is Outcome.Success -> found.value ?: ShoppingSession.create(clock.now())
-            is Outcome.Failure -> return found.error.toGetShoppingSessionWithAddedRecipesResult()
+            is Outcome.Failure -> return found.error.toPlanAddingRecipesToShoppingSessionResult()
         }
         val (updatedSession, sessionRecipeIds) = recipeAdditions.addedTo(session)
-        return GetShoppingSessionWithAddedRecipesResult.Addable(
+        return PlanAddingRecipesToShoppingSessionResult.Planned(
             session = updatedSession,
             sessionRecipeIds = sessionRecipeIds,
             matchedExistingItems = matchedExistingItems.toImmutableList(),
         )
     }
 
-    private fun RecipeRepositoryFailure.toGetShoppingSessionWithAddedRecipesResult(): GetShoppingSessionWithAddedRecipesResult = when (this) {
-        is RecipeRepositoryFailure.Unexpected -> GetShoppingSessionWithAddedRecipesResult.Unexpected(cause)
+    private fun RecipeRepositoryFailure.toPlanAddingRecipesToShoppingSessionResult(): PlanAddingRecipesToShoppingSessionResult = when (this) {
+        is RecipeRepositoryFailure.Unexpected -> PlanAddingRecipesToShoppingSessionResult.Unexpected(cause)
     }
 
-    private fun ItemRepositoryFailure.toGetShoppingSessionWithAddedRecipesResult(): GetShoppingSessionWithAddedRecipesResult = when (this) {
-        is ItemRepositoryFailure.Unexpected -> GetShoppingSessionWithAddedRecipesResult.Unexpected(cause)
+    private fun ItemRepositoryFailure.toPlanAddingRecipesToShoppingSessionResult(): PlanAddingRecipesToShoppingSessionResult = when (this) {
+        is ItemRepositoryFailure.Unexpected -> PlanAddingRecipesToShoppingSessionResult.Unexpected(cause)
     }
 
-    private fun ShoppingSessionRepositoryFailure.toGetShoppingSessionWithAddedRecipesResult(): GetShoppingSessionWithAddedRecipesResult = when (this) {
-        is ShoppingSessionRepositoryFailure.Unexpected -> GetShoppingSessionWithAddedRecipesResult.Unexpected(cause)
+    private fun ShoppingSessionRepositoryFailure.toPlanAddingRecipesToShoppingSessionResult(): PlanAddingRecipesToShoppingSessionResult = when (this) {
+        is ShoppingSessionRepositoryFailure.Unexpected -> PlanAddingRecipesToShoppingSessionResult.Unexpected(cause)
     }
 }
 
@@ -146,15 +146,15 @@ internal fun List<RecipeAddition>.addedTo(session: ShoppingSession): Pair<Shoppi
     return added to sessionRecipeIds.toImmutableList()
 }
 
-sealed interface GetShoppingSessionWithAddedRecipesResult {
-    data class Addable(
+sealed interface PlanAddingRecipesToShoppingSessionResult {
+    data class Planned(
         val session: ShoppingSession,
         val sessionRecipeIds: ImmutableList<SessionRecipeId>,
         val matchedExistingItems: ImmutableList<Item>,
-    ) : GetShoppingSessionWithAddedRecipesResult
-    data class RecipeIsDraft(val additionIndex: Int) : GetShoppingSessionWithAddedRecipesResult
-    data class RecipeNoLongerExists(val additionIndex: Int) : GetShoppingSessionWithAddedRecipesResult
-    data class SelectedItemNoLongerExists(val additionIndex: Int, val ingredientIndexes: ImmutableList<Int>) : GetShoppingSessionWithAddedRecipesResult
-    data class IngredientDisplayNameRequired(val additionIndex: Int, val ingredientIndexes: ImmutableList<Int>) : GetShoppingSessionWithAddedRecipesResult
-    data class Unexpected(val cause: Throwable) : GetShoppingSessionWithAddedRecipesResult
+    ) : PlanAddingRecipesToShoppingSessionResult
+    data class RecipeIsDraft(val additionIndex: Int) : PlanAddingRecipesToShoppingSessionResult
+    data class RecipeNoLongerExists(val additionIndex: Int) : PlanAddingRecipesToShoppingSessionResult
+    data class SelectedItemNoLongerExists(val additionIndex: Int, val ingredientIndexes: ImmutableList<Int>) : PlanAddingRecipesToShoppingSessionResult
+    data class IngredientDisplayNameRequired(val additionIndex: Int, val ingredientIndexes: ImmutableList<Int>) : PlanAddingRecipesToShoppingSessionResult
+    data class Unexpected(val cause: Throwable) : PlanAddingRecipesToShoppingSessionResult
 }

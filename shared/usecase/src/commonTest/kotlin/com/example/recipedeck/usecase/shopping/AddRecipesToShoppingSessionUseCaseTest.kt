@@ -22,13 +22,13 @@ import com.example.recipedeck.usecase.multiplierOrFail
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import com.example.recipedeck.usecase.quantityOrFail
 import com.example.recipedeck.usecase.recipe.FakeRecipeRepository
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.test.runTest
 
 class AddRecipesToShoppingSessionUseCaseTest {
     private val recipeRepository = FakeRecipeRepository()
@@ -36,7 +36,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     private val shoppingSessionRepository = FakeShoppingSessionRepository()
     private val now = Instant.parse("2026-10-09T10:00:00Z")
     private val addRecipes = AddRecipesToShoppingSessionUseCase(
-        GetShoppingSessionWithAddedRecipesUseCase(
+        PlanAddingRecipesToShoppingSessionUseCase(
             recipeRepository,
             itemRepository,
             shoppingSessionRepository,

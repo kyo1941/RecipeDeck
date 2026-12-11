@@ -18,25 +18,25 @@ import com.example.recipedeck.usecase.multiplierOrFail
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import com.example.recipedeck.usecase.quantityOrFail
 import com.example.recipedeck.usecase.recipe.FakeRecipeRepository
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.test.runTest
 
-class GetShoppingListAfterAddingRecipesUseCaseTest {
+class GetPlannedShoppingListUseCaseTest {
     private val recipeRepository = FakeRecipeRepository()
     private val itemRepository = FakeItemRepository()
     private val shoppingSessionRepository = FakeShoppingSessionRepository()
     private val clock = object : Clock {
         override fun now() = Instant.parse("2026-12-11T10:00:00Z")
     }
-    private val getShoppingSessionWithAddedRecipes =
-        GetShoppingSessionWithAddedRecipesUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
-    private val getShoppingListAfterAddingRecipes = GetShoppingListAfterAddingRecipesUseCase(getShoppingSessionWithAddedRecipes)
-    private val addRecipes = AddRecipesToShoppingSessionUseCase(getShoppingSessionWithAddedRecipes, shoppingSessionRepository)
+    private val planAddingRecipesToShoppingSession =
+        PlanAddingRecipesToShoppingSessionUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
+    private val getPlannedShoppingList = GetPlannedShoppingListUseCase(planAddingRecipesToShoppingSession)
+    private val addRecipes = AddRecipesToShoppingSessionUseCase(planAddingRecipesToShoppingSession, shoppingSessionRepository)
 
     private val tofu = Item(ItemId("item-tofu"), notBlankStringOrFail("豆腐"))
     private val greenOnion = Item(ItemId("item-green-onion"), notBlankStringOrFail("長ネギ"))
@@ -77,13 +77,13 @@ class GetShoppingListAfterAddingRecipesUseCaseTest {
         )
         val savedBefore = shoppingSessionRepository.savedSessions.toList()
 
-        val result = getShoppingListAfterAddingRecipes(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(2), listOf(tofuIngredient(2)))))
+        val result = getPlannedShoppingList(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(2), listOf(tofuIngredient(2)))))
 
-        val listed = assertIs<GetShoppingListAfterAddingRecipesResult.Listed>(result)
+        val listed = assertIs<GetPlannedShoppingListResult.Listed>(result)
         assertEquals(listOf("豆腐"), listed.itemsOfAddedRecipes.map { it.displayName.value })
         assertEquals(listOf(pieces(2)), listed.itemsOfAddedRecipes.single().sources.map { it.amountOrNull() })
-        assertEquals(listOf("豆腐", "長ネギ"), listed.itemsAfterAdding.map { it.displayName.value })
-        assertEquals(listOf(pieces(1), pieces(2)), listed.itemsAfterAdding.first().sources.map { it.amountOrNull() })
+        assertEquals(listOf("豆腐", "長ネギ"), listed.items.map { it.displayName.value })
+        assertEquals(listOf(pieces(1), pieces(2)), listed.items.first().sources.map { it.amountOrNull() })
         assertEquals(savedBefore, shoppingSessionRepository.savedSessions)
     }
 
@@ -92,18 +92,18 @@ class GetShoppingListAfterAddingRecipesUseCaseTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
 
-        val result = getShoppingListAfterAddingRecipes(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), listOf(tofuIngredient(1)))))
+        val result = getPlannedShoppingList(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), listOf(tofuIngredient(1)))))
 
-        val listed = assertIs<GetShoppingListAfterAddingRecipesResult.Listed>(result)
-        assertEquals(listed.itemsOfAddedRecipes.map { it.displayName }, listed.itemsAfterAdding.map { it.displayName })
+        val listed = assertIs<GetPlannedShoppingListResult.Listed>(result)
+        assertEquals(listed.itemsOfAddedRecipes.map { it.displayName }, listed.items.map { it.displayName })
         assertEquals(emptyList(), shoppingSessionRepository.savedSessions)
     }
 
     @Test
     fun 追加できないRecipeがあればその位置を返す() = runTest {
-        val result = getShoppingListAfterAddingRecipes(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
+        val result = getPlannedShoppingList(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
 
-        assertEquals(GetShoppingListAfterAddingRecipesResult.RecipeNoLongerExists(additionIndex = 0), result)
+        assertEquals(GetPlannedShoppingListResult.RecipeNoLongerExists(additionIndex = 0), result)
     }
 
     @Test
@@ -112,8 +112,8 @@ class GetShoppingListAfterAddingRecipesUseCaseTest {
         val cause = IllegalStateException("保存先から読み込めない")
         shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)
 
-        val result = getShoppingListAfterAddingRecipes(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
+        val result = getPlannedShoppingList(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
 
-        assertEquals(GetShoppingListAfterAddingRecipesResult.Unexpected(cause), result)
+        assertEquals(GetPlannedShoppingListResult.Unexpected(cause), result)
     }
 }
