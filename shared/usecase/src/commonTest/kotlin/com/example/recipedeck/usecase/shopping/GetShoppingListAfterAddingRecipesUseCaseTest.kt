@@ -26,7 +26,7 @@ import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-class PreviewAddingRecipesToShoppingSessionUseCaseTest {
+class GetShoppingListAfterAddingRecipesUseCaseTest {
     private val recipeRepository = FakeRecipeRepository()
     private val itemRepository = FakeItemRepository()
     private val shoppingSessionRepository = FakeShoppingSessionRepository()
@@ -35,7 +35,7 @@ class PreviewAddingRecipesToShoppingSessionUseCaseTest {
     }
     private val getShoppingSessionWithAddedRecipes =
         GetShoppingSessionWithAddedRecipesUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
-    private val preview = PreviewAddingRecipesToShoppingSessionUseCase(getShoppingSessionWithAddedRecipes, clock)
+    private val getShoppingListAfterAddingRecipes = GetShoppingListAfterAddingRecipesUseCase(getShoppingSessionWithAddedRecipes)
     private val addRecipes = AddRecipesToShoppingSessionUseCase(getShoppingSessionWithAddedRecipes, shoppingSessionRepository)
 
     private val tofu = Item(ItemId("item-tofu"), notBlankStringOrFail("豆腐"))
@@ -77,13 +77,13 @@ class PreviewAddingRecipesToShoppingSessionUseCaseTest {
         )
         val savedBefore = shoppingSessionRepository.savedSessions.toList()
 
-        val result = preview(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(2), listOf(tofuIngredient(2)))))
+        val result = getShoppingListAfterAddingRecipes(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(2), listOf(tofuIngredient(2)))))
 
-        val previewed = assertIs<PreviewAddingRecipesToShoppingSessionResult.Previewed>(result)
-        assertEquals(listOf("豆腐"), previewed.addedItems.map { it.displayName.value })
-        assertEquals(listOf(pieces(2)), previewed.addedItems.single().sources.map { it.amountOrNull() })
-        assertEquals(listOf("豆腐", "長ネギ"), previewed.resultingItems.map { it.displayName.value })
-        assertEquals(listOf(pieces(1), pieces(2)), previewed.resultingItems.first().sources.map { it.amountOrNull() })
+        val listed = assertIs<GetShoppingListAfterAddingRecipesResult.Listed>(result)
+        assertEquals(listOf("豆腐"), listed.itemsOfAddedRecipes.map { it.displayName.value })
+        assertEquals(listOf(pieces(2)), listed.itemsOfAddedRecipes.single().sources.map { it.amountOrNull() })
+        assertEquals(listOf("豆腐", "長ネギ"), listed.itemsAfterAdding.map { it.displayName.value })
+        assertEquals(listOf(pieces(1), pieces(2)), listed.itemsAfterAdding.first().sources.map { it.amountOrNull() })
         assertEquals(savedBefore, shoppingSessionRepository.savedSessions)
     }
 
@@ -92,18 +92,18 @@ class PreviewAddingRecipesToShoppingSessionUseCaseTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
 
-        val result = preview(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), listOf(tofuIngredient(1)))))
+        val result = getShoppingListAfterAddingRecipes(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), listOf(tofuIngredient(1)))))
 
-        val previewed = assertIs<PreviewAddingRecipesToShoppingSessionResult.Previewed>(result)
-        assertEquals(previewed.addedItems.map { it.displayName }, previewed.resultingItems.map { it.displayName })
+        val listed = assertIs<GetShoppingListAfterAddingRecipesResult.Listed>(result)
+        assertEquals(listed.itemsOfAddedRecipes.map { it.displayName }, listed.itemsAfterAdding.map { it.displayName })
         assertEquals(emptyList(), shoppingSessionRepository.savedSessions)
     }
 
     @Test
     fun 追加できないRecipeがあればその位置を返す() = runTest {
-        val result = preview(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
+        val result = getShoppingListAfterAddingRecipes(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
 
-        assertEquals(PreviewAddingRecipesToShoppingSessionResult.RecipeNoLongerExists(additionIndex = 0), result)
+        assertEquals(GetShoppingListAfterAddingRecipesResult.RecipeNoLongerExists(additionIndex = 0), result)
     }
 
     @Test
@@ -112,8 +112,8 @@ class PreviewAddingRecipesToShoppingSessionUseCaseTest {
         val cause = IllegalStateException("保存先から読み込めない")
         shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)
 
-        val result = preview(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
+        val result = getShoppingListAfterAddingRecipes(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
 
-        assertEquals(PreviewAddingRecipesToShoppingSessionResult.Unexpected(cause), result)
+        assertEquals(GetShoppingListAfterAddingRecipesResult.Unexpected(cause), result)
     }
 }

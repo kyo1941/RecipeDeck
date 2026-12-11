@@ -159,6 +159,7 @@ erDiagram
 - ManualSessionItem や RecipeSessionItem のように、由来ごとに型を増やさない
 - 買い物リストは永続化せず、`ShoppingSession.toShoppingList()` が表示のたびに Session の中身から作る。SessionItem ごとに買い物項目（`ShoppingListItem`）を作り、その品目を必要とする Session 内の材料と手動追加を内訳（`ShoppingListItemSource`）として集める。同じ品目の分量を足すのは表示で行い、domain は足さない（[spec.md](spec.md#買い物リスト表示)）
   - 購入の記録から読んだ購入済みの内訳 ID を受け取り、内訳ごとに購入済みかを載せる。買い物項目の購入状態（`ShoppingListItem.isPurchased`）と、まとめて切り替える相手（`ShoppingListItem.sourcesToBuy`。除外していない内訳）は、内訳から導く
+  - `toShoppingListOfRecipes()` は、指定した Session 内の Recipe の分だけの買い物リストを作る。手動追加はどの Session 内の Recipe にも属さないので含めず、内訳がなくなった品目は出さない
   - 買う内訳の規則を ShoppingSession に置かないのは、買い物項目の購入状態の導き方まで Session が持つことになり、購入済みを ShoppingSession に持たせない方針（[spec.md](spec.md#購入済みチェック)）とずれるため。また、購入の記録に書く鍵を渡すためだけの関数が、UseCase の都合で Session に生えるため
   - 合計と内訳のどちらを見せるか、除外した材料や、材料がすべて除外された品目をどう見せるかは、表示側の責務とする。domain は除外の有無を内訳に残すだけで、見せ方を決めない
 
@@ -230,8 +231,8 @@ erDiagram
   - 足す Recipe が0件なら、何も読まず何も保存せずに、足した Recipe なしの成功を返す。0件を足せるのは、空のカートで追加を押せてしまったような、本来は起きない場面だけである。失敗にすると、1件だけ渡す呼び出し側が起きない失敗を扱うことになる
 - UseCase は、同じ理由で変わる処理を共有するために、別の UseCase を使ってよい（[Android の Domain layer のガイド](https://developer.android.com/topic/architecture/domain-layer) でも認めている形）。共有する UseCase も、ほかの UseCase と同じ形（`invoke` 1つ、自分の結果の型、`:shared:app` で組み立てる）にする。似ていても変わる理由が違う処理は、共有せずに重ねて書く。片方の都合でもう片方が変わらないようにするため
   - 保存などの副作用は共有する UseCase に入れず、使う側の UseCase で1回だけ起こす。共有する側に入れると、副作用のいらない使い方ができなくなる
-  - Session に Recipe を足した結果を書かずに求める処理（追加できるかの確かめ、材料の品目の決め方、Session に足すところまで）は、`GetShoppingSessionWithAddedRecipesUseCase` にする。Session への追加（`AddRecipesToShoppingSessionUseCase`）はそれを使って保存し、足した後の買い物リストを求める UseCase（`PreviewAddingRecipesToShoppingSessionUseCase`）はそれを使って買い物リストにする。足した後の買い物リストは「追加したらこうなる」を見せるものなので、追加できるかの判断が追加と食い違ってはならず、両者は同じ理由で変わるためである
-  - 足した後の買い物リストは、保存せずに Session に足した結果から `toShoppingList()` で作る。見せるためだけに UI で品目をまとめ直すと、同じ品目とみなす規則（Item へのつながりと表示名）を UI に書き直すことになるためである
+  - Session に Recipe を足した結果を書かずに求める処理（追加できるかの確かめ、材料の品目の決め方、進行中の Session がなければ作ること、Session に足すところまで）は、`GetShoppingSessionWithAddedRecipesUseCase` にする。Session への追加（`AddRecipesToShoppingSessionUseCase`）はそれを使って保存し、足した後の買い物リストを求める UseCase（`GetShoppingListAfterAddingRecipesUseCase`）はそれを使って買い物リストにする。足した後の買い物リストは「追加したらこうなる」を見せるものなので、追加できるかの判断も、進行中の Session がなければ作ることも、追加と食い違ってはならず、両者は同じ理由で変わるためである
+  - 足した後の買い物リストは、保存せずに Session に足した結果から `toShoppingList()` で作り、足した分だけの買い物リストは、同じ Session から今足した Session 内の Recipe の分だけを `toShoppingListOfRecipes()` で取り出して作る。見せるためだけに UI で品目をまとめ直すと、同じ品目とみなす規則（Item へのつながりと表示名）を UI に書き直すことになるためである。足した分だけのリストを、保存しない空の Session に足し直して作る形は採らない。どの状態でもない Session を作ることになり、同じ足し方を2回することになるためである
 
 ## データ層の方針
 

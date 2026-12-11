@@ -52,7 +52,21 @@ data class ShoppingSession private constructor(
 
     data class RecipeAdded(val session: ShoppingSession, val sessionRecipeId: SessionRecipeId)
 
-    fun toShoppingList(purchasedSourceIds: Set<ShoppingListItemSourceId>): ImmutableList<ShoppingListItem> {
+    fun toShoppingList(purchasedSourceIds: Set<ShoppingListItemSourceId>): ImmutableList<ShoppingListItem> =
+        shoppingListOf(recipes, purchasedSourceIds, includesManualAdditions = true)
+
+    /** 手動追加は、どの Session 内の Recipe にも属さないので含めない。 */
+    fun toShoppingListOfRecipes(
+        sessionRecipeIds: Set<SessionRecipeId>,
+        purchasedSourceIds: Set<ShoppingListItemSourceId>,
+    ): ImmutableList<ShoppingListItem> =
+        shoppingListOf(recipes.filter { it.id in sessionRecipeIds }, purchasedSourceIds, includesManualAdditions = false)
+
+    private fun shoppingListOf(
+        recipes: List<SessionRecipe>,
+        purchasedSourceIds: Set<ShoppingListItemSourceId>,
+        includesManualAdditions: Boolean,
+    ): ImmutableList<ShoppingListItem> {
         val recipeSources = recipes
             .flatMap { recipe ->
                 recipe.ingredients.map { ingredient ->
@@ -69,7 +83,9 @@ data class ShoppingSession private constructor(
             .groupBy({ it.first }, { it.second })
         return items
             .map { item ->
-                val manualSource = item.manualAddition?.let { ShoppingListItemSource.Manual(it.id, it.amount, isPurchased = it.id in purchasedSourceIds) }
+                val manualSource = item.manualAddition
+                    ?.takeIf { includesManualAdditions }
+                    ?.let { ShoppingListItemSource.Manual(it.id, it.amount, isPurchased = it.id in purchasedSourceIds) }
                 ShoppingListItem(
                     sessionItemId = item.id,
                     displayName = item.displayName,
@@ -77,6 +93,7 @@ data class ShoppingSession private constructor(
                     sources = (recipeSources[item.id].orEmpty() + listOfNotNull(manualSource)).toImmutableList(),
                 )
             }
+            .filter { it.sources.isNotEmpty() }
             .toImmutableList()
     }
 

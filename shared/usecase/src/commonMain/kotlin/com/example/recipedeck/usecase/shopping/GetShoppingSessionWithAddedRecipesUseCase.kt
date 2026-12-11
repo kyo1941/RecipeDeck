@@ -76,10 +76,9 @@ fun GetShoppingSessionWithAddedRecipesUseCase(
             is Outcome.Failure -> return found.error.toGetShoppingSessionWithAddedRecipesResult()
         }
         val (updatedSession, sessionRecipeIds) = recipeAdditions.addedTo(session)
-        return GetShoppingSessionWithAddedRecipesResult.Found(
+        return GetShoppingSessionWithAddedRecipesResult.Addable(
             session = updatedSession,
             sessionRecipeIds = sessionRecipeIds,
-            additions = recipeAdditions.toImmutableList(),
             matchedExistingItems = matchedExistingItems.toImmutableList(),
         )
     }
@@ -131,7 +130,7 @@ private fun linkIngredientsToItems(
     return IngredientsLinkedToItems(addedIngredients, missingSelectedIndexes, matchedExistingItems)
 }
 
-data class RecipeAddition(
+internal data class RecipeAddition(
     val recipe: Recipe,
     val multiplier: Multiplier,
     val ingredients: ImmutableList<AddedRecipeIngredient>,
@@ -148,11 +147,9 @@ internal fun List<RecipeAddition>.addedTo(session: ShoppingSession): Pair<Shoppi
 }
 
 sealed interface GetShoppingSessionWithAddedRecipesResult {
-    /** 進行中の Session がなければ、新しく作った Session に足す。どちらの場合も保存はしない。 */
-    data class Found(
+    data class Addable(
         val session: ShoppingSession,
         val sessionRecipeIds: ImmutableList<SessionRecipeId>,
-        val additions: ImmutableList<RecipeAddition>,
         val matchedExistingItems: ImmutableList<Item>,
     ) : GetShoppingSessionWithAddedRecipesResult
     data class RecipeIsDraft(val additionIndex: Int) : GetShoppingSessionWithAddedRecipesResult

@@ -62,11 +62,10 @@ class GetShoppingSessionWithAddedRecipesUseCaseTest {
 
         val result = getShoppingSessionWithAddedRecipes(listOf(addition()))
 
-        val found = assertIs<GetShoppingSessionWithAddedRecipesResult.Found>(result)
-        assertEquals(SessionState.Active, found.session.state)
-        assertEquals(now, found.session.createdAt)
-        assertEquals(found.session.recipes.map { it.id }, found.sessionRecipeIds)
-        assertEquals(listOf(mapoTofu), found.additions.map { it.recipe })
+        val addable = assertIs<GetShoppingSessionWithAddedRecipesResult.Addable>(result)
+        assertEquals(SessionState.Active, addable.session.state)
+        assertEquals(now, addable.session.createdAt)
+        assertEquals(addable.session.recipes.map { it.id }, addable.sessionRecipeIds)
         assertEquals(emptyList(), shoppingSessionRepository.savedSessions)
     }
 
@@ -79,9 +78,9 @@ class GetShoppingSessionWithAddedRecipesUseCaseTest {
 
         val result = getShoppingSessionWithAddedRecipes(listOf(addition(multiplier = 2)))
 
-        val found = assertIs<GetShoppingSessionWithAddedRecipesResult.Found>(result)
-        assertEquals(active.id, found.session.id)
-        assertEquals(listOf(multiplierOrFail(1), multiplierOrFail(2)), found.session.recipes.map { it.multiplier })
+        val addable = assertIs<GetShoppingSessionWithAddedRecipesResult.Addable>(result)
+        assertEquals(active.id, addable.session.id)
+        assertEquals(listOf(multiplierOrFail(1), multiplierOrFail(2)), addable.session.recipes.map { it.multiplier })
         assertEquals(listOf(active), shoppingSessionRepository.savedSessions)
     }
 

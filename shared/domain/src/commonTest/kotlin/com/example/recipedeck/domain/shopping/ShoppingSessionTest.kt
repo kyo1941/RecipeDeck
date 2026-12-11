@@ -311,4 +311,26 @@ class ShoppingSessionTest {
     fun 材料からも手動追加からも指されない品目があると戻せない() {
         assertNull(restore(recipes = emptyList(), items = listOf(greenOnionItem)))
     }
+
+    @Test
+    fun 指定したSession内のRecipeの分だけの買い物リストは他のRecipeと手動追加の内訳を含まず内訳のない品目を出さない() {
+        val manualAddition = ManualAddition(ShoppingListItemSourceId("manual-green-onion"), onePiece)
+        val doubanjiangItem = SessionItem(SessionItemId("doubanjiang-item"), doubanjiang, itemId = null, manualAddition = null)
+        val friedRiceRecipe = SessionRecipe(
+            id = SessionRecipeId("fried-rice-recipe"),
+            sourceRecipeId = friedRice,
+            recipeName = notBlankStringOrFail("炒飯"),
+            multiplier = multiplierOrFail(1),
+            ingredients = persistentListOf(sourceOf("fried-rice-green-onion", greenOnionItem)),
+        )
+        val session = sessionOrFail(
+            recipes = listOf(mapoTofuRecipe(sourceOf("mapo-tofu-green-onion", greenOnionItem), sourceOf("mapo-tofu-doubanjiang", doubanjiangItem)), friedRiceRecipe),
+            items = listOf(greenOnionItem.copy(manualAddition = manualAddition), doubanjiangItem),
+        )
+
+        val shoppingList = session.toShoppingListOfRecipes(setOf(friedRiceRecipe.id), purchasedSourceIds = emptySet())
+
+        assertEquals(listOf(greenOnionItem.id), shoppingList.map { it.sessionItemId })
+        assertEquals(listOf(ShoppingListItemSourceId("fried-rice-green-onion")), shoppingList.single().sources.map { it.id })
+    }
 }

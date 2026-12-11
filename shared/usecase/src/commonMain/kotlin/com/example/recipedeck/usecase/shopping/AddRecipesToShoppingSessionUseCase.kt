@@ -19,8 +19,8 @@ fun AddRecipesToShoppingSessionUseCase(
     override suspend fun invoke(additions: List<RecipeAdditionInput>): AddRecipesToShoppingSessionResult {
         if (additions.isEmpty()) return AddRecipesToShoppingSessionResult.Added(persistentListOf(), persistentListOf())
 
-        val found = when (val result = getShoppingSessionWithAddedRecipes(additions)) {
-            is GetShoppingSessionWithAddedRecipesResult.Found -> result
+        val addable = when (val result = getShoppingSessionWithAddedRecipes(additions)) {
+            is GetShoppingSessionWithAddedRecipesResult.Addable -> result
             is GetShoppingSessionWithAddedRecipesResult.RecipeIsDraft -> return AddRecipesToShoppingSessionResult.RecipeIsDraft(result.additionIndex)
             is GetShoppingSessionWithAddedRecipesResult.RecipeNoLongerExists ->
                 return AddRecipesToShoppingSessionResult.RecipeNoLongerExists(result.additionIndex)
@@ -30,8 +30,8 @@ fun AddRecipesToShoppingSessionUseCase(
                 return AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired(result.additionIndex, result.ingredientIndexes)
             is GetShoppingSessionWithAddedRecipesResult.Unexpected -> return AddRecipesToShoppingSessionResult.Unexpected(result.cause)
         }
-        return when (val saved = shoppingSessionRepository.save(found.session)) {
-            is Outcome.Success -> AddRecipesToShoppingSessionResult.Added(found.sessionRecipeIds, found.matchedExistingItems)
+        return when (val saved = shoppingSessionRepository.save(addable.session)) {
+            is Outcome.Success -> AddRecipesToShoppingSessionResult.Added(addable.sessionRecipeIds, addable.matchedExistingItems)
             is Outcome.Failure -> saved.error.toAddRecipesToShoppingSessionResult()
         }
     }
