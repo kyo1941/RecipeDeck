@@ -35,12 +35,14 @@ class AddRecipeToShoppingSessionUseCaseTest {
     private val shoppingSessionRepository = FakeShoppingSessionRepository()
     private val now = Instant.parse("2026-10-09T10:00:00Z")
     private val addRecipe = AddRecipeToShoppingSessionUseCase(
-        recipeRepository,
-        itemRepository,
-        shoppingSessionRepository,
-        clock = object : Clock {
-            override fun now() = this@AddRecipeToShoppingSessionUseCaseTest.now
-        },
+        AddRecipesToShoppingSessionUseCase(
+            recipeRepository,
+            itemRepository,
+            shoppingSessionRepository,
+            clock = object : Clock {
+                override fun now() = this@AddRecipeToShoppingSessionUseCaseTest.now
+            },
+        ),
     )
 
     private val tofu = Item(ItemId("item-tofu"), notBlankStringOrFail("豆腐"))
