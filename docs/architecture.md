@@ -225,6 +225,8 @@ erDiagram
   - `TransactionRunner` 自体の失敗（データベースを開けない、トランザクションを始められない、確定できない）は、`Outcome.Failure`（`TransactionRunnerFailure`）で返す。Repository と同じく、外部のライブラリの例外を UseCase に漏らさず、扱い漏れをコンパイラで見つけるためである。`rollback` で取り消したときの結果は、ブロックが返した結果と同じく `Outcome.Success` で返す。取り消しは使う側が選んだ結果で、失敗ではないため
   - 「Recipe の保存に失敗したら、そのとき作った Item も残さない」（[spec.md](spec.md#材料の-item-参照)）は、同じトランザクションにして守る。保存は Item を先、Recipe を後にする。仮に同じトランザクションにできない不具合があっても、残るのは単独の Item だけになり、存在しない Item を参照する Recipe は残らないようにするため。同じトランザクションにできないと分かったら、「データ層の方針」の `TransactionRunner` の項のとおり再検討する
 - Session への Recipe の追加は、書き込みが Session の Repository への1回だけなので、`TransactionRunner` を使わない。Session 内の複数のテーブルへの書き込みは、Repository の実装の中でデータベースのトランザクションにまとめる
+  - N 件の Recipe を1回の追加で足す（`AddRecipesToShoppingSessionUseCase`）ときも、Session に1件ずつ足した結果を1回で保存するので、全部入るか何も入らないかになる。1件を保存する UseCase を N 回呼ぶ形は、途中で失敗すると一部だけ入り、守るには `TransactionRunner` で包んで同じ Session を N 回読み書きすることになるので採らない
+  - 足す Recipe が0件なら、何も読まず何も保存せずに、足した Recipe なしの成功を返す。0件を足せるのは、空のカートで追加を押せてしまったような、本来は起きない場面だけである。失敗にすると、1件だけ渡す呼び出し側が起きない失敗を扱うことになる
 
 ## データ層の方針
 
