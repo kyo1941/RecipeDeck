@@ -38,7 +38,6 @@ import com.example.recipedeck.usecase.recipe.CreateRecipeUseCase
 import com.example.recipedeck.usecase.recipe.EditRecipeUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
-import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.FindSessionDuplicateCandidatesUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
@@ -59,7 +58,7 @@ interface AppGraph : ScreenViewModels {
     val createRecipeUseCase: CreateRecipeUseCase
     val editRecipeUseCase: EditRecipeUseCase
     val observeRecipeListUseCase: ObserveRecipeListUseCase
-    val addRecipeToShoppingSessionUseCase: AddRecipeToShoppingSessionUseCase
+    val addRecipesToShoppingSessionUseCase: AddRecipesToShoppingSessionUseCase
     val findSessionDuplicateCandidatesUseCase: FindSessionDuplicateCandidatesUseCase
     val observeShoppingListUseCase: ObserveShoppingListUseCase
     val markShoppingListItemPurchasedUseCase: MarkShoppingListItemPurchasedUseCase
@@ -149,10 +148,6 @@ interface AppGraph : ScreenViewModels {
         AddRecipesToShoppingSessionUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
 
     @Provides
-    fun provideAddRecipeToShoppingSessionUseCase(addRecipesToShoppingSessionUseCase: AddRecipesToShoppingSessionUseCase): AddRecipeToShoppingSessionUseCase =
-        AddRecipeToShoppingSessionUseCase(addRecipesToShoppingSessionUseCase)
-
-    @Provides
     fun provideUndoAddingRecipeToShoppingSessionUseCase(): UndoAddingRecipeToShoppingSessionUseCase =
         UndoAddingRecipeToShoppingSessionUseCase()
 
@@ -232,14 +227,14 @@ interface AppGraph : ScreenViewModels {
     @Provides
     fun provideAddRecipeToShoppingSessionViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
-        addRecipeToShoppingSessionUseCase: AddRecipeToShoppingSessionUseCase,
+        addRecipesToShoppingSessionUseCase: AddRecipesToShoppingSessionUseCase,
         itemCandidateSearcher: ItemCandidateSearcher,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): AddRecipeToShoppingSessionViewModelFactory = AddRecipeToShoppingSessionViewModelFactory { recipeId ->
         AddRecipeToShoppingSessionViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
-            addRecipeToShoppingSession = addRecipeToShoppingSessionUseCase,
+            addRecipesToShoppingSession = addRecipesToShoppingSessionUseCase,
             itemCandidateSearcher = itemCandidateSearcher,
             undoableRecipeAdditions = undoableRecipeAdditions,
         )

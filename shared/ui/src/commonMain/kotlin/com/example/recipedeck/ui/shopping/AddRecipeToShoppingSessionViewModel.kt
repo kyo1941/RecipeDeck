@@ -13,8 +13,9 @@ import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
-import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionResult
-import com.example.recipedeck.usecase.shopping.AddRecipeToShoppingSessionUseCase
+import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
+import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
+import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
 class AddRecipeToShoppingSessionViewModel(
     private val recipeId: RecipeId,
     private val observeRecipe: ObserveRecipeUseCase,
-    private val addRecipeToShoppingSession: AddRecipeToShoppingSessionUseCase,
+    private val addRecipesToShoppingSession: AddRecipesToShoppingSessionUseCase,
     private val itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel(), SessionRecipeEditorActions {
@@ -81,18 +82,19 @@ class AddRecipeToShoppingSessionViewModel(
         val saving = currentEditor()?.saveRequested() ?: return
         _uiState.value = AddRecipeToShoppingSessionUiState.Editing(saving)
         viewModelScope.launch {
-            when (val result = addRecipeToShoppingSession(recipeId, saving.form.multiplier, saving.form.toInputs())) {
-                is AddRecipeToShoppingSessionResult.Added -> {
-                    undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(recipeId, result.sessionRecipeId))
+            val addition = RecipeAdditionInput(recipeId, saving.form.multiplier, saving.form.toInputs())
+            when (val result = addRecipesToShoppingSession(listOf(addition))) {
+                is AddRecipesToShoppingSessionResult.Added -> {
+                    undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(recipeId, result.sessionRecipeIds.single()))
                     applyOutcome(transform = { it.saved() }, finished = AddRecipeToShoppingSessionUiState.Closed)
                 }
-                is AddRecipeToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
-                AddRecipeToShoppingSessionResult.RecipeNoLongerExists ->
+                is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
+                is AddRecipesToShoppingSessionResult.RecipeNoLongerExists ->
                     if (currentEditor()?.saveStatus == SaveStatus.Saving) _uiState.value = AddRecipeToShoppingSessionUiState.NoLongerExists
                 // TODO: Recipe を下書きに戻す手段や Item の削除ができて、これらが起きるようになったら、専用の文言にする。今は保存の失敗として伝える。
-                AddRecipeToShoppingSessionResult.RecipeIsDraft, is AddRecipeToShoppingSessionResult.SelectedItemNoLongerExists ->
+                is AddRecipesToShoppingSessionResult.RecipeIsDraft, is AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists ->
                     updateEditor { it.saveFailed() }
-                is AddRecipeToShoppingSessionResult.Unexpected -> {
+                is AddRecipesToShoppingSessionResult.Unexpected -> {
                     logger.e(result.cause) { "Recipe を Session に追加できなかった" }
                     updateEditor { it.saveFailed() }
                 }
