@@ -85,7 +85,7 @@ class AddRecipeToShoppingSessionViewModel(
             val addition = RecipeAdditionInput(recipeId, saving.form.multiplier, saving.form.toInputs())
             when (val result = addRecipesToShoppingSession(listOf(addition))) {
                 is AddRecipesToShoppingSessionResult.Added -> {
-                    undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(recipeId, result.sessionRecipeIds.single()))
+                    undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(recipeId, result.sessionRecipeIds.single()))
                     applyOutcome(transform = { it.saved() }, finished = AddRecipeToShoppingSessionUiState.Closed)
                 }
                 is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }

@@ -169,7 +169,7 @@ class AddRecipeToShoppingSessionViewModelTest {
 
         viewModel.save()
 
-        assertEquals(listOf(UndoableRecipeAddition(mapoTofu.recipe.id, addedSessionRecipeId)), received)
+        assertEquals<List<UndoableRecipeAddition>>(listOf(UndoableRecipeAddition.FromRecipe(mapoTofu.recipe.id, addedSessionRecipeId)), received)
     }
 
     @Test
