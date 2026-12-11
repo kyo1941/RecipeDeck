@@ -56,16 +56,16 @@ data class ShoppingSession private constructor(
         val manualSources = items.mapNotNull { item ->
             item.manualAddition?.let { item.id to ShoppingListItemSource.Manual(it.id, it.amount, isPurchased = it.id in purchasedSourceIds) }
         }
-        return shoppingListOf(recipeSourcesOf(recipes, purchasedSourceIds) + manualSources)
+        return toShoppingListItems(sourcesFromRecipes(recipes, purchasedSourceIds) + manualSources)
     }
 
     fun toShoppingListOfRecipes(
         sessionRecipeIds: Set<SessionRecipeId>,
         purchasedSourceIds: Set<ShoppingListItemSourceId>,
     ): ImmutableList<ShoppingListItem> =
-        shoppingListOf(recipeSourcesOf(recipes.filter { it.id in sessionRecipeIds }, purchasedSourceIds))
+        toShoppingListItems(sourcesFromRecipes(recipes.filter { it.id in sessionRecipeIds }, purchasedSourceIds))
 
-    private fun recipeSourcesOf(
+    private fun sourcesFromRecipes(
         recipes: List<SessionRecipe>,
         purchasedSourceIds: Set<ShoppingListItemSourceId>,
     ): List<Pair<SessionItemId, ShoppingListItemSource>> = recipes.flatMap { recipe ->
@@ -82,7 +82,7 @@ data class ShoppingSession private constructor(
     }
 
     /** 品目は Session に初めて入った順に、内訳は渡した順に並べる。渡した内訳がない品目は出さない。 */
-    private fun shoppingListOf(sources: List<Pair<SessionItemId, ShoppingListItemSource>>): ImmutableList<ShoppingListItem> {
+    private fun toShoppingListItems(sources: List<Pair<SessionItemId, ShoppingListItemSource>>): ImmutableList<ShoppingListItem> {
         val sourcesBySessionItemId = sources.groupBy({ it.first }, { it.second })
         return items
             .mapNotNull { item ->
