@@ -40,6 +40,7 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.FindSessionDuplicateCandidatesUseCase
+import com.example.recipedeck.usecase.shopping.GetShoppingSessionWithAddedRecipesUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
@@ -139,13 +140,20 @@ interface AppGraph : ScreenViewModels {
     ): EditRecipeUseCase = EditRecipeUseCase(recipeRepository, itemRepository, transactionRunner)
 
     @Provides
-    fun provideAddRecipesToShoppingSessionUseCase(
+    fun provideGetShoppingSessionWithAddedRecipesUseCase(
         recipeRepository: RecipeRepository,
         itemRepository: ItemRepository,
         shoppingSessionRepository: ShoppingSessionRepository,
         clock: Clock,
+    ): GetShoppingSessionWithAddedRecipesUseCase =
+        GetShoppingSessionWithAddedRecipesUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
+
+    @Provides
+    fun provideAddRecipesToShoppingSessionUseCase(
+        getShoppingSessionWithAddedRecipesUseCase: GetShoppingSessionWithAddedRecipesUseCase,
+        shoppingSessionRepository: ShoppingSessionRepository,
     ): AddRecipesToShoppingSessionUseCase =
-        AddRecipesToShoppingSessionUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
+        AddRecipesToShoppingSessionUseCase(getShoppingSessionWithAddedRecipesUseCase, shoppingSessionRepository)
 
     @Provides
     fun provideUndoAddingRecipeToShoppingSessionUseCase(): UndoAddingRecipeToShoppingSessionUseCase =

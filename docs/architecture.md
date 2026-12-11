@@ -228,6 +228,10 @@ erDiagram
   - Session への追加の UseCase は、N 件の Recipe を1回の追加で足す1つ（`AddRecipesToShoppingSessionUseCase`）にする。Recipe の画面から1件足すのも、N 件をまとめて足すのも、UseCase から見れば同じ「1回の追加で N 件を足す」操作で、N 件をどう集めたかは UI の関心ごとであるため
   - N 件を足すときも、Session に1件ずつ足した結果を1回で保存するので、全部入るか何も入らないかになる。1件を保存する UseCase を N 回呼ぶ形は、途中で失敗すると一部だけ入り、守るには `TransactionRunner` で包んで同じ Session を N 回読み書きすることになるので採らない
   - 足す Recipe が0件なら、何も読まず何も保存せずに、足した Recipe なしの成功を返す。0件を足せるのは、空のカートで追加を押せてしまったような、本来は起きない場面だけである。失敗にすると、1件だけ渡す呼び出し側が起きない失敗を扱うことになる
+- UseCase は、同じ理由で変わる処理を共有するために、別の UseCase を使ってよい（[Android の Domain layer のガイド](https://developer.android.com/topic/architecture/domain-layer) でも認めている形）。共有する UseCase も、ほかの UseCase と同じ形（`invoke` 1つ、自分の結果の型、`:shared:app` で組み立てる）にする。似ていても変わる理由が違う処理は、共有せずに重ねて書く。片方の都合でもう片方が変わらないようにするため
+  - 保存などの副作用は共有する UseCase に入れず、使う側の UseCase で1回だけ起こす。共有する側に入れると、副作用のいらない使い方ができなくなる
+  - Session に Recipe を足した結果を書かずに求める処理（追加できるかの確かめ、材料の品目の決め方、Session に足すところまで）は、`GetShoppingSessionWithAddedRecipesUseCase` にする。Session への追加（`AddRecipesToShoppingSessionUseCase`）はそれを使って保存し、足した後の買い物リストを求める UseCase（`PreviewAddingRecipesToShoppingSessionUseCase`）はそれを使って買い物リストにする。足した後の買い物リストは「追加したらこうなる」を見せるものなので、追加できるかの判断が追加と食い違ってはならず、両者は同じ理由で変わるためである
+  - 足した後の買い物リストは、保存せずに Session に足した結果から `toShoppingList()` で作る。見せるためだけに UI で品目をまとめ直すと、同じ品目とみなす規則（Item へのつながりと表示名）を UI に書き直すことになるためである
 
 ## データ層の方針
 
