@@ -7,6 +7,7 @@ import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.shopping.SessionItemId
+import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
@@ -81,6 +82,7 @@ class ShoppingListViewModelTest {
     private fun recipeSource(id: String, amount: Amount?, isExcluded: Boolean = false, isPurchased: Boolean = false) =
         ShoppingListItemSource.FromRecipe(
             id = ShoppingListItemSourceId(id),
+            sessionRecipeId = SessionRecipeId("mapo-tofu"),
             recipeName = NotBlankString.of("麻婆豆腐") ?: fail("Recipe 名が空白になっている"),
             multiplier = Multiplier.of(1) ?: fail("1 が倍率にならない"),
             amount = amount,

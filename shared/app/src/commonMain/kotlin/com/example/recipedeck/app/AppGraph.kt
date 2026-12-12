@@ -19,8 +19,8 @@ import com.example.recipedeck.ui.recipe.CreateRecipeViewModelFactory
 import com.example.recipedeck.ui.recipe.EditRecipeViewModel
 import com.example.recipedeck.ui.recipe.EditRecipeViewModelFactory
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
-import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKeeper
+import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModel
@@ -42,6 +42,7 @@ import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCas
 import com.example.recipedeck.usecase.shopping.FindSessionDuplicateCandidatesUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
+import com.example.recipedeck.usecase.shopping.PlanAddingRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
@@ -139,13 +140,20 @@ interface AppGraph : ScreenViewModels {
     ): EditRecipeUseCase = EditRecipeUseCase(recipeRepository, itemRepository, transactionRunner)
 
     @Provides
-    fun provideAddRecipesToShoppingSessionUseCase(
+    fun providePlanAddingRecipesToShoppingSessionUseCase(
         recipeRepository: RecipeRepository,
         itemRepository: ItemRepository,
         shoppingSessionRepository: ShoppingSessionRepository,
         clock: Clock,
+    ): PlanAddingRecipesToShoppingSessionUseCase =
+        PlanAddingRecipesToShoppingSessionUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
+
+    @Provides
+    fun provideAddRecipesToShoppingSessionUseCase(
+        planAddingRecipesToShoppingSessionUseCase: PlanAddingRecipesToShoppingSessionUseCase,
+        shoppingSessionRepository: ShoppingSessionRepository,
     ): AddRecipesToShoppingSessionUseCase =
-        AddRecipesToShoppingSessionUseCase(recipeRepository, itemRepository, shoppingSessionRepository, clock)
+        AddRecipesToShoppingSessionUseCase(planAddingRecipesToShoppingSessionUseCase, shoppingSessionRepository)
 
     @Provides
     fun provideUndoAddingRecipeToShoppingSessionUseCase(): UndoAddingRecipeToShoppingSessionUseCase =

@@ -36,12 +36,15 @@ class AddRecipesToShoppingSessionUseCaseTest {
     private val shoppingSessionRepository = FakeShoppingSessionRepository()
     private val now = Instant.parse("2026-10-09T10:00:00Z")
     private val addRecipes = AddRecipesToShoppingSessionUseCase(
-        recipeRepository,
-        itemRepository,
+        PlanAddingRecipesToShoppingSessionUseCase(
+            recipeRepository,
+            itemRepository,
+            shoppingSessionRepository,
+            clock = object : Clock {
+                override fun now() = this@AddRecipesToShoppingSessionUseCaseTest.now
+            },
+        ),
         shoppingSessionRepository,
-        clock = object : Clock {
-            override fun now() = this@AddRecipesToShoppingSessionUseCaseTest.now
-        },
     )
 
     private suspend fun addRecipe(recipeId: RecipeId, multiplier: Multiplier, ingredients: List<SessionIngredientInput>) =
