@@ -169,6 +169,7 @@ class ShoppingSessionTest {
             .withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId, amount = halfPiece))).session
 
         val (mapoTofuGreenOnion, mapoTofuDoubanjiang) = session.recipes[0].ingredients.map { it.id }
+        val (mapoTofuRecipeId, friedRiceRecipeId) = session.recipes.map { it.id }
         val friedRiceGreenOnion = session.recipes[1].ingredients.single().id
 
         val shoppingList = session.toShoppingList(purchasedSourceIds = emptySet())
@@ -178,13 +179,13 @@ class ShoppingSessionTest {
         assertEquals(listOf(greenOnionId, null), shoppingList.map { it.itemId })
         assertEquals(
             listOf<ShoppingListItemSource>(
-                ShoppingListItemSource.FromRecipe(mapoTofuGreenOnion, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), onePiece, isExcluded = false, isPurchased = false),
-                ShoppingListItemSource.FromRecipe(friedRiceGreenOnion, notBlankStringOrFail("炒飯"), multiplierOrFail(1), halfPiece, isExcluded = false, isPurchased = false),
+                ShoppingListItemSource.FromRecipe(mapoTofuGreenOnion, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), onePiece, isExcluded = false, isPurchased = false),
+                ShoppingListItemSource.FromRecipe(friedRiceGreenOnion, friedRiceRecipeId, notBlankStringOrFail("炒飯"), multiplierOrFail(1), halfPiece, isExcluded = false, isPurchased = false),
             ),
             shoppingList[0].sources,
         )
         assertEquals(
-            listOf<ShoppingListItemSource>(ShoppingListItemSource.FromRecipe(mapoTofuDoubanjiang, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), amount = null, isExcluded = false, isPurchased = false)),
+            listOf<ShoppingListItemSource>(ShoppingListItemSource.FromRecipe(mapoTofuDoubanjiang, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), amount = null, isExcluded = false, isPurchased = false)),
             shoppingList[1].sources,
         )
     }
@@ -193,12 +194,13 @@ class ShoppingSessionTest {
     fun 材料が全て除外された品目も除外した内訳を持つ項目として買い物リストに残す() {
         val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true))
 
+        val mapoTofuRecipeId = session.recipes.single().id
         val excludedGreenOnion = session.recipes.single().ingredients.single().id
 
         val sources = session.toShoppingList(purchasedSourceIds = emptySet()).single().sources
 
         assertEquals(
-            listOf<ShoppingListItemSource>(ShoppingListItemSource.FromRecipe(excludedGreenOnion, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), onePiece, isExcluded = true, isPurchased = false)),
+            listOf<ShoppingListItemSource>(ShoppingListItemSource.FromRecipe(excludedGreenOnion, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), onePiece, isExcluded = true, isPurchased = false)),
             sources,
         )
     }
@@ -230,7 +232,7 @@ class ShoppingSessionTest {
 
         assertEquals(
             listOf(
-                ShoppingListItemSource.FromRecipe(ShoppingListItemSourceId("mapo-tofu-green-onion"), notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), amount = null, isExcluded = false, isPurchased = false),
+                ShoppingListItemSource.FromRecipe(ShoppingListItemSourceId("mapo-tofu-green-onion"), SessionRecipeId("mapo-tofu-recipe"), notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), amount = null, isExcluded = false, isPurchased = false),
                 ShoppingListItemSource.Manual(manualAddition.id, onePiece, isPurchased = true),
             ),
             sources,
@@ -310,27 +312,5 @@ class ShoppingSessionTest {
     @Test
     fun 材料からも手動追加からも指されない品目があると戻せない() {
         assertNull(restore(recipes = emptyList(), items = listOf(greenOnionItem)))
-    }
-
-    @Test
-    fun 指定したSession内のRecipeの分だけの買い物リストは他のRecipeと手動追加の内訳を含まず内訳のない品目を出さない() {
-        val manualAddition = ManualAddition(ShoppingListItemSourceId("manual-green-onion"), onePiece)
-        val doubanjiangItem = SessionItem(SessionItemId("doubanjiang-item"), doubanjiang, itemId = null, manualAddition = null)
-        val friedRiceRecipe = SessionRecipe(
-            id = SessionRecipeId("fried-rice-recipe"),
-            sourceRecipeId = friedRice,
-            recipeName = notBlankStringOrFail("炒飯"),
-            multiplier = multiplierOrFail(1),
-            ingredients = persistentListOf(sourceOf("fried-rice-green-onion", greenOnionItem)),
-        )
-        val session = sessionOrFail(
-            recipes = listOf(mapoTofuRecipe(sourceOf("mapo-tofu-green-onion", greenOnionItem), sourceOf("mapo-tofu-doubanjiang", doubanjiangItem)), friedRiceRecipe),
-            items = listOf(greenOnionItem.copy(manualAddition = manualAddition), doubanjiangItem),
-        )
-
-        val shoppingList = session.toShoppingListOfRecipes(setOf(friedRiceRecipe.id), purchasedSourceIds = emptySet())
-
-        assertEquals(listOf(greenOnionItem.id), shoppingList.map { it.sessionItemId })
-        assertEquals(listOf(ShoppingListItemSourceId("fried-rice-green-onion")), shoppingList.single().sources.map { it.id })
     }
 }

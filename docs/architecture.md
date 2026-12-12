@@ -159,7 +159,7 @@ erDiagram
 - ManualSessionItem や RecipeSessionItem のように、由来ごとに型を増やさない
 - 買い物リストは永続化せず、`ShoppingSession.toShoppingList()` が表示のたびに Session の中身から作る。SessionItem ごとに買い物項目（`ShoppingListItem`）を作り、その品目を必要とする Session 内の材料と手動追加を内訳（`ShoppingListItemSource`）として集める。同じ品目の分量を足すのは表示で行い、domain は足さない（[spec.md](spec.md#買い物リスト表示)）
   - 購入の記録から読んだ購入済みの内訳 ID を受け取り、内訳ごとに購入済みかを載せる。買い物項目の購入状態（`ShoppingListItem.isPurchased`）と、まとめて切り替える相手（`ShoppingListItem.sourcesToBuy`。除外していない内訳）は、内訳から導く
-  - `toShoppingListOfRecipes()` は、指定した Session 内の Recipe の分だけの買い物リストを作る。手動追加はどの Session 内の Recipe にも属さないので含めず、内訳がなくなった品目は出さない
+  - Recipe 由来の内訳は、どの Session 内の Recipe から来たか（`sessionRecipeId`）を持つ。同じ Recipe を2回足すと Session 内の Recipe は別になるので、元の Recipe や Recipe 名では、どの追加の内訳かを見分けられないため
   - 買う内訳の規則を ShoppingSession に置かないのは、買い物項目の購入状態の導き方まで Session が持つことになり、購入済みを ShoppingSession に持たせない方針（[spec.md](spec.md#購入済みチェック)）とずれるため。また、購入の記録に書く鍵を渡すためだけの関数が、UseCase の都合で Session に生えるため
   - 合計と内訳のどちらを見せるか、除外した材料や、材料がすべて除外された品目をどう見せるかは、表示側の責務とする。domain は除外の有無を内訳に残すだけで、見せ方を決めない
 
@@ -232,7 +232,7 @@ erDiagram
 - UseCase は、同じ理由で変わる処理を共有するために、別の UseCase を使ってよい（[Android の Domain layer のガイド](https://developer.android.com/topic/architecture/domain-layer) でも認めている形）。共有する UseCase も、ほかの UseCase と同じ形（`invoke` 1つ、自分の結果の型、`:shared:app` で組み立てる）にする。似ていても変わる理由が違う処理は、共有せずに重ねて書く。片方の都合でもう片方が変わらないようにするため
   - 保存などの副作用は共有する UseCase に入れず、使う側の UseCase で1回だけ起こす。共有する側に入れると、副作用のいらない使い方ができなくなる
   - Session に Recipe を足した結果を書かずに求める処理（追加できるかの確かめ、材料の品目の決め方、進行中の Session がなければ作ること、Session に足すところまで）は、`PlanAddingRecipesToShoppingSessionUseCase` にする。Session への追加（`AddRecipesToShoppingSessionUseCase`）はそれを使って保存し、足した後の買い物リストを求める UseCase（`GetPlannedShoppingListUseCase`）はそれを使って買い物リストにする。足した後の買い物リストは「追加したらこうなる」を見せるものなので、追加できるかの判断も、進行中の Session がなければ作ることも、追加と食い違ってはならず、両者は同じ理由で変わるためである
-  - 足した後の買い物リストは、保存せずに Session に足した結果から `toShoppingList()` で作り、足した分だけの買い物リストは、同じ Session から今足した Session 内の Recipe の分だけを `toShoppingListOfRecipes()` で取り出して作る。見せるためだけに UI で品目をまとめ直すと、同じ品目とみなす規則（Item へのつながりと表示名）を UI に書き直すことになるためである。足した分だけのリストを、保存しない空の Session に足し直して作る形は採らない。どの状態でもない Session を作ることになり、同じ足し方を2回することになるためである
+  - 足した後の買い物リストは、保存せずに Session に足した結果から `toShoppingList()` で作り、今足した Session 内の Recipe の ID と一緒に返す。足した分だけを見せるのは画面の見せ方なので、その絞り込みは画面側で、内訳の `sessionRecipeId` を使って行う。足した分だけの買い物リストを domain や UseCase で作る形は採らない。全体の買い物リストに含まれるものを、画面の都合のためにもう1つ作ることになるためである。品目は domain が作ったものをそのまま使い、画面は内訳を絞るだけにする。UI で品目をまとめ直すと、同じ品目とみなす規則（Item へのつながりと表示名）を UI に書き直すことになるためである
   - 計画した買い物リストにも、購入の記録どおりの購入状態を載せる。購入状態を見せない画面でも、空の集合を渡すと、実際には買ってある内訳まで未購入になり、正しい空と見分けがつかなくなるためである
 
 ## データ層の方針

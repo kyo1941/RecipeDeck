@@ -3,6 +3,7 @@ package com.example.recipedeck.usecase.shopping
 import com.example.recipedeck.domain.Outcome
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepository
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
+import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import kotlinx.collections.immutable.ImmutableList
 
@@ -32,7 +33,7 @@ fun GetPlannedShoppingListUseCase(
         }
         return GetPlannedShoppingListResult.Listed(
             items = planned.session.toShoppingList(purchasedSourceIds),
-            itemsOfAddedRecipes = planned.session.toShoppingListOfRecipes(planned.sessionRecipeIds.toSet(), purchasedSourceIds),
+            sessionRecipeIds = planned.sessionRecipeIds,
         )
     }
 
@@ -44,7 +45,7 @@ fun GetPlannedShoppingListUseCase(
 sealed interface GetPlannedShoppingListResult {
     data class Listed(
         val items: ImmutableList<ShoppingListItem>,
-        val itemsOfAddedRecipes: ImmutableList<ShoppingListItem>,
+        val sessionRecipeIds: ImmutableList<SessionRecipeId>,
     ) : GetPlannedShoppingListResult
     data class RecipeIsDraft(val additionIndex: Int) : GetPlannedShoppingListResult
     data class RecipeNoLongerExists(val additionIndex: Int) : GetPlannedShoppingListResult

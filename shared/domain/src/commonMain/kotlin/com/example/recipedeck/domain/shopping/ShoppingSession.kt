@@ -53,45 +53,29 @@ data class ShoppingSession private constructor(
     data class RecipeAdded(val session: ShoppingSession, val sessionRecipeId: SessionRecipeId)
 
     fun toShoppingList(purchasedSourceIds: Set<ShoppingListItemSourceId>): ImmutableList<ShoppingListItem> {
-        val manualSources = items.mapNotNull { item ->
-            item.manualAddition?.let { item.id to ShoppingListItemSource.Manual(it.id, it.amount, isPurchased = it.id in purchasedSourceIds) }
-        }
-        return toShoppingListItems(sourcesFromRecipes(recipes, purchasedSourceIds) + manualSources)
-    }
-
-    fun toShoppingListOfRecipes(
-        sessionRecipeIds: Set<SessionRecipeId>,
-        purchasedSourceIds: Set<ShoppingListItemSourceId>,
-    ): ImmutableList<ShoppingListItem> =
-        toShoppingListItems(sourcesFromRecipes(recipes.filter { it.id in sessionRecipeIds }, purchasedSourceIds))
-
-    private fun sourcesFromRecipes(
-        recipes: List<SessionRecipe>,
-        purchasedSourceIds: Set<ShoppingListItemSourceId>,
-    ): List<Pair<SessionItemId, ShoppingListItemSource>> = recipes.flatMap { recipe ->
-        recipe.ingredients.map { ingredient ->
-            ingredient.sessionItemId to ShoppingListItemSource.FromRecipe(
-                id = ingredient.id,
-                recipeName = recipe.recipeName,
-                multiplier = recipe.multiplier,
-                amount = ingredient.amount,
-                isExcluded = ingredient.isExcluded,
-                isPurchased = ingredient.id in purchasedSourceIds,
-            )
-        }
-    }
-
-    /** 品目は Session に初めて入った順に、内訳は渡した順に並べる。渡した内訳がない品目は出さない。 */
-    private fun toShoppingListItems(sources: List<Pair<SessionItemId, ShoppingListItemSource>>): ImmutableList<ShoppingListItem> {
-        val sourcesBySessionItemId = sources.groupBy({ it.first }, { it.second })
+        val recipeSources = recipes
+            .flatMap { recipe ->
+                recipe.ingredients.map { ingredient ->
+                    ingredient.sessionItemId to ShoppingListItemSource.FromRecipe(
+                        id = ingredient.id,
+                        sessionRecipeId = recipe.id,
+                        recipeName = recipe.recipeName,
+                        multiplier = recipe.multiplier,
+                        amount = ingredient.amount,
+                        isExcluded = ingredient.isExcluded,
+                        isPurchased = ingredient.id in purchasedSourceIds,
+                    )
+                }
+            }
+            .groupBy({ it.first }, { it.second })
         return items
-            .mapNotNull { item ->
-                val itemSources = sourcesBySessionItemId[item.id] ?: return@mapNotNull null
+            .map { item ->
+                val manualSource = item.manualAddition?.let { ShoppingListItemSource.Manual(it.id, it.amount, isPurchased = it.id in purchasedSourceIds) }
                 ShoppingListItem(
                     sessionItemId = item.id,
                     displayName = item.displayName,
                     itemId = item.itemId,
-                    sources = itemSources.toImmutableList(),
+                    sources = (recipeSources[item.id].orEmpty() + listOfNotNull(manualSource)).toImmutableList(),
                 )
             }
             .toImmutableList()

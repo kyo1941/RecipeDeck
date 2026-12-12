@@ -61,8 +61,11 @@ class GetPlannedShoppingListUseCaseTest {
 
     private fun ShoppingListItemSource.amountOrNull() = (this as ShoppingListItemSource.FromRecipe).amount
 
+    private fun GetPlannedShoppingListResult.Listed.sourcesOfAddedRecipes() =
+        items.flatMap { it.sources }.filter { it is ShoppingListItemSource.FromRecipe && it.sessionRecipeId in sessionRecipeIds }
+
     @Test
-    fun 追加する分だけの買い物リストと今のリストに足した後の買い物リストを返し何も保存しない() = runTest {
+    fun 今のリストに足した後の買い物リストと足したSession内のRecipeを返し何も保存しない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += listOf(tofu, greenOnion)
         addRecipes(
@@ -82,22 +85,21 @@ class GetPlannedShoppingListUseCaseTest {
         val result = getPlannedShoppingList(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(2), listOf(tofuIngredient(2)))))
 
         val listed = assertIs<GetPlannedShoppingListResult.Listed>(result)
-        assertEquals(listOf("豆腐"), listed.itemsOfAddedRecipes.map { it.displayName.value })
-        assertEquals(listOf(pieces(2)), listed.itemsOfAddedRecipes.single().sources.map { it.amountOrNull() })
         assertEquals(listOf("豆腐", "長ネギ"), listed.items.map { it.displayName.value })
         assertEquals(listOf(pieces(1), pieces(2)), listed.items.first().sources.map { it.amountOrNull() })
+        assertEquals(listOf(pieces(2)), listed.sourcesOfAddedRecipes().map { it.amountOrNull() })
         assertEquals(savedBefore, shoppingSessionRepository.savedSessions)
     }
 
     @Test
-    fun 進行中のSessionが無ければ足した後の買い物リストは追加する分だけと同じになる() = runTest {
+    fun 進行中のSessionが無ければ足した後の買い物リストの内訳はすべて足したSession内のRecipeのものになる() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
 
         val result = getPlannedShoppingList(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), listOf(tofuIngredient(1)))))
 
         val listed = assertIs<GetPlannedShoppingListResult.Listed>(result)
-        assertEquals(listed.itemsOfAddedRecipes.map { it.displayName }, listed.items.map { it.displayName })
+        assertEquals(listed.items.flatMap { it.sources }, listed.sourcesOfAddedRecipes())
         assertEquals(emptyList(), shoppingSessionRepository.savedSessions)
     }
 
@@ -132,7 +134,7 @@ class GetPlannedShoppingListUseCaseTest {
 
         val listed = assertIs<GetPlannedShoppingListResult.Listed>(result)
         assertEquals(listOf(true, false), listed.items.single().sources.map { it.isPurchased })
-        assertEquals(listOf(false), listed.itemsOfAddedRecipes.single().sources.map { it.isPurchased })
+        assertEquals(listOf(false), listed.sourcesOfAddedRecipes().map { it.isPurchased })
     }
 
     @Test
