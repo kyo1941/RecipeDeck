@@ -60,7 +60,7 @@ data class SessionRecipeEditorUiState(
                 form.extraIngredients.rows.any { it.key == found.query.ingredientKey && it.ingredient.name == found.query.keyword }
         }
 
-    fun withMultiplier(multiplier: Multiplier): SessionRecipeEditorUiState =
+    fun withMultiplierSelected(multiplier: Multiplier): SessionRecipeEditorUiState =
         if (saveStatus == SaveStatus.Saving) this else copy(multiplier = multiplier)
 
     fun withFormChanged(transform: (SessionRecipeForm) -> SessionRecipeForm): SessionRecipeEditorUiState =

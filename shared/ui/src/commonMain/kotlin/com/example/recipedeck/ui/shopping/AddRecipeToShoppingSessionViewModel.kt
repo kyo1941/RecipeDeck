@@ -48,7 +48,7 @@ class AddRecipeToShoppingSessionViewModel(
         viewModelScope.launch { load() }
     }
 
-    override fun selectMultiplier(multiplier: Multiplier) = updateEditor { it.withMultiplier(multiplier) }
+    override fun selectMultiplier(multiplier: Multiplier) = updateEditor { it.withMultiplierSelected(multiplier) }
 
     override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) =
         updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withQuantity(quantity) } }
