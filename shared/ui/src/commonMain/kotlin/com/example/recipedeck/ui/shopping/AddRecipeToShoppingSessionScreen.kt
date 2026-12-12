@@ -161,7 +161,7 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
         }
         item {
             MultiplierSelector(
-                selected = editor.chosenMultiplier,
+                selected = editor.multiplierToApply,
                 enabled = isEditable,
                 onSelect = actions::selectMultiplier,
             )
@@ -171,7 +171,7 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
             val quantityKey = "recipe-${row.key}"
             RecipeIngredientRow(
                 row = row,
-                multiplier = editor.chosenMultiplier,
+                multiplier = editor.multiplierToApply,
                 isQuantityFocused = focusedQuantityKey == quantityKey,
                 isEditable = isEditable,
                 onQuantityFocusChange = { focused ->
