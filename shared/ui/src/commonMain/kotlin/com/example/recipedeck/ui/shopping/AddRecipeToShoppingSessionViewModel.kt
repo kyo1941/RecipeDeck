@@ -81,14 +81,14 @@ class AddRecipeToShoppingSessionViewModel(
     override fun save() {
         val saving = currentEditor()?.saveRequested() ?: return
         _uiState.value = AddRecipeToShoppingSessionUiState.Editing(saving)
-        val multiplied = saving.form.multipliedBy(saving.multiplier)
+        val multiplied = saving.form.multipliedBy(saving.chosenMultiplier)
         if (multiplied == null) {
             logger.e { "倍率を掛けられないほど大きな分量になった" }
             updateEditor { it.saveFailed() }
             return
         }
         viewModelScope.launch {
-            val addition = RecipeAdditionInput(recipeId, saving.multiplier, multiplied.toInputs())
+            val addition = RecipeAdditionInput(recipeId, saving.chosenMultiplier, multiplied.toInputs())
             when (val result = addRecipesToShoppingSession(listOf(addition))) {
                 is AddRecipesToShoppingSessionResult.Added -> {
                     undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(recipeId, result.sessionRecipeIds.single()))

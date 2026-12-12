@@ -35,16 +35,16 @@ sealed interface SessionRecipeEditorOutcome {
 
 data class SessionRecipeEditorUiState(
     val form: SessionRecipeForm,
-    val multiplier: Multiplier,
+    val chosenMultiplier: Multiplier,
     private val initialForm: SessionRecipeForm,
-    private val initialMultiplier: Multiplier,
+    private val initialChosenMultiplier: Multiplier,
     private val isSaveRequested: Boolean = false,
     val saveStatus: SaveStatus = SaveStatus.Idle,
     val isConfirmingDiscard: Boolean = false,
     val itemQuery: ItemQuery? = null,
     private val foundItems: FoundItems? = null,
 ) {
-    val hasUnsavedChanges: Boolean get() = multiplier != initialMultiplier || !form.hasSameContentAs(initialForm)
+    val hasUnsavedChanges: Boolean get() = chosenMultiplier != initialChosenMultiplier || !form.hasSameContentAs(initialForm)
 
     val extraIngredientKeysRequiringName: Set<Long>
         get() = if (isSaveRequested) {
@@ -61,7 +61,7 @@ data class SessionRecipeEditorUiState(
         }
 
     fun withMultiplierSelected(multiplier: Multiplier): SessionRecipeEditorUiState =
-        if (saveStatus == SaveStatus.Saving) this else copy(multiplier = multiplier)
+        if (saveStatus == SaveStatus.Saving) this else copy(chosenMultiplier = multiplier)
 
     fun withFormChanged(transform: (SessionRecipeForm) -> SessionRecipeForm): SessionRecipeEditorUiState =
         if (saveStatus == SaveStatus.Saving) this else copy(form = transform(form))
@@ -97,7 +97,7 @@ data class SessionRecipeEditorUiState(
         if (saveStatus == SaveStatus.Saving) SessionRecipeEditorOutcome.Finish else SessionRecipeEditorOutcome.Continue(this)
 
     companion object {
-        fun startingWith(form: SessionRecipeForm, multiplier: Multiplier = MultiplierChoices.DEFAULT) =
-            SessionRecipeEditorUiState(form = form, multiplier = multiplier, initialForm = form, initialMultiplier = multiplier)
+        fun startingWith(form: SessionRecipeForm, chosenMultiplier: Multiplier = MultiplierChoices.DEFAULT) =
+            SessionRecipeEditorUiState(form = form, chosenMultiplier = chosenMultiplier, initialForm = form, initialChosenMultiplier = chosenMultiplier)
     }
 }
