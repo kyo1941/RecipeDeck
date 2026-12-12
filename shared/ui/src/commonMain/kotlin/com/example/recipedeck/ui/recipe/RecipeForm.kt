@@ -74,6 +74,11 @@ data class IngredientListForm private constructor(
 
     fun removed(key: Long): IngredientListForm = copy(rows = rows.filterNot { it.key == key }.toImmutableList())
 
+    fun appended(other: IngredientListForm): IngredientListForm = copy(
+        rows = (rows + other.rows.mapIndexed { index, row -> row.copy(key = nextKey + index) }).toImmutableList(),
+        nextKey = nextKey + other.rows.size,
+    )
+
     fun updated(key: Long, transform: (IngredientForm) -> IngredientForm): IngredientListForm =
         copy(rows = rows.map { if (it.key == key) it.copy(ingredient = transform(it.ingredient)) else it }.toImmutableList())
 

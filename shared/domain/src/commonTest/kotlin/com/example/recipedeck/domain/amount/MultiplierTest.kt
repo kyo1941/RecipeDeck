@@ -45,4 +45,14 @@ class MultiplierTest {
     fun 倍率を掛けた積がLongの範囲を超えると掛けた結果は得られない() {
         assertNull(quantityOrFail(1, Long.MAX_VALUE).times(multiplierOrFail(1, 2)))
     }
+
+    @Test
+    fun 倍率どうしを誤差なく足せる() {
+        assertEquals(multiplierOrFail(3, 4), multiplierOrFail(1, 2).plus(multiplierOrFail(1, 4)))
+    }
+
+    @Test
+    fun 倍率の和がLongの範囲を超えると足した結果は得られない() {
+        assertNull(multiplierOrFail(Long.MAX_VALUE).plus(multiplierOrFail(1)))
+    }
 }

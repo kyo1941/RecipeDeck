@@ -72,13 +72,15 @@ data class RecipeIngredientForm private constructor(
     fun hasSameContentAs(other: RecipeIngredientForm): Boolean =
         ingredient.hasSameContentAs(other.ingredient) && isExcluded == other.isExcluded
 
+    internal fun withKey(key: Long): RecipeIngredientForm = copy(key = key)
+
     internal fun multipliedBy(multiplier: Multiplier): RecipeIngredientForm? {
         val amount = toInput().ingredient.amount ?: return this
         val quantity = amount.quantity.times(multiplier) ?: return null
         return filledWith(amount.copy(quantity = quantity))
     }
 
-    private fun filledWith(amount: Amount): RecipeIngredientForm = copy(
+    internal fun filledWith(amount: Amount): RecipeIngredientForm = copy(
         ingredient = ingredient.copy(quantity = TextFieldValue(amount.quantity.editableText(amount.notation)), unit = amount.unit),
         filledAmount = amount,
     )
