@@ -161,7 +161,7 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
         }
         item {
             MultiplierSelector(
-                selected = editor.form.multiplier,
+                selected = editor.multiplier,
                 enabled = isEditable,
                 onSelect = actions::selectMultiplier,
             )
@@ -171,7 +171,7 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
             val quantityKey = "recipe-${row.key}"
             RecipeIngredientRow(
                 row = row,
-                multiplier = editor.form.multiplier,
+                multiplier = editor.multiplier,
                 isQuantityFocused = focusedQuantityKey == quantityKey,
                 isEditable = isEditable,
                 onQuantityFocusChange = { focused ->
@@ -236,7 +236,7 @@ private fun MultiplierSelector(selected: Multiplier, enabled: Boolean, onSelect:
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SessionRecipeForm.MULTIPLIER_CHOICES.forEach { multiplier ->
+            MultiplierChoices.ALL.forEach { multiplier ->
                 FilterChip(
                     selected = multiplier == selected,
                     onClick = { onSelect(multiplier) },
@@ -321,7 +321,8 @@ private val previewForm: SessionRecipeForm
 private fun AddRecipeToShoppingSessionScreenEditingPreview() {
     val twice = checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }
     val editor = SessionRecipeEditorUiState.startingWith(previewForm)
-        .withFormChanged { it.withMultiplier(twice).withRecipeIngredientChanged(0) { row -> row.withExcluded(true) }.withExtraIngredientAdded() }
+        .withMultiplier(twice)
+        .withFormChanged { it.withRecipeIngredientChanged(0) { row -> row.withExcluded(true) }.withExtraIngredientAdded() }
     ScreenPreview {
         AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.Editing(editor), PreviewSessionRecipeEditorActions, onRetry = {})
     }
@@ -352,7 +353,7 @@ private fun AddRecipeToShoppingSessionScreenFailedPreview() {
 @Composable
 private fun AddRecipeToShoppingSessionScreenConfirmingDiscardPreview() {
     val twice = checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }
-    val changed = SessionRecipeEditorUiState.startingWith(previewForm).withFormChanged { it.withMultiplier(twice) }
+    val changed = SessionRecipeEditorUiState.startingWith(previewForm).withMultiplier(twice)
     val confirming = checkNotNull((changed.closeRequested() as? SessionRecipeEditorOutcome.Continue)?.editor) { "変更があるときは、閉じる前に確認するはず" }
     ScreenPreview {
         AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.Editing(confirming), PreviewSessionRecipeEditorActions, onRetry = {})
