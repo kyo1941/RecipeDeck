@@ -20,13 +20,15 @@ class AddRecipesInBulkStateTest {
     private val mapoTofu = RecipeId("recipe-mapo-tofu")
     private val misoSoup = RecipeId("recipe-miso-soup")
 
-    private fun formOf(recipeId: RecipeId): SessionRecipeForm {
+    private fun foundOf(recipeId: RecipeId): ObserveRecipeResult.Found {
         val recipe = Recipe(recipeId, NotBlankString.of(recipeId.value) ?: fail("空白になっている"), RecipeStatus.READY, photoRef = null, memo = null, persistentListOf())
-        return SessionRecipeForm.of(ObserveRecipeResult.Found(recipe, persistentListOf()))
+        return ObserveRecipeResult.Found(recipe, persistentListOf())
     }
 
+    private fun formOf(recipeId: RecipeId): SessionRecipeForm = SessionRecipeForm.of(foundOf(recipeId))
+
     private fun AddRecipesInBulkState.withPlaced(recipeIds: List<RecipeId>): AddRecipesInBulkState =
-        recipeIds.fold(this) { state, recipeId -> assertNotNull(assertNotNull(state.loadingStarted(recipeId)).placed(recipeId, formOf(recipeId))) }
+        recipeIds.fold(this) { state, recipeId -> assertNotNull(state.placementStarted(recipeId)).placementFinished(recipeId, foundOf(recipeId)) }
 
     private val cartPage: AddRecipesInBulkState get() = AddRecipesInBulkState().withPlaced(listOf(mapoTofu, misoSoup)).cartOpened()
 
@@ -51,29 +53,30 @@ class AddRecipesInBulkStateTest {
     }
 
     @Test
-    fun 読み込み中のRecipeと選ぶ一覧の外では読み込みを始めない() {
-        val loading = assertNotNull(AddRecipesInBulkState().loadingStarted(mapoTofu))
+    fun 入れている途中のRecipeと選ぶ一覧の外では入れ始めない() {
+        val placing = assertNotNull(AddRecipesInBulkState().placementStarted(mapoTofu))
 
-        assertTrue(loading.isLoading(mapoTofu))
-        assertNull(loading.loadingStarted(mapoTofu))
-        assertNull(cartPage.loadingStarted(mapoTofu))
+        assertTrue(placing.isPlacing(mapoTofu))
+        assertNull(placing.placementStarted(mapoTofu))
+        assertNull(cartPage.placementStarted(mapoTofu))
     }
 
     @Test
-    fun 読み終える前にカートのページへ移っていても入れて読み込み中を外す() {
-        val loading = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(misoSoup)).loadingStarted(mapoTofu)).cartOpened()
+    fun 読み終える前にカートのページへ移っていても入れて入れている途中から外す() {
+        val placing = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(misoSoup)).placementStarted(mapoTofu)).cartOpened()
 
-        val placed = assertNotNull(loading.placed(mapoTofu, formOf(mapoTofu)))
+        val placed = placing.placementFinished(mapoTofu, foundOf(mapoTofu))
 
         assertEquals(listOf(misoSoup, mapoTofu), placed.contents.entries.map { it.recipeId })
-        assertFalse(placed.isLoading(mapoTofu))
+        assertFalse(placed.isPlacing(mapoTofu))
     }
 
     @Test
-    fun 入れなかったときは読み込み中だけを外す() {
-        val notPlaced = assertNotNull(AddRecipesInBulkState().loadingStarted(mapoTofu)).notPlaced(mapoTofu)
+    fun Recipeを読めなかったときは入れずに入れている途中から外す() {
+        val placing = assertNotNull(AddRecipesInBulkState().placementStarted(mapoTofu))
 
-        assertEquals(AddRecipesInBulkState(), notPlaced)
+        assertEquals(AddRecipesInBulkState(), placing.placementFinished(mapoTofu, ObserveRecipeResult.RecipeNoLongerExists))
+        assertEquals(AddRecipesInBulkState(), placing.placementFinished(mapoTofu, ObserveRecipeResult.Unexpected(RuntimeException())))
     }
 
     @Test
@@ -145,7 +148,7 @@ class AddRecipesInBulkStateTest {
         val saving = assertNotNull(removed.additionRequested().additionConfirmed())
 
         assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Saving), saving.page)
-        assertFalse(saving.canAdd)
+        assertFalse(saving.canAddToShoppingList)
     }
 
     @Test
@@ -156,6 +159,6 @@ class AddRecipesInBulkStateTest {
         val failed = saving.additionFailed()
         assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), failed.page)
         assertEquals(saving.contents, failed.contents)
-        assertTrue(failed.canAdd)
+        assertTrue(failed.canAddToShoppingList)
     }
 }

@@ -3,6 +3,7 @@ package com.example.recipedeck.ui.shopping
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.recipe.SaveStatus
+import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentMapOf
@@ -14,15 +15,15 @@ data class AddRecipesInBulkState(
     val contents: RecipeCartContents = RecipeCartContents(),
     val page: AddRecipesInBulkPage = AddRecipesInBulkPage.Choosing(),
     private val multipliersToApply: ImmutableMap<RecipeId, Multiplier> = persistentMapOf(),
-    private val loadingRecipeIds: ImmutableSet<RecipeId> = persistentSetOf(),
+    private val placingRecipeIds: ImmutableSet<RecipeId> = persistentSetOf(),
 ) {
     val canOpenCart: Boolean get() = page is AddRecipesInBulkPage.Choosing && !contents.isEmpty
 
-    val canAdd: Boolean get() = page is AddRecipesInBulkPage.Cart && !contents.isEmpty && !isSaving
+    val canAddToShoppingList: Boolean get() = page is AddRecipesInBulkPage.Cart && !contents.isEmpty && !isSaving
 
     fun multiplierToApplyOf(recipeId: RecipeId): Multiplier = multipliersToApply[recipeId] ?: MultiplierChoices.DEFAULT
 
-    fun isLoading(recipeId: RecipeId): Boolean = recipeId in loadingRecipeIds
+    fun isPlacing(recipeId: RecipeId): Boolean = recipeId in placingRecipeIds
 
     fun canIncreaseMultiplier(recipeId: RecipeId): Boolean = multiplierNextTo(recipeId, offset = 1) != null
 
@@ -32,15 +33,13 @@ data class AddRecipesInBulkState(
 
     fun withMultiplierDecreased(recipeId: RecipeId): AddRecipesInBulkState = withMultiplierChosen(recipeId, multiplierNextTo(recipeId, offset = -1))
 
-    fun loadingStarted(recipeId: RecipeId): AddRecipesInBulkState? =
-        if (page !is AddRecipesInBulkPage.Choosing || isLoading(recipeId)) null else copy(loadingRecipeIds = (loadingRecipeIds + recipeId).toImmutableSet())
+    fun placementStarted(recipeId: RecipeId): AddRecipesInBulkState? =
+        if (page !is AddRecipesInBulkPage.Choosing || isPlacing(recipeId)) null else copy(placingRecipeIds = (placingRecipeIds + recipeId).toImmutableSet())
 
-    fun placed(recipeId: RecipeId, form: SessionRecipeForm): AddRecipesInBulkState? {
-        val placed = contentsWithPlaced(recipeId, form, multiplierToApplyOf(recipeId)) ?: return null
-        return copy(contents = placed, loadingRecipeIds = (loadingRecipeIds - recipeId).toImmutableSet())
+    fun placementFinished(recipeId: RecipeId, result: ObserveRecipeResult): AddRecipesInBulkState {
+        val placed = (result as? ObserveRecipeResult.Found)?.let { contentsWithPlaced(recipeId, SessionRecipeForm.of(it), multiplierToApplyOf(recipeId)) }
+        return copy(contents = placed ?: contents, placingRecipeIds = (placingRecipeIds - recipeId).toImmutableSet())
     }
-
-    fun notPlaced(recipeId: RecipeId): AddRecipesInBulkState = copy(loadingRecipeIds = (loadingRecipeIds - recipeId).toImmutableSet())
 
     fun cartOpened(): AddRecipesInBulkState = if (canOpenCart) copy(page = AddRecipesInBulkPage.Cart()) else this
 
@@ -82,7 +81,7 @@ data class AddRecipesInBulkState(
 
     fun additionRequested(): AddRecipesInBulkState {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return this
-        return if (canAdd) copy(page = cartPage.copy(isConfirmingAddition = true)) else this
+        return if (canAddToShoppingList) copy(page = cartPage.copy(isConfirmingAddition = true)) else this
     }
 
     fun additionCancelled(): AddRecipesInBulkState {
@@ -92,7 +91,7 @@ data class AddRecipesInBulkState(
 
     fun additionConfirmed(): AddRecipesInBulkState? {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return null
-        if (!cartPage.isConfirmingAddition || !canAdd) return null
+        if (!cartPage.isConfirmingAddition || !canAddToShoppingList) return null
         return copy(page = cartPage.copy(isConfirmingAddition = false, saveStatus = SaveStatus.Saving, lastRemoved = null))
     }
 
