@@ -35,7 +35,6 @@ data class AddRecipesInBulkState(
     fun loadingStarted(recipeId: RecipeId): AddRecipesInBulkState? =
         if (page !is AddRecipesInBulkPage.Choosing || isLoading(recipeId)) null else copy(loadingRecipeIds = (loadingRecipeIds + recipeId).toImmutableSet())
 
-    /** 「カートに入れる」を押した時点で入れると決まっているので、読み終える前に別のページへ移っていても入れる。 */
     fun placed(recipeId: RecipeId, form: SessionRecipeForm): AddRecipesInBulkState? {
         val placed = contentsWithPlaced(recipeId, form, multiplierToApplyOf(recipeId)) ?: return null
         return copy(contents = placed, loadingRecipeIds = (loadingRecipeIds - recipeId).toImmutableSet())
