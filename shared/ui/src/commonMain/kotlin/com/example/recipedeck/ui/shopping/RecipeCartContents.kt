@@ -30,7 +30,7 @@ data class RecipeCartContents(val entries: ImmutableList<RecipeCartEntry> = pers
         RecipeCartContents(entries.filterNot { it.recipeId == removal.entry.recipeId }.toImmutableList())
 
     fun restored(removal: RemovedRecipeCartEntry): RecipeCartContents {
-        val restored = entries.toMutableList().apply { add(removal.index.coerceAtMost(size), removal.entry) }
+        val restored = entries.toMutableList().apply { add(removal.index, removal.entry) }
         return RecipeCartContents(restored.toImmutableList())
     }
 
@@ -38,7 +38,6 @@ data class RecipeCartContents(val entries: ImmutableList<RecipeCartEntry> = pers
         entries.map { RecipeAdditionInput(it.recipeId, it.appliedMultiplier, it.form.toInputs()) }
 }
 
-/** `form` の欄は、倍率を掛けた後の分量。`appliedMultiplier` は、その分量に掛け終えた倍率（入れた倍率の合計）で、追加するときに記録する。 */
 data class RecipeCartEntry(val recipeId: RecipeId, val appliedMultiplier: Multiplier, val form: SessionRecipeForm) {
     val ingredientsToBuy: ImmutableList<RecipeCartIngredient>
         get() {
@@ -80,13 +79,20 @@ private fun RecipeIngredientForm.mergedWith(other: RecipeIngredientForm): Recipe
     if (isExcluded != other.isExcluded) return if (isExcluded) other.withKey(key) else this
     val amount = toInput().ingredient.amount
     val otherAmount = other.toInput().ingredient.amount
-    if (amount == null || otherAmount == null) return if (amount == null && otherAmount == null) this else null
-    if (amount.unit != otherAmount.unit) return null
-    val quantity = amount.quantity.plus(otherAmount.quantity) ?: return null
-    val notation = if (amount.notation == QuantityNotation.FRACTION && otherAmount.notation == QuantityNotation.FRACTION) {
+    return when {
+        amount == null && otherAmount == null -> this
+        amount == null || otherAmount == null -> null
+        else -> amount.plus(otherAmount)?.let(::filledWith)
+    }
+}
+
+private fun Amount.plus(other: Amount): Amount? {
+    if (unit != other.unit) return null
+    val quantity = quantity.plus(other.quantity) ?: return null
+    val notation = if (notation == QuantityNotation.FRACTION && other.notation == QuantityNotation.FRACTION) {
         QuantityNotation.FRACTION
     } else {
         QuantityNotation.DECIMAL
     }
-    return filledWith(Amount(quantity, notation, amount.unit))
+    return Amount(quantity, notation, unit)
 }
