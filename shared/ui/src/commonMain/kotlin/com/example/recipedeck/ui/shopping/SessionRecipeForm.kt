@@ -61,7 +61,7 @@ data class RecipeIngredientForm private constructor(
 
     fun withIngredientChanged(transform: (IngredientForm) -> IngredientForm): RecipeIngredientForm = copy(ingredient = transform(ingredient))
 
-    /** 掛けたり足したりした分量は欄の文字では誤差なく表せないことがあるので、欄が入れたときの文字のままなら、入れた分量を使う。 */
+    /** 掛けたり足したりした分量は欄の文字では誤差なく表せないことがあるので、欄の文字が埋めたときのままなら、埋めた分量を使う。 */
     fun toInput(): SessionIngredientInput {
         val typed = ingredient.toInput()
         val amount = filledAmount?.takeIf { isUntouched(it) }
