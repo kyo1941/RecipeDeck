@@ -118,23 +118,23 @@ class AddRecipesInBulkStateTest {
 
         assertEquals(saving, saving.removed(mapoTofu))
         assertEquals(saving, saving.backToChoosingRequested())
-        assertEquals(saving, saving.closeRequested())
+        assertEquals(AddRecipesInBulkModal.Open(saving), saving.closeRequested())
     }
 
     @Test
     fun カートが空なら確かめずに閉じ中身があれば確かめる() {
-        assertEquals(AddRecipesInBulkPage.Closed, AddRecipesInBulkState().closeRequested().page)
+        assertEquals(AddRecipesInBulkModal.Closed, AddRecipesInBulkState().closeRequested())
 
-        val confirming = AddRecipesInBulkState().withPlaced(listOf(mapoTofu)).closeRequested()
+        val confirming = assertIs<AddRecipesInBulkModal.Open>(AddRecipesInBulkState().withPlaced(listOf(mapoTofu)).closeRequested()).state
 
         assertEquals(AddRecipesInBulkPage.Choosing(isConfirmingDiscard = true), confirming.page)
         assertEquals(AddRecipesInBulkPage.Choosing(), confirming.discardCancelled().page)
-        assertEquals(AddRecipesInBulkPage.Closed, confirming.discardConfirmed().page)
+        assertEquals(AddRecipesInBulkModal.Closed, confirming.discardConfirmed())
     }
 
     @Test
     fun カートのページで閉じる操作は選ぶ一覧に戻る() {
-        assertEquals(AddRecipesInBulkPage.Choosing(), cartPage.closeRequested().page)
+        assertEquals(AddRecipesInBulkModal.Open(cartPage.copy(page = AddRecipesInBulkPage.Choosing())), cartPage.closeRequested())
     }
 
     @Test
@@ -152,7 +152,7 @@ class AddRecipesInBulkStateTest {
     fun 追加できたら閉じ追加できなければ失敗を示してカートを残す() {
         val saving = assertNotNull(cartPage.additionRequested().additionConfirmed())
 
-        assertEquals(AddRecipesInBulkPage.Closed, saving.added().page)
+        assertEquals(AddRecipesInBulkModal.Closed, saving.added())
         val failed = saving.additionFailed()
         assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), failed.page)
         assertEquals(saving.contents, failed.contents)

@@ -66,14 +66,14 @@ data class AddRecipesInBulkState(
         return if (cartPage.lastRemoved == removed) copy(page = cartPage.copy(lastRemoved = null)) else this
     }
 
-    fun closeRequested(): AddRecipesInBulkState = when (page) {
-        is AddRecipesInBulkPage.Choosing -> if (contents.isEmpty) copy(page = AddRecipesInBulkPage.Closed) else copy(page = page.copy(isConfirmingDiscard = true))
-        is AddRecipesInBulkPage.Cart -> backToChoosingRequested()
-        AddRecipesInBulkPage.Closed -> this
+    fun closeRequested(): AddRecipesInBulkModal = when (page) {
+        is AddRecipesInBulkPage.Choosing ->
+            if (contents.isEmpty) AddRecipesInBulkModal.Closed else AddRecipesInBulkModal.Open(copy(page = page.copy(isConfirmingDiscard = true)))
+        is AddRecipesInBulkPage.Cart -> AddRecipesInBulkModal.Open(backToChoosingRequested())
     }
 
-    fun discardConfirmed(): AddRecipesInBulkState =
-        if ((page as? AddRecipesInBulkPage.Choosing)?.isConfirmingDiscard == true) copy(page = AddRecipesInBulkPage.Closed) else this
+    fun discardConfirmed(): AddRecipesInBulkModal =
+        if ((page as? AddRecipesInBulkPage.Choosing)?.isConfirmingDiscard == true) AddRecipesInBulkModal.Closed else AddRecipesInBulkModal.Open(this)
 
     fun discardCancelled(): AddRecipesInBulkState {
         val choosing = page as? AddRecipesInBulkPage.Choosing ?: return this
@@ -96,7 +96,7 @@ data class AddRecipesInBulkState(
         return copy(page = cartPage.copy(isConfirmingAddition = false, saveStatus = SaveStatus.Saving, lastRemoved = null))
     }
 
-    fun added(): AddRecipesInBulkState = if (isSaving) copy(page = AddRecipesInBulkPage.Closed) else this
+    fun added(): AddRecipesInBulkModal = if (isSaving) AddRecipesInBulkModal.Closed else AddRecipesInBulkModal.Open(this)
 
     fun additionFailed(): AddRecipesInBulkState {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return this
@@ -129,6 +129,10 @@ sealed interface AddRecipesInBulkPage {
         val saveStatus: SaveStatus = SaveStatus.Idle,
         val lastRemoved: RemovedRecipeCartEntry? = null,
     ) : AddRecipesInBulkPage
+}
 
-    data object Closed : AddRecipesInBulkPage
+sealed interface AddRecipesInBulkModal {
+    data class Open(val state: AddRecipesInBulkState) : AddRecipesInBulkModal
+
+    data object Closed : AddRecipesInBulkModal
 }
