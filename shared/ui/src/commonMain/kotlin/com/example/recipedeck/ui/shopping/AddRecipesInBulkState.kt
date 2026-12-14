@@ -65,14 +65,14 @@ data class AddRecipesInBulkState(
         return if (cartPage.lastRemoved == removed) copy(page = cartPage.copy(lastRemoved = null)) else this
     }
 
-    fun closeRequested(): AddRecipesInBulkModal = when (page) {
+    fun closeRequested(): AddRecipesInBulkStatus = when (page) {
         is AddRecipesInBulkPage.Choosing ->
-            if (contents.isEmpty) AddRecipesInBulkModal.Closed else AddRecipesInBulkModal.Open(copy(page = page.copy(isConfirmingDiscard = true)))
-        is AddRecipesInBulkPage.Cart -> AddRecipesInBulkModal.Open(backToChoosingRequested())
+            if (contents.isEmpty) AddRecipesInBulkStatus.Finished else AddRecipesInBulkStatus.InProgress(copy(page = page.copy(isConfirmingDiscard = true)))
+        is AddRecipesInBulkPage.Cart -> AddRecipesInBulkStatus.InProgress(backToChoosingRequested())
     }
 
-    fun discardConfirmed(): AddRecipesInBulkModal =
-        if ((page as? AddRecipesInBulkPage.Choosing)?.isConfirmingDiscard == true) AddRecipesInBulkModal.Closed else AddRecipesInBulkModal.Open(this)
+    fun discardConfirmed(): AddRecipesInBulkStatus =
+        if ((page as? AddRecipesInBulkPage.Choosing)?.isConfirmingDiscard == true) AddRecipesInBulkStatus.Finished else AddRecipesInBulkStatus.InProgress(this)
 
     fun discardCancelled(): AddRecipesInBulkState {
         val choosing = page as? AddRecipesInBulkPage.Choosing ?: return this
@@ -95,7 +95,7 @@ data class AddRecipesInBulkState(
         return copy(page = cartPage.copy(isConfirmingAddition = false, saveStatus = SaveStatus.Saving, lastRemoved = null))
     }
 
-    fun added(): AddRecipesInBulkModal = if (isSaving) AddRecipesInBulkModal.Closed else AddRecipesInBulkModal.Open(this)
+    fun added(): AddRecipesInBulkStatus = if (isSaving) AddRecipesInBulkStatus.Finished else AddRecipesInBulkStatus.InProgress(this)
 
     fun additionFailed(): AddRecipesInBulkState {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return this
@@ -130,8 +130,8 @@ sealed interface AddRecipesInBulkPage {
     ) : AddRecipesInBulkPage
 }
 
-sealed interface AddRecipesInBulkModal {
-    data class Open(val state: AddRecipesInBulkState) : AddRecipesInBulkModal
+sealed interface AddRecipesInBulkStatus {
+    data class InProgress(val state: AddRecipesInBulkState) : AddRecipesInBulkStatus
 
-    data object Closed : AddRecipesInBulkModal
+    data object Finished : AddRecipesInBulkStatus
 }

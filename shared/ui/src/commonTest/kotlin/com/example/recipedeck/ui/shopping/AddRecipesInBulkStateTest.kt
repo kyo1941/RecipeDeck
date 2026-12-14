@@ -121,23 +121,23 @@ class AddRecipesInBulkStateTest {
 
         assertEquals(saving, saving.removed(mapoTofu))
         assertEquals(saving, saving.backToChoosingRequested())
-        assertEquals(AddRecipesInBulkModal.Open(saving), saving.closeRequested())
+        assertEquals(AddRecipesInBulkStatus.InProgress(saving), saving.closeRequested())
     }
 
     @Test
     fun カートが空なら確かめずに閉じ中身があれば確かめる() {
-        assertEquals(AddRecipesInBulkModal.Closed, AddRecipesInBulkState().closeRequested())
+        assertEquals(AddRecipesInBulkStatus.Finished, AddRecipesInBulkState().closeRequested())
 
-        val confirming = assertIs<AddRecipesInBulkModal.Open>(AddRecipesInBulkState().withPlaced(listOf(mapoTofu)).closeRequested()).state
+        val confirming = assertIs<AddRecipesInBulkStatus.InProgress>(AddRecipesInBulkState().withPlaced(listOf(mapoTofu)).closeRequested()).state
 
         assertEquals(AddRecipesInBulkPage.Choosing(isConfirmingDiscard = true), confirming.page)
         assertEquals(AddRecipesInBulkPage.Choosing(), confirming.discardCancelled().page)
-        assertEquals(AddRecipesInBulkModal.Closed, confirming.discardConfirmed())
+        assertEquals(AddRecipesInBulkStatus.Finished, confirming.discardConfirmed())
     }
 
     @Test
     fun カートのページで閉じる操作は選ぶ一覧に戻る() {
-        assertEquals(AddRecipesInBulkModal.Open(cartPage.copy(page = AddRecipesInBulkPage.Choosing())), cartPage.closeRequested())
+        assertEquals(AddRecipesInBulkStatus.InProgress(cartPage.copy(page = AddRecipesInBulkPage.Choosing())), cartPage.closeRequested())
     }
 
     @Test
@@ -155,7 +155,7 @@ class AddRecipesInBulkStateTest {
     fun 追加できたら閉じ追加できなければ失敗を示してカートを残す() {
         val saving = assertNotNull(cartPage.additionRequested().additionConfirmed())
 
-        assertEquals(AddRecipesInBulkModal.Closed, saving.added())
+        assertEquals(AddRecipesInBulkStatus.Finished, saving.added())
         val failed = saving.additionFailed()
         assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), failed.page)
         assertEquals(saving.contents, failed.contents)
