@@ -46,7 +46,7 @@ class AddRecipesInBulkViewModel(
     private val observeRecipe: ObserveRecipeUseCase,
 ) : ViewModel(), AddRecipesInBulkActions {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    private val modal = MutableStateFlow<AddRecipesInBulkStatus>(AddRecipesInBulkStatus.InProgress(AddRecipesInBulkState()))
+    private val status = MutableStateFlow<AddRecipesInBulkStatus>(AddRecipesInBulkStatus.InProgress(AddRecipesInBulkState()))
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val recipeList = retryRequests
@@ -54,9 +54,9 @@ class AddRecipesInBulkViewModel(
         .flatMapLatest { observeRecipeList() }
         .onEach { if (it is ObserveRecipeListResult.Unexpected) logger.e(it.cause) { "カートに入れる Recipe の一覧を読み込めなかった" } }
 
-    val uiState: StateFlow<AddRecipesInBulkUiState> = combine(recipeList, modal) { result, modal ->
-        when (modal) {
-            is AddRecipesInBulkStatus.InProgress -> result.toUiState(modal.state)
+    val uiState: StateFlow<AddRecipesInBulkUiState> = combine(recipeList, status) { result, status ->
+        when (status) {
+            is AddRecipesInBulkStatus.InProgress -> result.toUiState(status.state)
             AddRecipesInBulkStatus.Finished -> AddRecipesInBulkUiState.Closed
         }
     }
@@ -71,8 +71,8 @@ class AddRecipesInBulkViewModel(
     override fun decreaseMultiplier(recipeId: RecipeId) = updateState { it.withMultiplierDecreased(recipeId) }
 
     override fun place(recipeId: RecipeId) {
-        val placing = openState?.placementStarted(recipeId) ?: return
-        modal.value = AddRecipesInBulkStatus.InProgress(placing)
+        val placing = stateInProgress?.placementStarted(recipeId) ?: return
+        status.value = AddRecipesInBulkStatus.InProgress(placing)
         viewModelScope.launch {
             val result = observeRecipe(recipeId).first()
             when (result) {
@@ -94,19 +94,19 @@ class AddRecipesInBulkViewModel(
 
     override fun discardRemovalUndoIfStill(removed: RemovedRecipeCartEntry) = updateState { it.removalUndoDiscardedIfStill(removed) }
 
-    override fun requestClose() = updateModal { it.closeRequested() }
+    override fun requestClose() = updateStatus { it.closeRequested() }
 
-    override fun discard() = updateModal { it.discardConfirmed() }
+    override fun discard() = updateStatus { it.discardConfirmed() }
 
     override fun keepCart() = updateState { it.discardCancelled() }
 
-    private val openState: AddRecipesInBulkState? get() = (modal.value as? AddRecipesInBulkStatus.InProgress)?.state
+    private val stateInProgress: AddRecipesInBulkState? get() = (status.value as? AddRecipesInBulkStatus.InProgress)?.state
 
     private fun updateState(transform: (AddRecipesInBulkState) -> AddRecipesInBulkState) =
-        updateModal { AddRecipesInBulkStatus.InProgress(transform(it)) }
+        updateStatus { AddRecipesInBulkStatus.InProgress(transform(it)) }
 
-    private fun updateModal(transform: (AddRecipesInBulkState) -> AddRecipesInBulkStatus) =
-        modal.update { if (it is AddRecipesInBulkStatus.InProgress) transform(it.state) else it }
+    private fun updateStatus(transform: (AddRecipesInBulkState) -> AddRecipesInBulkStatus) =
+        status.update { if (it is AddRecipesInBulkStatus.InProgress) transform(it.state) else it }
 
     private companion object {
         val logger = Logger.withTag("AddRecipesInBulkViewModel")
