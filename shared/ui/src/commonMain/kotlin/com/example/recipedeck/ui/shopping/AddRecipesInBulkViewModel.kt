@@ -1,11 +1,15 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
+import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -37,6 +41,9 @@ interface AddRecipesInBulkActions {
     fun increaseMultiplier(recipeId: RecipeId)
     fun decreaseMultiplier(recipeId: RecipeId)
     fun place(recipeId: RecipeId)
+    fun editChoosableRecipe(recipeId: RecipeId)
+    fun editEntry(recipeId: RecipeId)
+    fun retryEditor()
     fun openCart()
     fun backToChoosing()
     fun remove(recipeId: RecipeId)
@@ -54,6 +61,7 @@ class AddRecipesInBulkViewModel(
     observeRecipeList: ObserveRecipeListUseCase,
     private val observeRecipe: ObserveRecipeUseCase,
     private val addRecipesToShoppingSession: AddRecipesToShoppingSessionUseCase,
+    itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel(), AddRecipesInBulkActions {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -76,6 +84,16 @@ class AddRecipesInBulkViewModel(
     val uiState: StateFlow<AddRecipesInBulkUiState> = merge(uiStateOfList, status.filterIsInstance<AddRecipesInBulkStatus.Finished>().map { AddRecipesInBulkUiState.Closed })
         .stateIn(viewModelScope, SharingStarted.Lazily, AddRecipesInBulkUiState.Loading)
 
+    val editorActions: SessionRecipeEditorActions = CartEditorActions()
+
+    init {
+        viewModelScope.launch {
+            itemCandidateSearcher.searchWhenQueried(status.map { (it as? AddRecipesInBulkStatus.InProgress)?.state?.editingEditor()?.itemQuery }) { found ->
+                updateEditor { it.copy(foundItems = found) }
+            }
+        }
+    }
+
     override fun retry() {
         retryRequests.tryEmit(Unit)
     }
@@ -96,6 +114,27 @@ class AddRecipesInBulkViewModel(
             }
             updateState { it.placementFinished(recipeId, result) }
         }
+    }
+
+    override fun editChoosableRecipe(recipeId: RecipeId) {
+        val target = AddRecipesInBulkEditTarget.ChoosableRecipe(recipeId)
+        val started = stateInProgress?.editingStarted(target, AddRecipesInBulkEditor.Loading) ?: return
+        if (started.page !is AddRecipesInBulkPage.Editing) return
+        status.value = AddRecipesInBulkStatus.InProgress(started)
+        viewModelScope.launch { loadEditor(target) }
+    }
+
+    override fun editEntry(recipeId: RecipeId) {
+        val entry = stateInProgress?.contents?.entries?.find { it.recipeId == recipeId } ?: return
+        val editor = AddRecipesInBulkEditor.Loaded(SessionRecipeEditorUiState.startingWith(entry.form, multiplierToApply = null))
+        updateState { it.editingStarted(AddRecipesInBulkEditTarget.Entry(recipeId), editor) }
+    }
+
+    override fun retryEditor() {
+        val editing = stateInProgress?.page as? AddRecipesInBulkPage.Editing ?: return
+        if (editing.editor != AddRecipesInBulkEditor.LoadFailed) return
+        updateState { it.withEditor { AddRecipesInBulkEditor.Loading } }
+        viewModelScope.launch { loadEditor(editing.target) }
     }
 
     override fun openCart() = updateState { it.cartOpened() }
@@ -142,6 +181,51 @@ class AddRecipesInBulkViewModel(
         }
     }
 
+    private suspend fun loadEditor(target: AddRecipesInBulkEditTarget) {
+        val editor = when (val result = observeRecipe(target.recipeId).first()) {
+            is ObserveRecipeResult.Found -> AddRecipesInBulkEditor.Loaded(
+                SessionRecipeEditorUiState.startingWith(SessionRecipeForm.of(result), stateInProgress?.multiplierToApplyOf(target.recipeId) ?: return),
+            )
+            ObserveRecipeResult.RecipeNoLongerExists -> AddRecipesInBulkEditor.RecipeNoLongerExists
+            is ObserveRecipeResult.Unexpected -> AddRecipesInBulkEditor.LoadFailed
+                .also { logger.e(result.cause) { "カートに入れる Recipe を読み込めなかった" } }
+        }
+        updateState { current ->
+            val editing = current.page as? AddRecipesInBulkPage.Editing
+            if (editing?.target == target && editing.editor == AddRecipesInBulkEditor.Loading) current.withEditor { editor } else current
+        }
+    }
+
+    private fun updateEditor(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState) = updateState { current ->
+        current.withEditor { editor -> if (editor is AddRecipesInBulkEditor.Loaded) editor.copy(editor = transform(editor.editor)) else editor }
+    }
+
+    private fun updateForm(transform: (SessionRecipeForm) -> SessionRecipeForm) = updateEditor { it.withFormChanged(transform) }
+
+    private fun updateRecipeIngredient(key: Long, transform: (RecipeIngredientForm) -> RecipeIngredientForm) =
+        updateForm { it.withRecipeIngredientChanged(key, transform) }
+
+    private fun loadedEditor(): SessionRecipeEditorUiState? =
+        ((stateInProgress?.page as? AddRecipesInBulkPage.Editing)?.editor as? AddRecipesInBulkEditor.Loaded)?.editor
+
+    private fun finishEditing() {
+        val editor = loadedEditor() ?: return
+        when (val outcome = editor.completed()) {
+            is SessionRecipeEditorOutcome.Continue -> updateEditor { outcome.editor }
+            SessionRecipeEditorOutcome.Finish -> updateState { current ->
+                current.editingFinished(editor) ?: current.also { logger.e { "カートの Recipe に足し込めないほど大きな分量になった" } }
+            }
+        }
+    }
+
+    private fun closeEditing() {
+        if (stateInProgress?.page !is AddRecipesInBulkPage.Editing) return
+        when (val outcome = loadedEditor()?.closeRequested() ?: SessionRecipeEditorOutcome.Finish) {
+            is SessionRecipeEditorOutcome.Continue -> updateEditor { outcome.editor }
+            SessionRecipeEditorOutcome.Finish -> updateState { it.editingCancelled() }
+        }
+    }
+
     private val stateInProgress: AddRecipesInBulkState? get() = (status.value as? AddRecipesInBulkStatus.InProgress)?.state
 
     private fun updateState(transform: (AddRecipesInBulkState) -> AddRecipesInBulkState) =
@@ -149,6 +233,46 @@ class AddRecipesInBulkViewModel(
 
     private fun updateStatus(transform: (AddRecipesInBulkState) -> AddRecipesInBulkStatus) =
         status.update { if (it is AddRecipesInBulkStatus.InProgress) transform(it.state) else it }
+
+    private inner class CartEditorActions : SessionRecipeEditorActions {
+        override fun selectMultiplier(multiplier: Multiplier) = updateEditor { it.withMultiplierSelected(multiplier) }
+
+        override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) =
+            updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withQuantity(quantity) } }
+
+        override fun insertRecipeIngredientFractionSlash(key: Long) =
+            updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withFractionSlash() } }
+
+        override fun changeRecipeIngredientUnit(key: Long, unit: AmountUnit?) =
+            updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withUnit(unit) } }
+
+        override fun changeExcluded(key: Long, isExcluded: Boolean) = updateRecipeIngredient(key) { it.withExcluded(isExcluded) }
+
+        override fun changeExtraIngredientName(key: Long, name: String) = updateEditor { it.withExtraIngredientNameChanged(key, name) }
+
+        override fun selectExtraItem(key: Long, item: Item) = updateEditor { it.withExtraItemSelected(key, item) }
+
+        override fun changeExtraIngredientQuantity(key: Long, quantity: TextFieldValue) =
+            updateForm { it.withExtraIngredientChanged(key) { ingredient -> ingredient.withQuantity(quantity) } }
+
+        override fun insertExtraIngredientFractionSlash(key: Long) =
+            updateForm { it.withExtraIngredientChanged(key) { ingredient -> ingredient.withFractionSlash() } }
+
+        override fun changeExtraIngredientUnit(key: Long, unit: AmountUnit?) =
+            updateForm { it.withExtraIngredientChanged(key) { ingredient -> ingredient.withUnit(unit) } }
+
+        override fun addExtraIngredient() = updateForm { it.withExtraIngredientAdded() }
+
+        override fun removeExtraIngredient(key: Long) = updateForm { it.withExtraIngredientRemoved(key) }
+
+        override fun save() = finishEditing()
+
+        override fun requestClose() = closeEditing()
+
+        override fun discard() = updateState { it.editingCancelled() }
+
+        override fun keepEditing() = updateEditor { it.copy(isConfirmingDiscard = false) }
+    }
 
     private companion object {
         val logger = Logger.withTag("AddRecipesInBulkViewModel")
@@ -173,6 +297,9 @@ data class ChoosableRecipe(
     val canIncreaseMultiplier: Boolean,
     val isPlacing: Boolean,
 )
+
+private fun AddRecipesInBulkState.editingEditor(): SessionRecipeEditorUiState? =
+    ((page as? AddRecipesInBulkPage.Editing)?.editor as? AddRecipesInBulkEditor.Loaded)?.editor
 
 private fun ObserveRecipeListResult.toUiState(state: AddRecipesInBulkState): AddRecipesInBulkUiState {
     return when (this) {

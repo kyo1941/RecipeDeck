@@ -180,4 +180,39 @@ class AddRecipesInBulkStateTest {
         assertEquals(saving.contents, failed.contents)
         assertTrue(failed.canAddToShoppingList)
     }
+
+    @Test
+    fun 材料の調整は選ぶ一覧とカートのページからだけ始め保存中は始めない() {
+        val editor = AddRecipesInBulkEditor.Loading
+
+        assertIs<AddRecipesInBulkPage.Editing>(AddRecipesInBulkState().editingStarted(AddRecipesInBulkEditTarget.ChoosableRecipe(mapoTofu), editor).page)
+        assertIs<AddRecipesInBulkPage.Editing>(cartPage.editingStarted(AddRecipesInBulkEditTarget.Entry(mapoTofu), editor).page)
+        assertEquals(cartPage, cartPage.editingStarted(AddRecipesInBulkEditTarget.ChoosableRecipe(mapoTofu), editor))
+        val saving = assertNotNull(cartPage.additionRequested().additionConfirmed())
+        assertEquals(saving, saving.editingStarted(AddRecipesInBulkEditTarget.Entry(mapoTofu), editor))
+    }
+
+    @Test
+    fun 選ぶ一覧からの調整を終えるとカートに入れて選ぶ一覧に戻りやめると中身を変えない() {
+        val editing = AddRecipesInBulkState().editingStarted(AddRecipesInBulkEditTarget.ChoosableRecipe(mapoTofu), AddRecipesInBulkEditor.Loading)
+
+        val placed = assertNotNull(editing.editingFinished(SessionRecipeEditorUiState.startingWith(formOf(mapoTofu))))
+        val dropped = editing.editingCancelled()
+
+        assertEquals(AddRecipesInBulkPage.Choosing(), placed.page)
+        assertEquals(listOf(mapoTofu), placed.contents.entries.map { it.recipeId })
+        assertEquals(AddRecipesInBulkState(), dropped)
+    }
+
+    @Test
+    fun カートの1件の調整を終えるとその1件を差し替えてカートに戻る() {
+        val edited = formOf(mapoTofu).withExtraIngredientAdded()
+        val editing = cartPage.editingStarted(AddRecipesInBulkEditTarget.Entry(mapoTofu), AddRecipesInBulkEditor.Loading)
+
+        val finished = assertNotNull(editing.editingFinished(SessionRecipeEditorUiState.startingWith(edited, multiplierToApply = null)))
+
+        assertEquals(AddRecipesInBulkPage.Cart(), finished.page)
+        assertEquals(edited, finished.contents.entries.first().form)
+        assertEquals(AddRecipesInBulkStatus.InProgress(editing), editing.closeRequested())
+    }
 }
