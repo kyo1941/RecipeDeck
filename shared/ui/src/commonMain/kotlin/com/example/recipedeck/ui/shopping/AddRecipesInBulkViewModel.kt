@@ -117,13 +117,13 @@ sealed interface AddRecipesInBulkUiState {
     data object Loading : AddRecipesInBulkUiState
     data object LoadFailed : AddRecipesInBulkUiState
     data class Open(
-        val choices: ImmutableList<RecipeChoice>,
+        val choosableRecipes: ImmutableList<ChoosableRecipe>,
         val state: AddRecipesInBulkState,
     ) : AddRecipesInBulkUiState
     data object Closed : AddRecipesInBulkUiState
 }
 
-data class RecipeChoice(
+data class ChoosableRecipe(
     val id: RecipeId,
     val name: String,
     val multiplierToApply: Multiplier,
@@ -135,11 +135,11 @@ data class RecipeChoice(
 private fun ObserveRecipeListResult.toUiState(state: AddRecipesInBulkState): AddRecipesInBulkUiState {
     return when (this) {
         is ObserveRecipeListResult.Listed -> AddRecipesInBulkUiState.Open(
-            choices = recipes
+            choosableRecipes = recipes
                 .filter { it.status == RecipeStatus.READY }
                 .sortedWith(compareBy({ it.name.value }, { it.id.value }))
                 .map { recipe ->
-                    RecipeChoice(
+                    ChoosableRecipe(
                         id = recipe.id,
                         name = recipe.name.value,
                         multiplierToApply = state.multiplierToApplyOf(recipe.id),

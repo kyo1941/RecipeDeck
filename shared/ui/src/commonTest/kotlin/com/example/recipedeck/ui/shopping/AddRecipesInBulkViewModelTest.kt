@@ -120,8 +120,8 @@ class AddRecipesInBulkViewModelTest {
     fun 下書きを除いたRecipeを名前の順に倍率1で並べる() = runTest {
         val viewModel = viewModel()
 
-        assertEquals(listOf("味噌汁", "麻婆豆腐"), viewModel.open.choices.map { it.name })
-        assertEquals(listOf(multiplier(1), multiplier(1)), viewModel.open.choices.map { it.multiplierToApply })
+        assertEquals(listOf("味噌汁", "麻婆豆腐"), viewModel.open.choosableRecipes.map { it.name })
+        assertEquals(listOf(multiplier(1), multiplier(1)), viewModel.open.choosableRecipes.map { it.multiplierToApply })
     }
 
     @Test
@@ -144,7 +144,7 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(mapoTofu.recipe.id)
 
         assertTrue(viewModel.state.contents.isEmpty)
-        assertFalse(viewModel.open.choices.single { it.id == mapoTofu.recipe.id }.isPlacing)
+        assertFalse(viewModel.open.choosableRecipes.single { it.id == mapoTofu.recipe.id }.isPlacing)
     }
 
     @Test
