@@ -14,6 +14,7 @@ import kotlinx.collections.immutable.toImmutableSet
 data class AddRecipesInBulkState(
     val contents: RecipeCartContents = RecipeCartContents(),
     val page: AddRecipesInBulkPage = AddRecipesInBulkPage.Choosing(),
+    val view: RecipeCartView = RecipeCartView.ITEMS_IN_CART,
     private val multipliersToApply: ImmutableMap<RecipeId, Multiplier> = persistentMapOf(),
     private val placingRecipeIds: ImmutableSet<RecipeId> = persistentSetOf(),
 ) {
@@ -47,6 +48,8 @@ data class AddRecipesInBulkState(
 
     fun backToChoosingRequested(): AddRecipesInBulkState =
         if (page is AddRecipesInBulkPage.Cart && !isSaving) copy(page = AddRecipesInBulkPage.Choosing()) else this
+
+    fun withView(view: RecipeCartView): AddRecipesInBulkState = copy(view = view)
 
     fun removed(recipeId: RecipeId): AddRecipesInBulkState {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return this
@@ -219,3 +222,5 @@ sealed interface AddRecipesInBulkStatus {
 
     data object Finished : AddRecipesInBulkStatus
 }
+
+enum class RecipeCartView { ITEMS_IN_CART, ITEMS_AFTER_ADDITION, RECIPES }

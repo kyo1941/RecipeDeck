@@ -9,6 +9,9 @@ import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.domain.shopping.SessionRecipeId
+import com.example.recipedeck.domain.shopping.ShoppingListItem
+import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
@@ -16,6 +19,9 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
+import com.example.recipedeck.usecase.shopping.GetPlannedShoppingListResult
+import com.example.recipedeck.usecase.shopping.GetPlannedShoppingListUseCase
+import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,11 +30,14 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -46,6 +55,7 @@ interface AddRecipesInBulkActions {
     fun retryEditor()
     fun openCart()
     fun backToChoosing()
+    fun selectView(view: RecipeCartView)
     fun remove(recipeId: RecipeId)
     fun undoRemoval()
     fun discardRemovalUndoIfStill(removed: RemovedRecipeCartEntry)
@@ -61,11 +71,13 @@ class AddRecipesInBulkViewModel(
     observeRecipeList: ObserveRecipeListUseCase,
     private val observeRecipe: ObserveRecipeUseCase,
     private val addRecipesToShoppingSession: AddRecipesToShoppingSessionUseCase,
+    private val getPlannedShoppingList: GetPlannedShoppingListUseCase,
     itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel(), AddRecipesInBulkActions {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val status = MutableStateFlow<AddRecipesInBulkStatus>(AddRecipesInBulkStatus.InProgress(AddRecipesInBulkState()))
+    private val preview = MutableStateFlow<RecipeCartPreview>(RecipeCartPreview.Empty)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val recipeList = retryRequests
@@ -73,9 +85,9 @@ class AddRecipesInBulkViewModel(
         .mapLatest { observeRecipeList().first() }
         .onEach { if (it is ObserveRecipeListResult.Unexpected) logger.e(it.cause) { "カートに入れる Recipe の一覧を読み込めなかった" } }
 
-    private val uiStateOfList: Flow<AddRecipesInBulkUiState> = combine(recipeList, status) { result, status ->
+    private val uiStateOfList: Flow<AddRecipesInBulkUiState> = combine(recipeList, status, preview) { result, status, preview ->
         when (status) {
-            is AddRecipesInBulkStatus.InProgress -> result.toUiState(status.state)
+            is AddRecipesInBulkStatus.InProgress -> result.toUiState(status.state, preview)
             AddRecipesInBulkStatus.Finished -> AddRecipesInBulkUiState.Closed
         }
     }
@@ -91,6 +103,9 @@ class AddRecipesInBulkViewModel(
             itemCandidateSearcher.searchWhenQueried(status.map { (it as? AddRecipesInBulkStatus.InProgress)?.state?.editingEditor()?.itemQuery }) { found ->
                 updateEditor { it.copy(foundItems = found) }
             }
+        }
+        viewModelScope.launch {
+            status.mapNotNull { (it as? AddRecipesInBulkStatus.InProgress)?.state?.contents?.toAdditionInputs() }.distinctUntilChanged().collectLatest { additions -> preview.value = previewOf(additions) }
         }
     }
 
@@ -134,6 +149,8 @@ class AddRecipesInBulkViewModel(
     override fun openCart() = updateState { it.cartOpened() }
 
     override fun backToChoosing() = updateState { it.backToChoosingRequested() }
+
+    override fun selectView(view: RecipeCartView) = updateState { it.withView(view) }
 
     override fun remove(recipeId: RecipeId) = updateState { it.removed(recipeId) }
 
@@ -179,6 +196,23 @@ class AddRecipesInBulkViewModel(
         val result = observeRecipe(recipeId).first()
         if (result is ObserveRecipeResult.Unexpected) logger.e(result.cause) { "カートに入れる Recipe を読み込めなかった" }
         updateState { it.editorLoadFinished(recipeId, result) }
+    }
+
+    private suspend fun previewOf(additions: List<RecipeAdditionInput>): RecipeCartPreview {
+        if (additions.isEmpty()) return RecipeCartPreview.Empty
+        return when (val result = getPlannedShoppingList(additions)) {
+            is GetPlannedShoppingListResult.Listed -> RecipeCartPreview.Shown(
+                itemsInCart = result.items.itemsInCart(result.sessionRecipeIds.toSet()),
+                itemsAfterAddition = result.items.itemsAfterAddition(),
+            )
+            is GetPlannedShoppingListResult.RecipeIsDraft,
+            is GetPlannedShoppingListResult.RecipeNoLongerExists,
+            is GetPlannedShoppingListResult.SelectedItemNoLongerExists,
+            is GetPlannedShoppingListResult.IngredientDisplayNameRequired,
+            -> RecipeCartPreview.Failed
+            is GetPlannedShoppingListResult.Unexpected -> RecipeCartPreview.Failed
+                .also { logger.e(result.cause) { "カートを足した後の買い物リストを求められなかった" } }
+        }
     }
 
     private fun updateEditor(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState) = updateState { it.withEditorChanged(transform) }
@@ -267,6 +301,7 @@ sealed interface AddRecipesInBulkUiState {
     data class Open(
         val choosableRecipes: ImmutableList<ChoosableRecipe>,
         val state: AddRecipesInBulkState,
+        val preview: RecipeCartPreview,
     ) : AddRecipesInBulkUiState
     data object Closed : AddRecipesInBulkUiState
 }
@@ -280,9 +315,35 @@ data class ChoosableRecipe(
     val isPlacing: Boolean,
 )
 
+sealed interface RecipeCartPreview {
+    data object Empty : RecipeCartPreview
+    data class Shown(
+        val itemsInCart: ImmutableList<ItemInCart>,
+        val itemsAfterAddition: ImmutableList<ItemAfterAddition>,
+    ) : RecipeCartPreview
+    data object Failed : RecipeCartPreview
+
+    data class ItemInCart(val displayName: String, val combinedAmount: CombinedAmount)
+
+    data class ItemAfterAddition(val displayName: String, val combinedAmount: CombinedAmount, val isPurchased: Boolean)
+}
+
 private fun AddRecipesInBulkState.editingEditor(): SessionRecipeEditorUiState? = (page as? AddRecipesInBulkPage.Editing)?.editor
 
-private fun ObserveRecipeListResult.toUiState(state: AddRecipesInBulkState): AddRecipesInBulkUiState {
+private fun List<ShoppingListItem>.itemsInCart(sessionRecipeIdsInCart: Set<SessionRecipeId>): ImmutableList<RecipeCartPreview.ItemInCart> =
+    mapNotNull { item ->
+        item.sourcesToBuy
+            .filter { it is ShoppingListItemSource.FromRecipe && it.sessionRecipeId in sessionRecipeIdsInCart }
+            .takeIf { it.isNotEmpty() }
+            ?.let { RecipeCartPreview.ItemInCart(item.displayName.value, CombinedAmount.of(it)) }
+    }.toImmutableList()
+
+private fun List<ShoppingListItem>.itemsAfterAddition(): ImmutableList<RecipeCartPreview.ItemAfterAddition> =
+    filter { it.sourcesToBuy.isNotEmpty() }
+        .map { RecipeCartPreview.ItemAfterAddition(it.displayName.value, CombinedAmount.of(it.sourcesToBuy), it.isPurchased) }
+        .toImmutableList()
+
+private fun ObserveRecipeListResult.toUiState(state: AddRecipesInBulkState, preview: RecipeCartPreview): AddRecipesInBulkUiState {
     return when (this) {
         is ObserveRecipeListResult.Listed -> AddRecipesInBulkUiState.Open(
             choosableRecipes = recipes
@@ -300,6 +361,7 @@ private fun ObserveRecipeListResult.toUiState(state: AddRecipesInBulkState): Add
                 }
                 .toImmutableList(),
             state = state,
+            preview = preview,
         )
         is ObserveRecipeListResult.Unexpected -> AddRecipesInBulkUiState.LoadFailed
     }
