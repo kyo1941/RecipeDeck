@@ -10,6 +10,8 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
+import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
+import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,11 +45,16 @@ interface AddRecipesInBulkActions {
     fun requestClose()
     fun discard()
     fun keepCart()
+    fun requestAddition()
+    fun cancelAddition()
+    fun confirmAddition()
 }
 
 class AddRecipesInBulkViewModel(
     observeRecipeList: ObserveRecipeListUseCase,
     private val observeRecipe: ObserveRecipeUseCase,
+    private val addRecipesToShoppingSession: AddRecipesToShoppingSessionUseCase,
+    private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel(), AddRecipesInBulkActions {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val status = MutableStateFlow<AddRecipesInBulkStatus>(AddRecipesInBulkStatus.InProgress(AddRecipesInBulkState()))
@@ -106,6 +113,33 @@ class AddRecipesInBulkViewModel(
     override fun discard() = updateStatus { it.discardConfirmed() }
 
     override fun keepCart() = updateState { it.discardCancelled() }
+
+    override fun requestAddition() = updateState { it.additionRequested() }
+
+    override fun cancelAddition() = updateState { it.additionCancelled() }
+
+    override fun confirmAddition() {
+        val saving = stateInProgress?.additionConfirmed() ?: return
+        status.value = AddRecipesInBulkStatus.InProgress(saving)
+        viewModelScope.launch {
+            when (val result = addRecipesToShoppingSession(saving.contents.toAdditionInputs())) {
+                is AddRecipesToShoppingSessionResult.Added -> {
+                    undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromShoppingList(result.sessionRecipeIds))
+                    updateStatus { it.added() }
+                }
+                // TODO: Recipe の削除・下書きに戻す手段や Item の削除ができて、これらが起きるようになったら、どの Recipe かを示す文言にする。今は保存の失敗として伝える。
+                is AddRecipesToShoppingSessionResult.RecipeIsDraft,
+                is AddRecipesToShoppingSessionResult.RecipeNoLongerExists,
+                is AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists,
+                is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired,
+                -> updateState { it.additionFailed() }
+                is AddRecipesToShoppingSessionResult.Unexpected -> {
+                    logger.e(result.cause) { "カートの Recipe を Session に追加できなかった" }
+                    updateState { it.additionFailed() }
+                }
+            }
+        }
+    }
 
     private val stateInProgress: AddRecipesInBulkState? get() = (status.value as? AddRecipesInBulkStatus.InProgress)?.state
 

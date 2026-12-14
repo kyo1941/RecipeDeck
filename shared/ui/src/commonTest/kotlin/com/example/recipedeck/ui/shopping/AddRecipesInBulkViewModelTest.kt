@@ -12,10 +12,14 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.domain.shopping.SessionRecipeId
+import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
+import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -86,16 +90,25 @@ class AddRecipesInBulkViewModelTest {
     private val draft = recipe("recipe-draft", "下書きのレシピ", RecipeStatus.DRAFT)
     private val recipesById = listOf(mapoTofu, misoSoup, draft).associateBy { it.recipe.id }
 
+    private val undoableRecipeAdditions = UndoableRecipeAdditions()
+    private var addedInputs: List<RecipeAdditionInput>? = null
+    private val addedSessionRecipeIds = persistentListOf(SessionRecipeId("session-recipe-1"))
 
     private val listed = flowOf<ObserveRecipeListResult>(ObserveRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe)))
 
     private fun TestScope.viewModel(
         recipeList: Flow<ObserveRecipeListResult> = listed,
         observeRecipe: (RecipeId) -> ObserveRecipeResult = { recipesById[it] ?: ObserveRecipeResult.RecipeNoLongerExists },
+        addResult: AddRecipesToShoppingSessionResult = AddRecipesToShoppingSessionResult.Added(addedSessionRecipeIds, persistentListOf()),
     ): AddRecipesInBulkViewModel {
         val viewModel = AddRecipesInBulkViewModel(
             observeRecipeList = { recipeList },
             observeRecipe = { flowOf(observeRecipe(it)) },
+            addRecipesToShoppingSession = { inputs ->
+                addedInputs = inputs
+                addResult
+            },
+            undoableRecipeAdditions = undoableRecipeAdditions,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -196,5 +209,55 @@ class AddRecipesInBulkViewModelTest {
         viewModel.requestClose()
 
         assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
+    }
+
+    @Test
+    fun 追加する前に確かめ何もしないを選ぶと追加しない() = runTest {
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+
+        viewModel.requestAddition()
+        assertEquals(AddRecipesInBulkPage.Cart(isConfirmingAddition = true), viewModel.state.page)
+        viewModel.cancelAddition()
+
+        assertEquals(AddRecipesInBulkPage.Cart(), viewModel.state.page)
+        assertNull(addedInputs)
+    }
+
+    @Test
+    fun 追加するを選ぶとカートの中身をまとめて追加し買い物リストから追加したと知らせて閉じる() = runTest {
+        val received = mutableListOf<UndoableRecipeAddition>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { undoableRecipeAdditions.added.collect { received += it } }
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.place(misoSoup.recipe.id)
+        viewModel.openCart()
+
+        viewModel.requestAddition()
+        viewModel.confirmAddition()
+
+        assertEquals(
+            listOf(
+                RecipeAdditionInput(mapoTofu.recipe.id, multiplier(1), listOf(tofuInput(quantity(1)), porkInput(quantity(1, 2)))),
+                RecipeAdditionInput(misoSoup.recipe.id, multiplier(1), emptyList()),
+            ),
+            addedInputs,
+        )
+        assertEquals<List<UndoableRecipeAddition>>(listOf(UndoableRecipeAddition.FromShoppingList(addedSessionRecipeIds)), received)
+        assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
+    }
+
+    @Test
+    fun 追加できなければカートを残して失敗を示す() = runTest {
+        val viewModel = viewModel(addResult = AddRecipesToShoppingSessionResult.Unexpected(IllegalStateException("保存先に書き込めない")))
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+
+        viewModel.requestAddition()
+        viewModel.confirmAddition()
+
+        assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), viewModel.state.page)
+        assertEquals(1, viewModel.state.contents.entries.size)
     }
 }
