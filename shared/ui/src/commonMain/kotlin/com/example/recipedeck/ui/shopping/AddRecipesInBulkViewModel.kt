@@ -42,7 +42,7 @@ interface AddRecipesInBulkActions {
     fun decreaseMultiplier(recipeId: RecipeId)
     fun place(recipeId: RecipeId)
     fun editChoosableRecipe(recipeId: RecipeId)
-    fun editEntry(recipeId: RecipeId)
+    fun editCartEntry(recipeId: RecipeId)
     fun retryEditor()
     fun openCart()
     fun backToChoosing()
@@ -84,7 +84,7 @@ class AddRecipesInBulkViewModel(
     val uiState: StateFlow<AddRecipesInBulkUiState> = merge(uiStateOfList, status.filterIsInstance<AddRecipesInBulkStatus.Finished>().map { AddRecipesInBulkUiState.Closed })
         .stateIn(viewModelScope, SharingStarted.Lazily, AddRecipesInBulkUiState.Loading)
 
-    val editorActions: SessionRecipeEditorActions = CartEditorActions()
+    val editorActions: SessionRecipeEditorActions = EditorActions()
 
     init {
         viewModelScope.launch {
@@ -117,24 +117,18 @@ class AddRecipesInBulkViewModel(
     }
 
     override fun editChoosableRecipe(recipeId: RecipeId) {
-        val target = AddRecipesInBulkEditTarget.ChoosableRecipe(recipeId)
-        val started = stateInProgress?.editingStarted(target, AddRecipesInBulkEditor.Loading) ?: return
-        if (started.page !is AddRecipesInBulkPage.Editing) return
+        val started = stateInProgress?.choosableRecipeEditingStarted(recipeId) ?: return
         status.value = AddRecipesInBulkStatus.InProgress(started)
-        viewModelScope.launch { loadEditor(target) }
+        viewModelScope.launch { loadEditor(recipeId) }
     }
 
-    override fun editEntry(recipeId: RecipeId) {
-        val entry = stateInProgress?.contents?.entries?.find { it.recipeId == recipeId } ?: return
-        val editor = AddRecipesInBulkEditor.Loaded(SessionRecipeEditorUiState.startingWith(entry.form, multiplierToApply = null))
-        updateState { it.editingStarted(AddRecipesInBulkEditTarget.Entry(recipeId), editor) }
-    }
+    override fun editCartEntry(recipeId: RecipeId) = updateState { it.cartEntryEditingStarted(recipeId) }
 
     override fun retryEditor() {
-        val editing = stateInProgress?.page as? AddRecipesInBulkPage.Editing ?: return
-        if (editing.editor != AddRecipesInBulkEditor.LoadFailed) return
-        updateState { it.withEditor { AddRecipesInBulkEditor.Loading } }
-        viewModelScope.launch { loadEditor(editing.target) }
+        val retrying = stateInProgress?.editorLoadRetried() ?: return
+        val recipeId = (retrying.page as? AddRecipesInBulkPage.Editing)?.recipeId ?: return
+        status.value = AddRecipesInBulkStatus.InProgress(retrying)
+        viewModelScope.launch { loadEditor(recipeId) }
     }
 
     override fun openCart() = updateState { it.cartOpened() }
@@ -181,32 +175,20 @@ class AddRecipesInBulkViewModel(
         }
     }
 
-    private suspend fun loadEditor(target: AddRecipesInBulkEditTarget) {
-        val editor = when (val result = observeRecipe(target.recipeId).first()) {
-            is ObserveRecipeResult.Found -> AddRecipesInBulkEditor.Loaded(
-                SessionRecipeEditorUiState.startingWith(SessionRecipeForm.of(result), stateInProgress?.multiplierToApplyOf(target.recipeId) ?: return),
-            )
-            ObserveRecipeResult.RecipeNoLongerExists -> AddRecipesInBulkEditor.RecipeNoLongerExists
-            is ObserveRecipeResult.Unexpected -> AddRecipesInBulkEditor.LoadFailed
-                .also { logger.e(result.cause) { "カートに入れる Recipe を読み込めなかった" } }
-        }
-        updateState { current ->
-            val editing = current.page as? AddRecipesInBulkPage.Editing
-            if (editing?.target == target && editing.editor == AddRecipesInBulkEditor.Loading) current.withEditor { editor } else current
-        }
+    private suspend fun loadEditor(recipeId: RecipeId) {
+        val result = observeRecipe(recipeId).first()
+        if (result is ObserveRecipeResult.Unexpected) logger.e(result.cause) { "カートに入れる Recipe を読み込めなかった" }
+        updateState { it.editorLoadFinished(recipeId, result) }
     }
 
-    private fun updateEditor(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState) = updateState { current ->
-        current.withEditor { editor -> if (editor is AddRecipesInBulkEditor.Loaded) editor.copy(editor = transform(editor.editor)) else editor }
-    }
+    private fun updateEditor(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState) = updateState { it.withEditorChanged(transform) }
 
     private fun updateForm(transform: (SessionRecipeForm) -> SessionRecipeForm) = updateEditor { it.withFormChanged(transform) }
 
     private fun updateRecipeIngredient(key: Long, transform: (RecipeIngredientForm) -> RecipeIngredientForm) =
         updateForm { it.withRecipeIngredientChanged(key, transform) }
 
-    private fun loadedEditor(): SessionRecipeEditorUiState? =
-        ((stateInProgress?.page as? AddRecipesInBulkPage.Editing)?.editor as? AddRecipesInBulkEditor.Loaded)?.editor
+    private fun loadedEditor(): SessionRecipeEditorUiState? = (stateInProgress?.page as? AddRecipesInBulkPage.Editing)?.editor
 
     private fun finishEditing() {
         val editor = loadedEditor() ?: return
@@ -234,7 +216,7 @@ class AddRecipesInBulkViewModel(
     private fun updateStatus(transform: (AddRecipesInBulkState) -> AddRecipesInBulkStatus) =
         status.update { if (it is AddRecipesInBulkStatus.InProgress) transform(it.state) else it }
 
-    private inner class CartEditorActions : SessionRecipeEditorActions {
+    private inner class EditorActions : SessionRecipeEditorActions {
         override fun selectMultiplier(multiplier: Multiplier) = updateEditor { it.withMultiplierSelected(multiplier) }
 
         override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) =
@@ -298,8 +280,7 @@ data class ChoosableRecipe(
     val isPlacing: Boolean,
 )
 
-private fun AddRecipesInBulkState.editingEditor(): SessionRecipeEditorUiState? =
-    ((page as? AddRecipesInBulkPage.Editing)?.editor as? AddRecipesInBulkEditor.Loaded)?.editor
+private fun AddRecipesInBulkState.editingEditor(): SessionRecipeEditorUiState? = (page as? AddRecipesInBulkPage.Editing)?.editor
 
 private fun ObserveRecipeListResult.toUiState(state: AddRecipesInBulkState): AddRecipesInBulkUiState {
     return when (this) {

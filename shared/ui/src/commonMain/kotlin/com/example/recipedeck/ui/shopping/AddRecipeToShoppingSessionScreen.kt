@@ -144,6 +144,7 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val extraKeysRequiringName = editor.extraIngredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
+    val multiplier = editor.multiplierToApply
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -159,7 +160,6 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        val multiplier = editor.multiplierToApply
         if (multiplier != null) {
             item {
                 MultiplierSelector(

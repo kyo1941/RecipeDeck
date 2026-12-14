@@ -45,6 +45,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -128,7 +129,7 @@ class AddRecipesInBulkViewModelTest {
         get() = assertIs<AddRecipesInBulkPage.Cart>(state.page).lastRemoved
 
     private val AddRecipesInBulkViewModel.editor: SessionRecipeEditorUiState
-        get() = assertIs<AddRecipesInBulkEditor.Loaded>(assertIs<AddRecipesInBulkPage.Editing>(state.page).editor).editor
+        get() = assertNotNull(assertIs<AddRecipesInBulkPage.Editing>(state.page).editor)
 
     private fun AddRecipesInBulkViewModel.entryOf(recipe: ObserveRecipeResult.Found): RecipeCartEntry =
         state.contents.entries.find { it.recipeId == recipe.recipe.id } ?: fail("カートに ${recipe.recipe.name.value} がない")
@@ -232,7 +233,7 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
 
-        viewModel.editEntry(mapoTofu.recipe.id)
+        viewModel.editCartEntry(mapoTofu.recipe.id)
         assertNull(viewModel.editor.multiplierToApply)
         assertEquals(listOf("1", "1/2"), viewModel.editor.form.recipeIngredients.map { it.ingredient.quantity.text })
         viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("3"))
