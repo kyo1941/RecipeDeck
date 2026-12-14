@@ -8,11 +8,11 @@
 
 ## 命名
 
-- コードの識別子は実装の仕組みではなくドメインの語に寄せ、[spec.md](spec.md#用語) のコード上の名前（`Recipe`、`RecipeIngredient`、`ShoppingSession` など）をそのまま使う
+- ドメインに触れる識別子は、実装の仕組みではなく、ドメインの仕様や利用者の操作の中でそれが何にあたるかで付け、[spec.md](spec.md#用語) のコード上の名前（`Recipe`、`RecipeIngredient`、`ShoppingSession` など）をそのまま使う
+- 識別子には、呼び出す側・表示する側の事情（どこから使われるか、どう見せられるか、など）を入れない。呼び出す側や表示する側が変わっても、名前を変えずに済むようにするため
 - UseCase は、表示し続ける読み出しを `Observe〜`、1回だけの読み出しを `Get〜` / `Find〜` / `Search〜` のように用途に合う動詞にする。`Show〜` のような画面の振る舞いを表す名前にしない（[UseCase の方針](architecture.md#usecase-の方針)）
 - UseCase の結果の型は、起きた状況を表す名前にする（`NameRequired`、`RecipeNoLongerExists`）。画面への指示（`ShowNameError`）にしない。個別の理由を設けない失敗は `Unexpected` にする（[UseCase の方針](architecture.md#usecase-の方針)）
 - 一覧や表示用の UI モデルの型名は、見た目の構造（`Row`、`Card` など）ではなく概念に寄せる（`RecipeListItem`）（[UI の方針](architecture.md#ui-の方針)）
-- 画面の中の型や関数の名前には、その画面がどう見せられるか（フルスクリーンダイアログなど。[spec.md](spec.md#画面の構成)）を入れない。どう見せるかは使う側の Navigation が決め、画面はそれを知らずに作れるようにするため。画面の中で重ねて出す確認は `Dialog` と呼ぶ
 
 ## UI 層
 
