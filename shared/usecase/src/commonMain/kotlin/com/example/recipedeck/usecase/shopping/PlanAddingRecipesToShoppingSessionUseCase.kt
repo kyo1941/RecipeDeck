@@ -130,13 +130,13 @@ private fun linkIngredientsToItems(
     return IngredientsLinkedToItems(addedIngredients, missingSelectedIndexes, matchedExistingItems)
 }
 
-internal data class RecipeAddition(
+private data class RecipeAddition(
     val recipe: Recipe,
     val multiplier: Multiplier,
     val ingredients: ImmutableList<AddedRecipeIngredient>,
 )
 
-internal fun List<RecipeAddition>.addedTo(session: ShoppingSession): Pair<ShoppingSession, ImmutableList<SessionRecipeId>> {
+private fun List<RecipeAddition>.addedTo(session: ShoppingSession): Pair<ShoppingSession, ImmutableList<SessionRecipeId>> {
     val sessionRecipeIds = mutableListOf<SessionRecipeId>()
     val added = fold(session) { current, addition ->
         val (next, sessionRecipeId) = current.withAddedRecipe(addition.recipe.id, addition.recipe.name, addition.multiplier, addition.ingredients)

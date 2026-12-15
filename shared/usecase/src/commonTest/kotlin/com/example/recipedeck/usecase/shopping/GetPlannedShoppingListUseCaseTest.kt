@@ -134,6 +134,7 @@ class GetPlannedShoppingListUseCaseTest {
 
         val listed = assertIs<GetPlannedShoppingListResult.Listed>(result)
         assertEquals(listOf(true, false), listed.items.single().sources.map { it.isPurchased })
+        assertEquals(false, listed.items.single().isPurchased)
         assertEquals(listOf(false), listed.sourcesOfAddedRecipes().map { it.isPurchased })
     }
 
