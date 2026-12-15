@@ -19,14 +19,15 @@ import com.example.recipedeck.ui.recipe.CreateRecipeViewModelFactory
 import com.example.recipedeck.ui.recipe.EditRecipeViewModel
 import com.example.recipedeck.ui.recipe.EditRecipeViewModelFactory
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
-import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKeeper
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
+import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKeeper
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModel
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModelFactory
+import com.example.recipedeck.ui.shopping.AddRecipesInBulkViewModel
 import com.example.recipedeck.ui.shopping.ShoppingListViewModel
 import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.item.CreateItemUseCase
@@ -40,9 +41,10 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.FindSessionDuplicateCandidatesUseCase
+import com.example.recipedeck.usecase.shopping.GetPlannedShoppingListUseCase
+import com.example.recipedeck.usecase.shopping.PlanAddingRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
-import com.example.recipedeck.usecase.shopping.PlanAddingRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
@@ -156,6 +158,13 @@ interface AppGraph : ScreenViewModels {
         AddRecipesToShoppingSessionUseCase(planAddingRecipesToShoppingSessionUseCase, shoppingSessionRepository)
 
     @Provides
+    fun provideGetPlannedShoppingListUseCase(
+        planAddingRecipesToShoppingSessionUseCase: PlanAddingRecipesToShoppingSessionUseCase,
+        purchaseRecordRepository: PurchaseRecordRepository,
+    ): GetPlannedShoppingListUseCase =
+        GetPlannedShoppingListUseCase(planAddingRecipesToShoppingSessionUseCase, purchaseRecordRepository)
+
+    @Provides
     fun provideUndoAddingRecipeToShoppingSessionUseCase(): UndoAddingRecipeToShoppingSessionUseCase =
         UndoAddingRecipeToShoppingSessionUseCase()
 
@@ -264,5 +273,22 @@ interface AppGraph : ScreenViewModels {
     ): ShoppingListViewModel = ShoppingListViewModel(
         observeShoppingList = observeShoppingListUseCase,
         markShoppingListItemPurchased = markShoppingListItemPurchasedUseCase,
+    )
+
+    @Provides
+    fun provideAddRecipesInBulkViewModel(
+        observeRecipeListUseCase: ObserveRecipeListUseCase,
+        observeRecipeUseCase: ObserveRecipeUseCase,
+        addRecipesToShoppingSessionUseCase: AddRecipesToShoppingSessionUseCase,
+        getPlannedShoppingListUseCase: GetPlannedShoppingListUseCase,
+        itemCandidateSearcher: ItemCandidateSearcher,
+        undoableRecipeAdditions: UndoableRecipeAdditions,
+    ): AddRecipesInBulkViewModel = AddRecipesInBulkViewModel(
+        observeRecipeList = observeRecipeListUseCase,
+        observeRecipe = observeRecipeUseCase,
+        addRecipesToShoppingSession = addRecipesToShoppingSessionUseCase,
+        getPlannedShoppingList = getPlannedShoppingListUseCase,
+        itemCandidateSearcher = itemCandidateSearcher,
+        undoableRecipeAdditions = undoableRecipeAdditions,
     )
 }
