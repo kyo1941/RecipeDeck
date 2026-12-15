@@ -321,9 +321,9 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
 
-        viewModel.requestAddition()
-        assertEquals(AddRecipesInBulkPage.Cart(isConfirmingAddition = true), viewModel.state.page)
-        viewModel.cancelAddition()
+        viewModel.requestShoppingListAddition()
+        assertEquals(AddRecipesInBulkPage.Cart(isConfirmingShoppingListAddition = true), viewModel.state.page)
+        viewModel.cancelShoppingListAddition()
 
         assertEquals(AddRecipesInBulkPage.Cart(), viewModel.state.page)
         assertNull(addedInputs)
@@ -338,8 +338,8 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(misoSoup.recipe.id)
         viewModel.openCart()
 
-        viewModel.requestAddition()
-        viewModel.confirmAddition()
+        viewModel.requestShoppingListAddition()
+        viewModel.confirmShoppingListAddition()
 
         assertEquals(
             listOf(
@@ -358,7 +358,7 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
 
-        viewModel.confirmAddition()
+        viewModel.confirmShoppingListAddition()
 
         assertEquals(AddRecipesInBulkPage.Cart(), viewModel.state.page)
         assertNull(addedInputs)
@@ -378,8 +378,8 @@ class AddRecipesInBulkViewModelTest {
             viewModel.place(mapoTofu.recipe.id)
             viewModel.openCart()
 
-            viewModel.requestAddition()
-            viewModel.confirmAddition()
+            viewModel.requestShoppingListAddition()
+            viewModel.confirmShoppingListAddition()
 
             assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), viewModel.state.page, "$failure")
             assertEquals(1, viewModel.state.contents.entries.size, "$failure")
@@ -396,7 +396,7 @@ class AddRecipesInBulkViewModelTest {
         assertEquals(listOf("豆腐"), preview.itemsInCart.map { it.displayName })
         assertEquals(CombinedAmount.of(listOf(tofuInCart)), preview.itemsInCart.single().combinedAmount)
         assertEquals(listOf("豆腐", "長ネギ"), preview.itemsAfterAddition.map { it.displayName })
-        assertEquals(viewModel.state.contents.toAdditionInputs(), previewedInputs)
+        assertEquals(viewModel.state.contents.toShoppingListAdditionInputs(), previewedInputs)
     }
 
     @Test

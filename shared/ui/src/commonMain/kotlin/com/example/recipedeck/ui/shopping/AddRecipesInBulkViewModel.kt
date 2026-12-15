@@ -62,9 +62,9 @@ interface AddRecipesInBulkActions {
     fun requestClose()
     fun discard()
     fun keepCart()
-    fun requestAddition()
-    fun cancelAddition()
-    fun confirmAddition()
+    fun requestShoppingListAddition()
+    fun cancelShoppingListAddition()
+    fun confirmShoppingListAddition()
 }
 
 class AddRecipesInBulkViewModel(
@@ -105,7 +105,7 @@ class AddRecipesInBulkViewModel(
             }
         }
         viewModelScope.launch {
-            status.mapNotNull { (it as? AddRecipesInBulkStatus.InProgress)?.state?.contents?.toAdditionInputs() }.distinctUntilChanged().collectLatest { additions -> preview.value = previewOf(additions) }
+            status.mapNotNull { (it as? AddRecipesInBulkStatus.InProgress)?.state?.contents?.toShoppingListAdditionInputs() }.distinctUntilChanged().collectLatest { additions -> preview.value = previewOf(additions) }
         }
     }
 
@@ -150,7 +150,7 @@ class AddRecipesInBulkViewModel(
 
     override fun backToChoosing() = updateState { it.backToChoosingRequested() }
 
-    override fun selectView(view: RecipeCartView) = updateState { it.withView(view) }
+    override fun selectView(view: RecipeCartView) = updateState { it.copy(view = view) }
 
     override fun remove(recipeId: RecipeId) = updateState { it.removed(recipeId) }
 
@@ -164,29 +164,29 @@ class AddRecipesInBulkViewModel(
 
     override fun keepCart() = updateState { it.discardCancelled() }
 
-    override fun requestAddition() = updateState { it.additionRequested() }
+    override fun requestShoppingListAddition() = updateState { it.shoppingListAdditionRequested() }
 
-    override fun cancelAddition() = updateState { it.additionCancelled() }
+    override fun cancelShoppingListAddition() = updateState { it.shoppingListAdditionCancelled() }
 
-    override fun confirmAddition() {
-        val saving = stateInProgress?.additionConfirmed() ?: return
+    override fun confirmShoppingListAddition() {
+        val saving = stateInProgress?.shoppingListAdditionConfirmed() ?: return
         status.value = AddRecipesInBulkStatus.InProgress(saving)
         viewModelScope.launch {
-            when (val result = addRecipesToShoppingSession(saving.contents.toAdditionInputs())) {
+            when (val result = addRecipesToShoppingSession(saving.contents.toShoppingListAdditionInputs())) {
                 is AddRecipesToShoppingSessionResult.Added -> {
                     undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromShoppingList(result.sessionRecipeIds))
-                    updateStatus { it.added() }
+                    updateStatus { it.addedToShoppingList() }
                 }
                 // TODO: Recipe の削除・下書きに戻す手段や Item の削除ができて、これらが起きるようになったら、どの Recipe かを示す文言にする。今は保存の失敗として伝える。
                 is AddRecipesToShoppingSessionResult.RecipeIsDraft,
                 is AddRecipesToShoppingSessionResult.RecipeNoLongerExists,
                 is AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists,
-                -> updateState { it.additionFailed() }
+                -> updateState { it.shoppingListAdditionFailed() }
                 // 名前のない材料はカートに入らないので、起きない。
-                is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired -> updateState { it.additionFailed() }
+                is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired -> updateState { it.shoppingListAdditionFailed() }
                 is AddRecipesToShoppingSessionResult.Unexpected -> {
                     logger.e(result.cause) { "カートの Recipe を Session に追加できなかった" }
-                    updateState { it.additionFailed() }
+                    updateState { it.shoppingListAdditionFailed() }
                 }
             }
         }

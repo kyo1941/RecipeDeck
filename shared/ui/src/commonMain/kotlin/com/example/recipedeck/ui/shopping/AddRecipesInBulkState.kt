@@ -49,8 +49,6 @@ data class AddRecipesInBulkState(
     fun backToChoosingRequested(): AddRecipesInBulkState =
         if (page is AddRecipesInBulkPage.Cart && !isSaving) copy(page = AddRecipesInBulkPage.Choosing()) else this
 
-    fun withView(view: RecipeCartView): AddRecipesInBulkState = copy(view = view)
-
     fun removed(recipeId: RecipeId): AddRecipesInBulkState {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return this
         if (isSaving) return this
@@ -146,25 +144,25 @@ data class AddRecipesInBulkState(
         return copy(page = choosing.copy(isConfirmingDiscard = false))
     }
 
-    fun additionRequested(): AddRecipesInBulkState {
+    fun shoppingListAdditionRequested(): AddRecipesInBulkState {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return this
-        return if (canAddToShoppingList) copy(page = cartPage.copy(isConfirmingAddition = true)) else this
+        return if (canAddToShoppingList) copy(page = cartPage.copy(isConfirmingShoppingListAddition = true)) else this
     }
 
-    fun additionCancelled(): AddRecipesInBulkState {
+    fun shoppingListAdditionCancelled(): AddRecipesInBulkState {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return this
-        return copy(page = cartPage.copy(isConfirmingAddition = false))
+        return copy(page = cartPage.copy(isConfirmingShoppingListAddition = false))
     }
 
-    fun additionConfirmed(): AddRecipesInBulkState? {
+    fun shoppingListAdditionConfirmed(): AddRecipesInBulkState? {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return null
-        if (!cartPage.isConfirmingAddition || !canAddToShoppingList) return null
-        return copy(page = cartPage.copy(isConfirmingAddition = false, saveStatus = SaveStatus.Saving, lastRemoved = null))
+        if (!cartPage.isConfirmingShoppingListAddition || !canAddToShoppingList) return null
+        return copy(page = cartPage.copy(isConfirmingShoppingListAddition = false, saveStatus = SaveStatus.Saving, lastRemoved = null))
     }
 
-    fun added(): AddRecipesInBulkStatus = if (isSaving) AddRecipesInBulkStatus.Finished else AddRecipesInBulkStatus.InProgress(this)
+    fun addedToShoppingList(): AddRecipesInBulkStatus = if (isSaving) AddRecipesInBulkStatus.Finished else AddRecipesInBulkStatus.InProgress(this)
 
-    fun additionFailed(): AddRecipesInBulkState {
+    fun shoppingListAdditionFailed(): AddRecipesInBulkState {
         val cartPage = page as? AddRecipesInBulkPage.Cart ?: return this
         return if (isSaving) copy(page = cartPage.copy(saveStatus = SaveStatus.Failed)) else this
     }
@@ -200,7 +198,7 @@ sealed interface AddRecipesInBulkPage {
     data class Choosing(val isConfirmingDiscard: Boolean = false) : AddRecipesInBulkPage
 
     data class Cart(
-        val isConfirmingAddition: Boolean = false,
+        val isConfirmingShoppingListAddition: Boolean = false,
         val saveStatus: SaveStatus = SaveStatus.Idle,
         val lastRemoved: RemovedRecipeCartEntry? = null,
     ) : AddRecipesInBulkPage

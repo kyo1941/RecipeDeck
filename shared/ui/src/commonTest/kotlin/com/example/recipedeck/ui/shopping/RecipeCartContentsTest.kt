@@ -198,7 +198,7 @@ class RecipeCartContentsTest {
 
         assertEquals(
             listOf(RecipeAdditionInput(mapoTofuId, multiplier(2), listOf(tofuInput(quantity(2)), porkInput(quantity(1))))),
-            contents.toAdditionInputs(),
+            contents.toShoppingListAdditionInputs(),
         )
     }
 }

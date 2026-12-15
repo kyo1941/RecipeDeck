@@ -76,7 +76,7 @@ class AddRecipesInBulkStateTest {
         val placing = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(misoSoup)).placementStarted(mapoTofu)).cartOpened()
 
         assertFalse(placing.canAddToShoppingList)
-        assertEquals(placing, placing.additionRequested())
+        assertEquals(placing, placing.shoppingListAdditionRequested())
         assertTrue(placing.placementFinished(mapoTofu, foundOf(mapoTofu)).canAddToShoppingList)
         assertTrue(placing.placementFinished(mapoTofu, ObserveRecipeResult.RecipeNoLongerExists).canAddToShoppingList)
     }
@@ -136,7 +136,7 @@ class AddRecipesInBulkStateTest {
 
     @Test
     fun 保存中は外せず選ぶ一覧へも戻れない() {
-        val saving = assertNotNull(cartPage.additionRequested().additionConfirmed())
+        val saving = assertNotNull(cartPage.shoppingListAdditionRequested().shoppingListAdditionConfirmed())
 
         assertEquals(saving, saving.removed(mapoTofu))
         assertEquals(saving, saving.backToChoosingRequested())
@@ -162,9 +162,9 @@ class AddRecipesInBulkStateTest {
     @Test
     fun 追加は確かめてからだけ始め外した1件は忘れる() {
         val removed = cartPage.removed(mapoTofu)
-        assertNull(removed.additionConfirmed())
+        assertNull(removed.shoppingListAdditionConfirmed())
 
-        val saving = assertNotNull(removed.additionRequested().additionConfirmed())
+        val saving = assertNotNull(removed.shoppingListAdditionRequested().shoppingListAdditionConfirmed())
 
         assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Saving), saving.page)
         assertFalse(saving.canAddToShoppingList)
@@ -172,10 +172,10 @@ class AddRecipesInBulkStateTest {
 
     @Test
     fun 追加できたら閉じ追加できなければ失敗を示してカートを残す() {
-        val saving = assertNotNull(cartPage.additionRequested().additionConfirmed())
+        val saving = assertNotNull(cartPage.shoppingListAdditionRequested().shoppingListAdditionConfirmed())
 
-        assertEquals(AddRecipesInBulkStatus.Finished, saving.added())
-        val failed = saving.additionFailed()
+        assertEquals(AddRecipesInBulkStatus.Finished, saving.addedToShoppingList())
+        val failed = saving.shoppingListAdditionFailed()
         assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), failed.page)
         assertEquals(saving.contents, failed.contents)
         assertTrue(failed.canAddToShoppingList)
@@ -186,7 +186,7 @@ class AddRecipesInBulkStateTest {
         assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu)).page)
         assertNull(cartPage.choosableRecipeEditingStarted(mapoTofu))
         assertIs<AddRecipesInBulkPage.Editing.CartEntry>(cartPage.cartEntryEditingStarted(mapoTofu).page)
-        val saving = assertNotNull(cartPage.additionRequested().additionConfirmed())
+        val saving = assertNotNull(cartPage.shoppingListAdditionRequested().shoppingListAdditionConfirmed())
         assertEquals(saving, saving.cartEntryEditingStarted(mapoTofu))
     }
 
