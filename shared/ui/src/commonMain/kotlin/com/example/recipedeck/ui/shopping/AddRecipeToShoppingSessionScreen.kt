@@ -127,12 +127,11 @@ fun AddRecipeToShoppingSessionScreen(
         }
     }
 
-    if (editor != null) SessionRecipeDiscardDialog(editor, actions)
+    if (editor?.isConfirmingDiscard == true) SessionRecipeDiscardDialog(actions)
 }
 
 @Composable
-internal fun SessionRecipeDiscardDialog(editor: SessionRecipeEditorUiState, actions: SessionRecipeEditorActions) {
-    if (!editor.isConfirmingDiscard) return
+internal fun SessionRecipeDiscardDialog(actions: SessionRecipeEditorActions) {
     AlertDialog(
         onDismissRequest = actions::keepEditing,
         title = { Text(stringResource(Res.string.session_recipe_editor_discard_title)) },

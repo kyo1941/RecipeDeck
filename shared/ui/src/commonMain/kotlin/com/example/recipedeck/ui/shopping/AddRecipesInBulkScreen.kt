@@ -169,7 +169,7 @@ private fun EditingPage(
         }
     }
 
-    if (editor != null) SessionRecipeDiscardDialog(editor, editorActions)
+    if (editor?.isConfirmingDiscard == true) SessionRecipeDiscardDialog(editorActions)
 }
 
 @Composable
