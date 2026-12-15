@@ -13,6 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -41,6 +42,8 @@ import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.resources.Res
+import com.example.recipedeck.ui.resources.added_to_shopping_list
+import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
 import com.example.recipedeck.ui.resources.navigation_shopping_list
 import com.example.recipedeck.ui.resources.shopping_list_add_recipe
 import com.example.recipedeck.ui.resources.shopping_list_amount_separator
@@ -59,6 +62,7 @@ import org.jetbrains.compose.resources.stringResource
 fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick: () -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showsPurchaseSaveFailure by viewModel.showsPurchaseSaveFailure.collectAsStateWithLifecycle()
+    val undoTarget by viewModel.undoTarget.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) {
         onDispose { viewModel.interruptPurchaseSaveFailureNotice() }
     }
@@ -66,10 +70,13 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
     ShoppingListScreen(
         uiState = uiState,
         showsPurchaseSaveFailure = showsPurchaseSaveFailure,
+        undoTarget = undoTarget,
         onRetry = viewModel::retry,
         onAddRecipeClick = onAddRecipeClick,
         onPurchasedToggle = viewModel::togglePurchased,
         onPurchaseSaveFailureNoticeFinished = viewModel::finishPurchaseSaveFailureNotice,
+        onUndoAddition = viewModel::undoAddition,
+        onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
         modifier = modifier,
     )
 }
@@ -78,10 +85,13 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
 fun ShoppingListScreen(
     uiState: ShoppingListUiState,
     showsPurchaseSaveFailure: Boolean,
+    undoTarget: UndoableRecipeAddition.FromShoppingList?,
     onRetry: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onPurchasedToggle: (SessionItemId) -> Unit,
     onPurchaseSaveFailureNoticeFinished: () -> Unit,
+    onUndoAddition: () -> Unit,
+    onUndoTargetDiscardIfStill: (UndoableRecipeAddition.FromShoppingList) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -90,6 +100,15 @@ fun ShoppingListScreen(
         if (!showsPurchaseSaveFailure) return@LaunchedEffect
         snackbarHostState.showSnackbar(purchaseSaveFailedMessage, duration = SnackbarDuration.Long)
         onPurchaseSaveFailureNoticeFinished()
+    }
+    val addedMessage = stringResource(Res.string.added_to_shopping_list)
+    val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
+    LaunchedEffect(undoTarget) {
+        if (undoTarget == null) return@LaunchedEffect
+        when (snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
+            SnackbarResult.ActionPerformed -> onUndoAddition()
+            SnackbarResult.Dismissed -> onUndoTargetDiscardIfStill(undoTarget)
+        }
     }
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -226,10 +245,13 @@ private fun ShoppingListScreenListedPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(previewItems),
             showsPurchaseSaveFailure = false,
+            undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
+            onUndoAddition = {},
+            onUndoTargetDiscardIfStill = {},
         )
     }
 }
@@ -241,10 +263,13 @@ private fun ShoppingListScreenNoItemsPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(persistentListOf()),
             showsPurchaseSaveFailure = false,
+            undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
+            onUndoAddition = {},
+            onUndoTargetDiscardIfStill = {},
         )
     }
 }
@@ -256,10 +281,13 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.NoActiveSession,
             showsPurchaseSaveFailure = false,
+            undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
+            onUndoAddition = {},
+            onUndoTargetDiscardIfStill = {},
         )
     }
 }
@@ -271,10 +299,13 @@ private fun ShoppingListScreenLoadFailedPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.LoadFailed,
             showsPurchaseSaveFailure = false,
+            undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
+            onUndoAddition = {},
+            onUndoTargetDiscardIfStill = {},
         )
     }
 }

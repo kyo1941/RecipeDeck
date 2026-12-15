@@ -11,6 +11,7 @@ import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedResu
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,7 +20,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -27,12 +30,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class ShoppingListViewModel(
     observeShoppingList: ObserveShoppingListUseCase,
     private val markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase,
+    private val undoAddingRecipe: UndoAddingRecipeToShoppingSessionUseCase,
+    undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val purchasedBySourceId = MutableStateFlow<Map<ShoppingListItemSourceId, Boolean>?>(null)
@@ -61,6 +67,9 @@ class ShoppingListViewModel(
         combine(shoppingList.filterNotNull(), purchasedBySourceId) { result, purchases -> result.toUiState(purchases.orEmpty()) }
             .stateIn(viewModelScope, SharingStarted.Lazily, ShoppingListUiState.Loading)
 
+    private val _undoTarget = MutableStateFlow<UndoableRecipeAddition.FromShoppingList?>(null)
+    val undoTarget: StateFlow<UndoableRecipeAddition.FromShoppingList?> = _undoTarget.asStateFlow()
+
     val showsPurchaseSaveFailure: StateFlow<Boolean> = purchaseSaveFailureNotice
         .map { it == PurchaseSaveFailureNotice.SHOWING }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
@@ -69,6 +78,20 @@ class ShoppingListViewModel(
         viewModelScope.launch {
             for (request in purchaseRequests) record(request)
         }
+        viewModelScope.launch {
+            undoableRecipeAdditions.added
+                .filterIsInstance<UndoableRecipeAddition.FromShoppingList>()
+                .collect { _undoTarget.value = it }
+        }
+    }
+
+    fun discardUndoTargetIfStill(target: UndoableRecipeAddition.FromShoppingList) {
+        _undoTarget.compareAndSet(target, null)
+    }
+
+    fun undoAddition() {
+        val target = _undoTarget.getAndUpdate { null } ?: return
+        viewModelScope.launch { target.sessionRecipeIds.asReversed().forEach { undoAddingRecipe(it) } }
     }
 
     fun retry() {

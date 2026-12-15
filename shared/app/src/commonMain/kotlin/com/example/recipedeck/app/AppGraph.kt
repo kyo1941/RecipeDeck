@@ -270,9 +270,13 @@ interface AppGraph : ScreenViewModels {
     fun provideShoppingListViewModel(
         observeShoppingListUseCase: ObserveShoppingListUseCase,
         markShoppingListItemPurchasedUseCase: MarkShoppingListItemPurchasedUseCase,
+        undoAddingRecipeToShoppingSessionUseCase: UndoAddingRecipeToShoppingSessionUseCase,
+        undoableRecipeAdditions: UndoableRecipeAdditions,
     ): ShoppingListViewModel = ShoppingListViewModel(
         observeShoppingList = observeShoppingListUseCase,
         markShoppingListItemPurchased = markShoppingListItemPurchasedUseCase,
+        undoAddingRecipe = undoAddingRecipeToShoppingSessionUseCase,
+        undoableRecipeAdditions = undoableRecipeAdditions,
     )
 
     @Provides
