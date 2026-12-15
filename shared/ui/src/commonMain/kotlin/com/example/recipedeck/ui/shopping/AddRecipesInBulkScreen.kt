@@ -3,6 +3,7 @@ package com.example.recipedeck.ui.shopping
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -106,54 +107,69 @@ fun AddRecipesInBulkScreen(
     actions: AddRecipesInBulkActions,
     modifier: Modifier = Modifier,
 ) {
-    val open = uiState as? AddRecipesInBulkUiState.Open
-    ModalBackHandler(onCloseRequest = actions::requestClose)
-    when (val page = open?.state?.page) {
-        is AddRecipesInBulkPage.Cart -> CartPage(open, page, actions, modifier)
-        is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Editing, null ->
-            ChoosingPage(uiState, open?.state?.page as? AddRecipesInBulkPage.Choosing, actions, modifier)
+    when (uiState) {
+        AddRecipesInBulkUiState.Loading, AddRecipesInBulkUiState.Closed -> ChoosingFrame(actions, modifier) { contentModifier ->
+            CenteredContent(contentModifier) { CircularProgressIndicator() }
+        }
+        AddRecipesInBulkUiState.LoadFailed -> ChoosingFrame(actions, modifier) { contentModifier ->
+            LoadFailedContent(stringResource(Res.string.recipe_list_load_failed), actions::retry, contentModifier)
+        }
+        is AddRecipesInBulkUiState.Open -> when (val page = uiState.state.page) {
+            is AddRecipesInBulkPage.Choosing -> ChoosingPage(uiState, page, actions, modifier)
+            is AddRecipesInBulkPage.Cart -> CartPage(uiState, page, actions, modifier)
+            is AddRecipesInBulkPage.Editing -> Unit
+        }
     }
 }
 
 @Composable
-private fun ChoosingPage(
-    uiState: AddRecipesInBulkUiState,
-    choosing: AddRecipesInBulkPage.Choosing?,
+private fun ChoosingFrame(
     actions: AddRecipesInBulkActions,
     modifier: Modifier,
+    topBarActions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
 ) {
-    val open = uiState as? AddRecipesInBulkUiState.Open
+    ModalBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.add_recipes_in_bulk_title)) },
                 navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = true) },
-                actions = {
-                    if (open != null) {
-                        TextButton(onClick = actions::openCart, enabled = open.state.canOpenCart) {
-                            Text(stringResource(Res.string.recipe_cart_review, open.state.contents.entries.size))
-                        }
-                    }
-                },
+                actions = topBarActions,
             )
         },
-    ) { innerPadding ->
-        val contentModifier = Modifier.padding(innerPadding)
-        when (uiState) {
-            AddRecipesInBulkUiState.Loading, AddRecipesInBulkUiState.Closed -> CenteredContent(contentModifier) { CircularProgressIndicator() }
-            AddRecipesInBulkUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_list_load_failed), actions::retry, contentModifier)
-            is AddRecipesInBulkUiState.Open -> if (uiState.choosableRecipes.isEmpty()) {
-                CenteredContent(contentModifier) { Text(stringResource(Res.string.add_recipes_in_bulk_no_recipes)) }
-            } else {
-                LazyColumn(contentModifier.fillMaxSize()) {
-                    items(uiState.choosableRecipes, key = { it.id.value }) { choice -> ChoosableRecipeContent(choice, actions) }
-                }
+    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
+}
+
+@Composable
+private fun ChoosingPage(
+    open: AddRecipesInBulkUiState.Open,
+    choosingPage: AddRecipesInBulkPage.Choosing,
+    actions: AddRecipesInBulkActions,
+    modifier: Modifier,
+) {
+    val state = open.state
+
+    ChoosingFrame(
+        actions = actions,
+        modifier = modifier,
+        topBarActions = {
+            TextButton(onClick = actions::openCart, enabled = state.canOpenCart) {
+                Text(stringResource(Res.string.recipe_cart_review, state.contents.entries.size))
+            }
+        },
+    ) { contentModifier ->
+        if (open.choosableRecipes.isEmpty()) {
+            CenteredContent(contentModifier) { Text(stringResource(Res.string.add_recipes_in_bulk_no_recipes)) }
+        } else {
+            LazyColumn(contentModifier.fillMaxSize()) {
+                items(open.choosableRecipes, key = { it.id.value }) { choice -> ChoosableRecipeContent(choice, actions) }
             }
         }
     }
 
-    if (choosing?.isConfirmingDiscard == true) {
+    if (choosingPage.isConfirmingDiscard) {
         AlertDialog(
             onDismissRequest = actions::keepCart,
             title = { Text(stringResource(Res.string.add_recipes_in_bulk_discard_title)) },
@@ -210,6 +226,8 @@ private fun CartPage(
         }
     }
     val isSaving = cartPage.saveStatus == SaveStatus.Saving
+
+    ModalBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
