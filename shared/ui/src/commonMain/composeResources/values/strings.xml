@@ -72,6 +72,7 @@
     <string name="add_recipes_in_bulk_no_recipes">追加できるレシピはありません</string>
     <string name="recipe_cart_review">カートを見る（%1$d件）</string>
     <string name="recipe_cart_place">カートに入れる</string>
+    <string name="add_recipes_in_bulk_adjust">材料を調整</string>
     <string name="add_recipes_in_bulk_decrease">−</string>
     <string name="add_recipes_in_bulk_increase">＋</string>
     <string name="add_recipes_in_bulk_decrease_multiplier">倍率を下げる</string>
@@ -89,9 +90,12 @@
     <string name="recipe_cart_view_recipes">レシピ</string>
     <string name="recipe_cart_includes_current_list">今の買い物リストと合わせる</string>
     <string name="recipe_cart_preview_failed">買い物リストでの見え方を出せませんでした</string>
+    <string name="recipe_cart_edit">編集</string>
     <string name="recipe_cart_remove">外す</string>
     <string name="recipe_cart_removed">カートから外しました</string>
     <string name="recipe_cart_removed_undo">元に戻す</string>
+    <string name="add_recipes_in_bulk_editor_title">材料を調整</string>
+    <string name="recipe_cart_update">カートを更新</string>
     <string name="added_to_shopping_list">買い物リストに追加しました</string>
     <string name="added_to_shopping_list_undo">元に戻す</string>
 </resources>

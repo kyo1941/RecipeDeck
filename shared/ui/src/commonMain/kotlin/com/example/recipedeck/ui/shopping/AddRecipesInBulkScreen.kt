@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,11 +60,13 @@ import com.example.recipedeck.ui.navigation.ModalCloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.ui.resources.Res
+import com.example.recipedeck.ui.resources.add_recipes_in_bulk_adjust
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease_multiplier
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_discard
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_discard_title
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_do_nothing
+import com.example.recipedeck.ui.resources.add_recipes_in_bulk_editor_title
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_increase
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_increase_multiplier
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_no_recipes
@@ -73,6 +76,7 @@ import com.example.recipedeck.ui.resources.recipe_cart_add
 import com.example.recipedeck.ui.resources.recipe_cart_add_confirm
 import com.example.recipedeck.ui.resources.recipe_cart_add_failed
 import com.example.recipedeck.ui.resources.recipe_cart_add_title
+import com.example.recipedeck.ui.resources.recipe_cart_edit
 import com.example.recipedeck.ui.resources.recipe_cart_empty
 import com.example.recipedeck.ui.resources.recipe_cart_includes_current_list
 import com.example.recipedeck.ui.resources.recipe_cart_place
@@ -82,9 +86,12 @@ import com.example.recipedeck.ui.resources.recipe_cart_removed
 import com.example.recipedeck.ui.resources.recipe_cart_removed_undo
 import com.example.recipedeck.ui.resources.recipe_cart_review
 import com.example.recipedeck.ui.resources.recipe_cart_title
+import com.example.recipedeck.ui.resources.recipe_cart_update
 import com.example.recipedeck.ui.resources.recipe_cart_view_items
 import com.example.recipedeck.ui.resources.recipe_cart_view_recipes
 import com.example.recipedeck.ui.resources.recipe_list_load_failed
+import com.example.recipedeck.ui.resources.recipe_load_failed
+import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplier
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -97,13 +104,14 @@ fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed:
     LaunchedEffect(uiState) {
         if (uiState == AddRecipesInBulkUiState.Closed) onClosed()
     }
-    AddRecipesInBulkScreen(uiState, actions = viewModel, modifier = modifier)
+    AddRecipesInBulkScreen(uiState, actions = viewModel, editorActions = viewModel.editorActions, modifier = modifier)
 }
 
 @Composable
 fun AddRecipesInBulkScreen(
     uiState: AddRecipesInBulkUiState,
     actions: AddRecipesInBulkActions,
+    editorActions: SessionRecipeEditorActions,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
@@ -116,9 +124,52 @@ fun AddRecipesInBulkScreen(
         is AddRecipesInBulkUiState.Open -> when (val page = uiState.state.page) {
             is AddRecipesInBulkPage.Choosing -> ChoosingPage(uiState, page, actions, modifier)
             is AddRecipesInBulkPage.Cart -> CartPage(uiState, page, actions, modifier)
-            is AddRecipesInBulkPage.Editing -> Unit
+            is AddRecipesInBulkPage.Editing -> EditingPage(page, actions, editorActions, modifier)
         }
     }
+}
+
+@Composable
+private fun EditingPage(
+    editingPage: AddRecipesInBulkPage.Editing,
+    actions: AddRecipesInBulkActions,
+    editorActions: SessionRecipeEditorActions,
+    modifier: Modifier,
+) {
+    val editor = editingPage.editor
+    val confirmLabel = when (editingPage) {
+        is AddRecipesInBulkPage.Editing.ChoosableRecipe -> Res.string.recipe_cart_place
+        is AddRecipesInBulkPage.Editing.CartEntry -> Res.string.recipe_cart_update
+    }
+
+    ModalBackHandler(onCloseRequest = editorActions::requestClose)
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.add_recipes_in_bulk_editor_title)) },
+                navigationIcon = { ModalCloseButton(onCloseRequest = editorActions::requestClose, enabled = true) },
+                actions = {
+                    if (editor != null) TextButton(onClick = editorActions::save) { Text(stringResource(confirmLabel)) }
+                },
+            )
+        },
+    ) { innerPadding ->
+        val contentModifier = Modifier.padding(innerPadding)
+        when (editingPage) {
+            is AddRecipesInBulkPage.Editing.ChoosableRecipe -> when (val load = editingPage.load) {
+                AddRecipesInBulkEditorLoad.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
+                AddRecipesInBulkEditorLoad.LoadFailed ->
+                    LoadFailedContent(stringResource(Res.string.recipe_load_failed), actions::retryEditor, contentModifier)
+                AddRecipesInBulkEditorLoad.RecipeNoLongerExists ->
+                    CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
+                is AddRecipesInBulkEditorLoad.Loaded -> SessionRecipeEditorForm(load.editor, editorActions, contentModifier)
+            }
+            is AddRecipesInBulkPage.Editing.CartEntry -> SessionRecipeEditorForm(editingPage.editor, editorActions, contentModifier)
+        }
+    }
+
+    if (editor != null) SessionRecipeDiscardDialog(editor, editorActions)
 }
 
 @Composable
@@ -182,6 +233,9 @@ private fun ChoosingPage(
 private fun ChoosableRecipeContent(choice: ChoosableRecipe, actions: AddRecipesInBulkActions) {
     ListItem(
         headlineContent = { Text(choice.name) },
+        supportingContent = {
+            TextButton(onClick = { actions.editChoosableRecipe(choice.id) }) { Text(stringResource(Res.string.add_recipes_in_bulk_adjust)) }
+        },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val decrease = stringResource(Res.string.add_recipes_in_bulk_decrease_multiplier)
@@ -355,6 +409,7 @@ private fun RecipeCartEntryContent(entry: RecipeCartEntry, enabled: Boolean, act
         },
         trailingContent = {
             Row {
+                TextButton(onClick = { actions.editCartEntry(entry.recipeId) }, enabled = enabled) { Text(stringResource(Res.string.recipe_cart_edit)) }
                 TextButton(onClick = { actions.remove(entry.recipeId) }, enabled = enabled) { Text(stringResource(Res.string.recipe_cart_remove)) }
             }
         },
@@ -398,7 +453,7 @@ private val previewState: AddRecipesInBulkState
 @Composable
 private fun AddRecipesInBulkScreenChoosingPreview() {
     ScreenPreview {
-        AddRecipesInBulkScreen(AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState, RecipeCartPreview.Empty), PreviewAddRecipesInBulkActions)
+        AddRecipesInBulkScreen(AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState, RecipeCartPreview.Empty), PreviewAddRecipesInBulkActions, PreviewEditorActions)
     }
 }
 
@@ -409,6 +464,7 @@ private fun AddRecipesInBulkScreenConfirmingDiscardPreview() {
         AddRecipesInBulkScreen(
             AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.copy(page = AddRecipesInBulkPage.Choosing(isConfirmingDiscard = true)), RecipeCartPreview.Empty),
             PreviewAddRecipesInBulkActions,
+            PreviewEditorActions,
         )
     }
 }
@@ -428,6 +484,7 @@ private fun AddRecipesInBulkScreenCartItemsPreview() {
                 ),
             ),
             PreviewAddRecipesInBulkActions,
+            PreviewEditorActions,
         )
     }
 }
@@ -450,6 +507,7 @@ private fun AddRecipesInBulkScreenCartItemsAfterShoppingListAdditionPreview() {
                 ),
             ),
             PreviewAddRecipesInBulkActions,
+            PreviewEditorActions,
         )
     }
 }
@@ -461,6 +519,7 @@ private fun AddRecipesInBulkScreenCartPreviewFailedPreview() {
         AddRecipesInBulkScreen(
             AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened(), RecipeCartPreview.Failed),
             PreviewAddRecipesInBulkActions,
+            PreviewEditorActions,
         )
     }
 }
@@ -472,6 +531,7 @@ private fun AddRecipesInBulkScreenCartRecipesPreview() {
         AddRecipesInBulkScreen(
             AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened().copy(view = RecipeCartView.RECIPES), RecipeCartPreview.Empty),
             PreviewAddRecipesInBulkActions,
+            PreviewEditorActions,
         )
     }
 }
@@ -483,6 +543,24 @@ private fun AddRecipesInBulkScreenConfirmingAdditionPreview() {
         AddRecipesInBulkScreen(
             AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened().shoppingListAdditionRequested(), RecipeCartPreview.Empty),
             PreviewAddRecipesInBulkActions,
+            PreviewEditorActions,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun AddRecipesInBulkScreenEditingEntryPreview() {
+    val recipeId = previewState.contents.entries.single().recipeId
+    ScreenPreview {
+        AddRecipesInBulkScreen(
+            AddRecipesInBulkUiState.Open(
+                previewChoosableRecipes,
+                previewState.cartOpened().cartEntryEditingStarted(recipeId),
+                RecipeCartPreview.Empty,
+            ),
+            PreviewAddRecipesInBulkActions,
+            PreviewEditorActions,
         )
     }
 }
@@ -490,7 +568,7 @@ private fun AddRecipesInBulkScreenConfirmingAdditionPreview() {
 @Preview
 @Composable
 private fun AddRecipesInBulkScreenLoadFailedPreview() {
-    ScreenPreview { AddRecipesInBulkScreen(AddRecipesInBulkUiState.LoadFailed, PreviewAddRecipesInBulkActions) }
+    ScreenPreview { AddRecipesInBulkScreen(AddRecipesInBulkUiState.LoadFailed, PreviewAddRecipesInBulkActions, PreviewEditorActions) }
 }
 
 private object PreviewAddRecipesInBulkActions : AddRecipesInBulkActions {
@@ -514,4 +592,23 @@ private object PreviewAddRecipesInBulkActions : AddRecipesInBulkActions {
     override fun requestShoppingListAddition() = Unit
     override fun cancelShoppingListAddition() = Unit
     override fun confirmShoppingListAddition() = Unit
+}
+
+private object PreviewEditorActions : SessionRecipeEditorActions {
+    override fun selectMultiplier(multiplier: Multiplier) = Unit
+    override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) = Unit
+    override fun insertRecipeIngredientFractionSlash(key: Long) = Unit
+    override fun changeRecipeIngredientUnit(key: Long, unit: AmountUnit?) = Unit
+    override fun changeExcluded(key: Long, isExcluded: Boolean) = Unit
+    override fun changeExtraIngredientName(key: Long, name: String) = Unit
+    override fun selectExtraItem(key: Long, item: Item) = Unit
+    override fun changeExtraIngredientQuantity(key: Long, quantity: TextFieldValue) = Unit
+    override fun insertExtraIngredientFractionSlash(key: Long) = Unit
+    override fun changeExtraIngredientUnit(key: Long, unit: AmountUnit?) = Unit
+    override fun addExtraIngredient() = Unit
+    override fun removeExtraIngredient(key: Long) = Unit
+    override fun save() = Unit
+    override fun requestClose() = Unit
+    override fun discard() = Unit
+    override fun keepEditing() = Unit
 }
