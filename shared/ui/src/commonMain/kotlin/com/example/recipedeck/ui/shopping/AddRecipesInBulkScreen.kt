@@ -1,25 +1,40 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
@@ -36,9 +51,12 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.ModalBackHandler
 import com.example.recipedeck.ui.navigation.ModalCloseButton
+import com.example.recipedeck.ui.recipe.SaveFailedMessage
+import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease_multiplier
@@ -49,9 +67,26 @@ import com.example.recipedeck.ui.resources.add_recipes_in_bulk_increase
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_increase_multiplier
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_no_recipes
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_title
+import com.example.recipedeck.ui.resources.add_recipes_in_bulk_title
+import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
+import com.example.recipedeck.ui.resources.navigation_back
+import com.example.recipedeck.ui.resources.recipe_cart_add
+import com.example.recipedeck.ui.resources.recipe_cart_add_confirm
+import com.example.recipedeck.ui.resources.recipe_cart_add_title
+import com.example.recipedeck.ui.resources.recipe_cart_empty
+import com.example.recipedeck.ui.resources.recipe_cart_includes_current_list
 import com.example.recipedeck.ui.resources.recipe_cart_place
+import com.example.recipedeck.ui.resources.recipe_cart_preview_failed
+import com.example.recipedeck.ui.resources.recipe_cart_remove
+import com.example.recipedeck.ui.resources.recipe_cart_removed
+import com.example.recipedeck.ui.resources.recipe_cart_review
+import com.example.recipedeck.ui.resources.recipe_cart_title
+import com.example.recipedeck.ui.resources.recipe_cart_view_items
+import com.example.recipedeck.ui.resources.recipe_cart_view_recipes
 import com.example.recipedeck.ui.resources.recipe_list_load_failed
+import com.example.recipedeck.ui.resources.session_recipe_editor_add_failed
 import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplier
+import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
@@ -71,8 +106,13 @@ fun AddRecipesInBulkScreen(
     actions: AddRecipesInBulkActions,
     modifier: Modifier = Modifier,
 ) {
+    val open = uiState as? AddRecipesInBulkUiState.Open
     ModalBackHandler(onCloseRequest = actions::requestClose)
-    ChoosingPage(uiState, (uiState as? AddRecipesInBulkUiState.Open)?.state?.page as? AddRecipesInBulkPage.Choosing, actions, modifier)
+    when (val page = open?.state?.page) {
+        is AddRecipesInBulkPage.Cart -> CartPage(open, page, actions, modifier)
+        is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Editing, null ->
+            ChoosingPage(uiState, open?.state?.page as? AddRecipesInBulkPage.Choosing, actions, modifier)
+    }
 }
 
 @Composable
@@ -82,12 +122,20 @@ private fun ChoosingPage(
     actions: AddRecipesInBulkActions,
     modifier: Modifier,
 ) {
+    val open = uiState as? AddRecipesInBulkUiState.Open
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.add_recipes_in_bulk_title)) },
                 navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = true) },
+                actions = {
+                    if (open != null) {
+                        TextButton(onClick = actions::openCart, enabled = open.state.canOpenCart) {
+                            Text(stringResource(Res.string.recipe_cart_review, open.state.contents.entries.size))
+                        }
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -142,6 +190,150 @@ private fun ChoosableRecipeContent(choice: ChoosableRecipe, actions: AddRecipesI
     )
 }
 
+@Composable
+private fun CartPage(
+    open: AddRecipesInBulkUiState.Open,
+    cartPage: AddRecipesInBulkPage.Cart,
+    actions: AddRecipesInBulkActions,
+    modifier: Modifier,
+) {
+    val state = open.state
+    val snackbarHostState = remember { SnackbarHostState() }
+    val removedMessage = stringResource(Res.string.recipe_cart_removed)
+    val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
+    val lastRemoved = cartPage.lastRemoved
+    LaunchedEffect(lastRemoved) {
+        if (lastRemoved == null) return@LaunchedEffect
+        when (snackbarHostState.showSnackbar(removedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
+            SnackbarResult.ActionPerformed -> actions.undoRemoval()
+            SnackbarResult.Dismissed -> actions.discardRemovalUndoIfStill(lastRemoved)
+        }
+    }
+    val isSaving = cartPage.saveStatus == SaveStatus.Saving
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.recipe_cart_title)) },
+                navigationIcon = {
+                    TextButton(onClick = actions::backToChoosing, enabled = !isSaving) { Text(stringResource(Res.string.navigation_back)) }
+                },
+                actions = {
+                    TextButton(onClick = actions::requestShoppingListAddition, enabled = state.canAddToShoppingList) { Text(stringResource(Res.string.recipe_cart_add)) }
+                },
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(Modifier.padding(innerPadding).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (cartPage.saveStatus == SaveStatus.Failed) {
+                item { SaveFailedMessage(stringResource(Res.string.session_recipe_editor_add_failed)) }
+            }
+            item { RecipeCartViewSelector(state.view, actions::selectView) }
+            when {
+                state.contents.isEmpty -> item {
+                    Text(stringResource(Res.string.recipe_cart_empty), modifier = Modifier.padding(horizontal = 16.dp))
+                }
+                state.view == RecipeCartView.RECIPES -> items(state.contents.entries, key = { it.recipeId.value }) { entry ->
+                    RecipeCartEntryContent(entry, enabled = !isSaving, actions)
+                }
+                else -> previewItems(open.preview, state.view)
+            }
+        }
+    }
+
+    if (cartPage.isConfirmingShoppingListAddition) {
+        AlertDialog(
+            onDismissRequest = actions::cancelShoppingListAddition,
+            title = { Text(stringResource(Res.string.recipe_cart_add_title)) },
+            confirmButton = { TextButton(onClick = actions::confirmShoppingListAddition) { Text(stringResource(Res.string.recipe_cart_add_confirm)) } },
+            dismissButton = { TextButton(onClick = actions::cancelShoppingListAddition) { Text(stringResource(Res.string.add_recipes_in_bulk_do_nothing)) } },
+        )
+    }
+}
+
+@Composable
+private fun RecipeCartViewSelector(view: RecipeCartView, onSelect: (RecipeCartView) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = view != RecipeCartView.RECIPES,
+                onClick = { if (view == RecipeCartView.RECIPES) onSelect(RecipeCartView.ITEMS_IN_CART) },
+                label = { Text(stringResource(Res.string.recipe_cart_view_items)) },
+            )
+            FilterChip(
+                selected = view == RecipeCartView.RECIPES,
+                onClick = { onSelect(RecipeCartView.RECIPES) },
+                label = { Text(stringResource(Res.string.recipe_cart_view_recipes)) },
+            )
+        }
+        if (view != RecipeCartView.RECIPES) {
+            val includesCurrentList = view == RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION
+            Row(
+                modifier = Modifier.toggleable(
+                    value = includesCurrentList,
+                    role = Role.Checkbox,
+                    onValueChange = { onSelect(if (it) RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION else RecipeCartView.ITEMS_IN_CART) },
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = includesCurrentList, onCheckedChange = null)
+                Text(stringResource(Res.string.recipe_cart_includes_current_list))
+            }
+        }
+    }
+}
+
+private fun LazyListScope.previewItems(preview: RecipeCartPreview, view: RecipeCartView) {
+    when (preview) {
+        RecipeCartPreview.Empty -> Unit
+        RecipeCartPreview.Failed -> item {
+            Text(stringResource(Res.string.recipe_cart_preview_failed), modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        is RecipeCartPreview.Shown -> {
+            if (view == RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION) {
+                items(preview.itemsAfterShoppingListAddition) { item ->
+                    ListItem(
+                        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null, enabled = false) },
+                        headlineContent = { Text(item.displayName) },
+                        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+                    )
+                }
+            } else {
+                items(preview.itemsInCart) { item ->
+                    ListItem(
+                        headlineContent = { Text(item.displayName) },
+                        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecipeCartEntryContent(entry: RecipeCartEntry, enabled: Boolean, actions: AddRecipesInBulkActions) {
+    ListItem(
+        headlineContent = { Text(entry.form.recipeName) },
+        supportingContent = {
+            Column {
+                entry.ingredientsToBuy.forEach { ingredient ->
+                    Text(
+                        listOf(ingredient.name, ingredient.amount?.let { amountText(it) } ?: stringResource(Res.string.shopping_list_unspecified_amount))
+                            .joinToString(" "),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        trailingContent = {
+            Row {
+                TextButton(onClick = { actions.remove(entry.recipeId) }, enabled = enabled) { Text(stringResource(Res.string.recipe_cart_remove)) }
+            }
+        },
+    )
+}
+
 private fun previewRecipeFound(): ObserveRecipeResult.Found {
     fun notBlank(raw: String) = checkNotNull(NotBlankString.of(raw)) { "空白でない名前を渡している" }
     val tofu = Item(ItemId("item-tofu"), notBlank("豆腐"))
@@ -189,6 +381,69 @@ private fun AddRecipesInBulkScreenConfirmingDiscardPreview() {
     ScreenPreview {
         AddRecipesInBulkScreen(
             AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.copy(page = AddRecipesInBulkPage.Choosing(isConfirmingDiscard = true)), RecipeCartPreview.Empty),
+            PreviewAddRecipesInBulkActions,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun AddRecipesInBulkScreenCartItemsPreview() {
+    val combined = CombinedAmount.of(emptyList())
+    ScreenPreview {
+        AddRecipesInBulkScreen(
+            AddRecipesInBulkUiState.Open(
+                previewChoosableRecipes,
+                previewState.cartOpened(),
+                RecipeCartPreview.Shown(
+                    itemsInCart = persistentListOf(RecipeCartPreview.ItemInCart("豆腐", combined), RecipeCartPreview.ItemInCart("豚ひき肉", combined)),
+                    itemsAfterShoppingListAddition = persistentListOf(),
+                ),
+            ),
+            PreviewAddRecipesInBulkActions,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun AddRecipesInBulkScreenCartItemsAfterShoppingListAdditionPreview() {
+    val combined = CombinedAmount.of(emptyList())
+    ScreenPreview {
+        AddRecipesInBulkScreen(
+            AddRecipesInBulkUiState.Open(
+                previewChoosableRecipes,
+                previewState.cartOpened().copy(view = RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION),
+                RecipeCartPreview.Shown(
+                    itemsInCart = persistentListOf(),
+                    itemsAfterShoppingListAddition = persistentListOf(
+                        RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined, isPurchased = false),
+                        RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined, isPurchased = true),
+                    ),
+                ),
+            ),
+            PreviewAddRecipesInBulkActions,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun AddRecipesInBulkScreenCartRecipesPreview() {
+    ScreenPreview {
+        AddRecipesInBulkScreen(
+            AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened().copy(view = RecipeCartView.RECIPES), RecipeCartPreview.Empty),
+            PreviewAddRecipesInBulkActions,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun AddRecipesInBulkScreenConfirmingAdditionPreview() {
+    ScreenPreview {
+        AddRecipesInBulkScreen(
+            AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened().shoppingListAdditionRequested(), RecipeCartPreview.Empty),
             PreviewAddRecipesInBulkActions,
         )
     }

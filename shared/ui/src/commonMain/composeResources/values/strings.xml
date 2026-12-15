@@ -70,6 +70,7 @@
     <string name="shopping_list_add_recipe">レシピを追加</string>
     <string name="add_recipes_in_bulk_title">レシピを追加</string>
     <string name="add_recipes_in_bulk_no_recipes">追加できるレシピはありません</string>
+    <string name="recipe_cart_review">カートを見る（%1$d件）</string>
     <string name="recipe_cart_place">カートに入れる</string>
     <string name="add_recipes_in_bulk_decrease">−</string>
     <string name="add_recipes_in_bulk_increase">＋</string>
@@ -78,6 +79,17 @@
     <string name="add_recipes_in_bulk_discard_title">カートに入れたレシピを破棄しますか？</string>
     <string name="add_recipes_in_bulk_discard">破棄する</string>
     <string name="add_recipes_in_bulk_do_nothing">何もしない</string>
+    <string name="recipe_cart_title">カート</string>
+    <string name="recipe_cart_add">まとめて追加</string>
+    <string name="recipe_cart_add_title">カートのレシピを買い物リストに追加しますか？</string>
+    <string name="recipe_cart_add_confirm">追加する</string>
+    <string name="recipe_cart_empty">カートにレシピはありません</string>
+    <string name="recipe_cart_view_items">品目</string>
+    <string name="recipe_cart_view_recipes">レシピ</string>
+    <string name="recipe_cart_includes_current_list">今の買い物リストと合わせる</string>
+    <string name="recipe_cart_preview_failed">買い物リストでの見え方を出せませんでした</string>
+    <string name="recipe_cart_remove">外す</string>
+    <string name="recipe_cart_removed">カートから外しました</string>
     <string name="added_to_shopping_list">買い物リストに追加しました</string>
     <string name="added_to_shopping_list_undo">元に戻す</string>
 </resources>
