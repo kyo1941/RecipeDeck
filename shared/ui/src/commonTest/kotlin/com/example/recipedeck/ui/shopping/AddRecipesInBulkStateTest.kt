@@ -191,6 +191,18 @@ class AddRecipesInBulkStateTest {
     }
 
     @Test
+    fun 入れている途中のRecipeは入れ終えるまで調整を始めない() {
+        val choosing = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(mapoTofu, misoSoup)).placementStarted(mapoTofu))
+        val cart = choosing.cartOpened()
+
+        assertNull(choosing.choosableRecipeEditingStarted(mapoTofu))
+        assertEquals(cart, cart.cartEntryEditingStarted(mapoTofu))
+        assertNotNull(choosing.choosableRecipeEditingStarted(misoSoup))
+        assertIs<AddRecipesInBulkPage.Editing.CartEntry>(cart.cartEntryEditingStarted(misoSoup).page)
+        assertIs<AddRecipesInBulkPage.Editing.CartEntry>(cart.placementFinished(mapoTofu, foundOf(mapoTofu)).cartEntryEditingStarted(mapoTofu).page)
+    }
+
+    @Test
     fun 選ぶ一覧から開いた調整は読み終えたRecipeを行で選んだ倍率で編集し読めなければやり直せる() {
         val loading = assertNotNull(AddRecipesInBulkState().withMultiplierIncreased(mapoTofu).choosableRecipeEditingStarted(mapoTofu))
 

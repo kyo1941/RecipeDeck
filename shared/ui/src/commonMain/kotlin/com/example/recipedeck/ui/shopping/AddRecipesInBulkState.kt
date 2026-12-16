@@ -66,14 +66,14 @@ data class AddRecipesInBulkState(
     }
 
     fun choosableRecipeEditingStarted(recipeId: RecipeId): AddRecipesInBulkState? =
-        if (page is AddRecipesInBulkPage.Choosing) {
+        if (page is AddRecipesInBulkPage.Choosing && !isPlacing(recipeId)) {
             copy(page = AddRecipesInBulkPage.Editing.ChoosableRecipe(recipeId, AddRecipesInBulkEditorLoad.Loading))
         } else {
             null
         }
 
     fun cartEntryEditingStarted(recipeId: RecipeId): AddRecipesInBulkState {
-        if (page !is AddRecipesInBulkPage.Cart || isSaving) return this
+        if (page !is AddRecipesInBulkPage.Cart || isSaving || isPlacing(recipeId)) return this
         val entry = contents.entries.find { it.recipeId == recipeId } ?: return this
         val editor = SessionRecipeEditorUiState.startingWith(entry.form, multiplierToApply = null)
         return copy(page = AddRecipesInBulkPage.Editing.CartEntry(recipeId, editor))

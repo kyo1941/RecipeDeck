@@ -14,7 +14,10 @@ internal fun Quantity.text(notation: QuantityNotation): String = when (notation)
  */
 internal fun Quantity.editableText(notation: QuantityNotation): String = when (notation) {
     QuantityNotation.FRACTION -> "$numerator/$denominator"
-    QuantityNotation.DECIMAL -> text(notation).takeIf(::isAcceptableQuantityText) ?: "$numerator/$denominator"
+    QuantityNotation.DECIMAL -> {
+        val decimal = text(notation)
+        listOf(decimal, "$numerator/$denominator").find(::isAcceptableQuantityText) ?: decimal
+    }
 }
 
 private val acceptableQuantityText = Regex("""[0-9]{0,4}(\.[0-9]{0,3})?|[0-9]{0,4}/[0-9]{0,4}""")
