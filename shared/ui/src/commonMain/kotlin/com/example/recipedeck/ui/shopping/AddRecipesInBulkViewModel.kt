@@ -131,8 +131,9 @@ class AddRecipesInBulkViewModel(
                 is AddRecipesToShoppingSessionResult.RecipeIsDraft,
                 is AddRecipesToShoppingSessionResult.RecipeNoLongerExists,
                 is AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists,
-                is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired,
                 -> updateState { it.additionFailed() }
+                // 名前のない材料はカートに入らないので、起きない。
+                is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired -> updateState { it.additionFailed() }
                 is AddRecipesToShoppingSessionResult.Unexpected -> {
                     logger.e(result.cause) { "カートの Recipe を Session に追加できなかった" }
                     updateState { it.additionFailed() }

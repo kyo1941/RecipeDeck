@@ -249,15 +249,36 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    fun 追加できなければカートを残して失敗を示す() = runTest {
-        val viewModel = viewModel(addResult = AddRecipesToShoppingSessionResult.Unexpected(IllegalStateException("保存先に書き込めない")))
+    fun 確かめる前に追加しようとしても追加しない() = runTest {
+        val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
 
-        viewModel.requestAddition()
         viewModel.confirmAddition()
 
-        assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), viewModel.state.page)
-        assertEquals(1, viewModel.state.contents.entries.size)
+        assertEquals(AddRecipesInBulkPage.Cart(), viewModel.state.page)
+        assertNull(addedInputs)
+    }
+
+    @Test
+    fun どの理由で追加できなくてもカートを残して失敗を示す() = runTest {
+        val failures = listOf(
+            AddRecipesToShoppingSessionResult.RecipeIsDraft(additionIndex = 0),
+            AddRecipesToShoppingSessionResult.RecipeNoLongerExists(additionIndex = 0),
+            AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists(additionIndex = 0, ingredientIndexes = persistentListOf(0)),
+            AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired(additionIndex = 0, ingredientIndexes = persistentListOf(0)),
+            AddRecipesToShoppingSessionResult.Unexpected(IllegalStateException("保存先に書き込めない")),
+        )
+        for (failure in failures) {
+            val viewModel = viewModel(addResult = failure)
+            viewModel.place(mapoTofu.recipe.id)
+            viewModel.openCart()
+
+            viewModel.requestAddition()
+            viewModel.confirmAddition()
+
+            assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), viewModel.state.page, "$failure")
+            assertEquals(1, viewModel.state.contents.entries.size, "$failure")
+        }
     }
 }
