@@ -252,10 +252,10 @@ private fun CartPage(
                 return@LazyColumn
             }
             when (state.view) {
-                RecipeCartView.ITEMS_IN_CART -> previewItems(open.preview) { shown ->
+                RecipeCartView.ITEMS_IN_CART -> previewItems(open.preview, actions::retryPreview) { shown ->
                     items(shown.itemsInCart) { ItemInCartContent(it) }
                 }
-                RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION -> previewItems(open.preview) { shown ->
+                RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION -> previewItems(open.preview, actions::retryPreview) { shown ->
                     items(shown.itemsAfterShoppingListAddition) { ItemAfterShoppingListAdditionContent(it) }
                 }
                 RecipeCartView.RECIPES -> items(state.contents.entries, key = { it.recipeId.value }) { entry ->
@@ -307,11 +307,15 @@ private fun RecipeCartViewSelector(view: RecipeCartView, onSelect: (RecipeCartVi
     }
 }
 
-private fun LazyListScope.previewItems(preview: RecipeCartPreview, shownItems: LazyListScope.(RecipeCartPreview.Shown) -> Unit) {
+private fun LazyListScope.previewItems(
+    preview: RecipeCartPreview,
+    onRetry: () -> Unit,
+    shownItems: LazyListScope.(RecipeCartPreview.Shown) -> Unit,
+) {
     when (preview) {
         RecipeCartPreview.Empty -> Unit
         RecipeCartPreview.Failed -> item {
-            Text(stringResource(Res.string.recipe_cart_preview_failed), modifier = Modifier.padding(horizontal = 16.dp))
+            LoadFailedContent(stringResource(Res.string.recipe_cart_preview_failed), onRetry, Modifier.fillParentMaxWidth())
         }
         is RecipeCartPreview.Shown -> shownItems(preview)
     }
@@ -445,6 +449,17 @@ private fun AddRecipesInBulkScreenCartItemsAfterShoppingListAdditionPreview() {
                     ),
                 ),
             ),
+            PreviewAddRecipesInBulkActions,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun AddRecipesInBulkScreenCartPreviewFailedPreview() {
+    ScreenPreview {
+        AddRecipesInBulkScreen(
+            AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened(), RecipeCartPreview.Failed),
             PreviewAddRecipesInBulkActions,
         )
     }
