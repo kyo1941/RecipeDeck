@@ -136,40 +136,52 @@ private fun EditingPage(
     editorActions: SessionRecipeEditorActions,
     modifier: Modifier,
 ) {
-    val editor = editingPage.editor
-    val confirmLabel = when (editingPage) {
-        is AddRecipesInBulkPage.Editing.ChoosableRecipe -> Res.string.recipe_cart_place
-        is AddRecipesInBulkPage.Editing.CartEntry -> Res.string.recipe_cart_update
+    when (editingPage) {
+        is AddRecipesInBulkPage.Editing.ChoosableRecipe -> when (val load = editingPage.load) {
+            AddRecipesInBulkEditorLoad.Loading -> EditingFrame(editorActions, modifier) { contentModifier ->
+                CenteredContent(contentModifier) { CircularProgressIndicator() }
+            }
+            AddRecipesInBulkEditorLoad.LoadFailed -> EditingFrame(editorActions, modifier) { contentModifier ->
+                LoadFailedContent(stringResource(Res.string.recipe_load_failed), actions::retryEditor, contentModifier)
+            }
+            AddRecipesInBulkEditorLoad.RecipeNoLongerExists -> EditingFrame(editorActions, modifier) { contentModifier ->
+                CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
+            }
+            is AddRecipesInBulkEditorLoad.Loaded -> EditorContent(load.editor, stringResource(Res.string.recipe_cart_place), editorActions, modifier)
+        }
+        is AddRecipesInBulkPage.Editing.CartEntry -> EditorContent(editingPage.editor, stringResource(Res.string.recipe_cart_update), editorActions, modifier)
     }
+}
 
-    ModalBackHandler(onCloseRequest = editorActions::requestClose)
+@Composable
+private fun EditorContent(editor: SessionRecipeEditorUiState, confirmLabel: String, actions: SessionRecipeEditorActions, modifier: Modifier) {
+    EditingFrame(
+        actions = actions,
+        modifier = modifier,
+        topBarActions = { TextButton(onClick = actions::save) { Text(confirmLabel) } },
+    ) { contentModifier -> SessionRecipeEditorForm(editor, actions, contentModifier) }
+
+    if (editor.isConfirmingDiscard) SessionRecipeDiscardDialog(actions)
+}
+
+@Composable
+private fun EditingFrame(
+    actions: SessionRecipeEditorActions,
+    modifier: Modifier,
+    topBarActions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
+) {
+    ModalBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.add_recipes_in_bulk_editor_title)) },
-                navigationIcon = { ModalCloseButton(onCloseRequest = editorActions::requestClose, enabled = true) },
-                actions = {
-                    if (editor != null) TextButton(onClick = editorActions::save) { Text(stringResource(confirmLabel)) }
-                },
+                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = true) },
+                actions = topBarActions,
             )
         },
-    ) { innerPadding ->
-        val contentModifier = Modifier.padding(innerPadding)
-        when (editingPage) {
-            is AddRecipesInBulkPage.Editing.ChoosableRecipe -> when (val load = editingPage.load) {
-                AddRecipesInBulkEditorLoad.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
-                AddRecipesInBulkEditorLoad.LoadFailed ->
-                    LoadFailedContent(stringResource(Res.string.recipe_load_failed), actions::retryEditor, contentModifier)
-                AddRecipesInBulkEditorLoad.RecipeNoLongerExists ->
-                    CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
-                is AddRecipesInBulkEditorLoad.Loaded -> SessionRecipeEditorForm(load.editor, editorActions, contentModifier)
-            }
-            is AddRecipesInBulkPage.Editing.CartEntry -> SessionRecipeEditorForm(editingPage.editor, editorActions, contentModifier)
-        }
-    }
-
-    if (editor?.isConfirmingDiscard == true) SessionRecipeDiscardDialog(editorActions)
+    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
 @Composable
@@ -234,7 +246,9 @@ private fun ChoosableRecipeContent(choice: ChoosableRecipe, actions: AddRecipesI
     ListItem(
         headlineContent = { Text(choice.name) },
         supportingContent = {
-            TextButton(onClick = { actions.editChoosableRecipe(choice.id) }) { Text(stringResource(Res.string.add_recipes_in_bulk_adjust)) }
+            TextButton(onClick = { actions.editChoosableRecipe(choice.id) }, enabled = !choice.isPlacing) {
+                Text(stringResource(Res.string.add_recipes_in_bulk_adjust))
+            }
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -313,7 +327,7 @@ private fun CartPage(
                     items(shown.itemsAfterShoppingListAddition) { ItemAfterShoppingListAdditionContent(it) }
                 }
                 RecipeCartView.RECIPES -> items(state.contents.entries, key = { it.recipeId.value }) { entry ->
-                    RecipeCartEntryContent(entry, enabled = !isSaving, actions)
+                    RecipeCartEntryContent(entry, enabled = !isSaving, isPlacing = state.isPlacing(entry.recipeId), actions)
                 }
             }
         }
@@ -393,7 +407,7 @@ private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAft
 }
 
 @Composable
-private fun RecipeCartEntryContent(entry: RecipeCartEntry, enabled: Boolean, actions: AddRecipesInBulkActions) {
+private fun RecipeCartEntryContent(entry: RecipeCartEntry, enabled: Boolean, isPlacing: Boolean, actions: AddRecipesInBulkActions) {
     ListItem(
         headlineContent = { Text(entry.form.recipeName) },
         supportingContent = {
@@ -409,7 +423,9 @@ private fun RecipeCartEntryContent(entry: RecipeCartEntry, enabled: Boolean, act
         },
         trailingContent = {
             Row {
-                TextButton(onClick = { actions.editCartEntry(entry.recipeId) }, enabled = enabled) { Text(stringResource(Res.string.recipe_cart_edit)) }
+                TextButton(onClick = { actions.editCartEntry(entry.recipeId) }, enabled = enabled && !isPlacing) {
+                    Text(stringResource(Res.string.recipe_cart_edit))
+                }
                 TextButton(onClick = { actions.remove(entry.recipeId) }, enabled = enabled) { Text(stringResource(Res.string.recipe_cart_remove)) }
             }
         },
