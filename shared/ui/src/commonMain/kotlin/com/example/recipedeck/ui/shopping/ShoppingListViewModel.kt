@@ -26,11 +26,11 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -83,6 +83,10 @@ class ShoppingListViewModel(
                 .filterIsInstance<UndoableRecipeAddition.FromShoppingList>()
                 .collect { _undoTarget.value = it }
         }
+    }
+
+    fun discardUndoTarget() {
+        _undoTarget.value = null
     }
 
     fun discardUndoTargetIfStill(target: UndoableRecipeAddition.FromShoppingList) {

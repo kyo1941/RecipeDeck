@@ -604,7 +604,21 @@ class ShoppingListViewModelTest {
         undoableRecipeAdditions.notifyAdded(second)
 
         viewModel.discardUndoTargetIfStill(first)
-
         assertEquals(second, viewModel.undoTarget.value)
+
+        viewModel.discardUndoTargetIfStill(second)
+        assertNull(viewModel.undoTarget.value)
+    }
+
+    @Test
+    fun 画面を離れたら元に戻す対象を捨てて元に戻さない() = runTest {
+        val viewModel = shownViewModel()
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-1"))))
+
+        viewModel.discardUndoTarget()
+        viewModel.undoAddition()
+
+        assertNull(viewModel.undoTarget.value)
+        assertEquals(emptyList(), undoneSessionRecipeIds)
     }
 }

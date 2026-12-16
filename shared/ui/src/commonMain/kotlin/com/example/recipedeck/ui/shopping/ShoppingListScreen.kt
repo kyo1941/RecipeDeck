@@ -64,7 +64,10 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
     val showsPurchaseSaveFailure by viewModel.showsPurchaseSaveFailure.collectAsStateWithLifecycle()
     val undoTarget by viewModel.undoTarget.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) {
-        onDispose { viewModel.interruptPurchaseSaveFailureNotice() }
+        onDispose {
+            viewModel.interruptPurchaseSaveFailureNotice()
+            viewModel.discardUndoTarget()
+        }
     }
 
     ShoppingListScreen(
