@@ -109,17 +109,20 @@ class AddRecipesInBulkViewModelTest {
 
     private val listed = flowOf<ObserveRecipeListResult>(ObserveRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe)))
 
-    private fun TestScope.viewModel(
-        recipeList: Flow<ObserveRecipeListResult> = listed,
-        observeRecipe: (RecipeId) -> ObserveRecipeResult = { recipesById[it] ?: ObserveRecipeResult.RecipeNoLongerExists },
-        addResult: AddRecipesToShoppingSessionResult = AddRecipesToShoppingSessionResult.Added(addedSessionRecipeIds, persistentListOf()),
-        previewResult: GetPlannedShoppingListResult = GetPlannedShoppingListResult.Listed(
+    private val listedPreview
+        get() = GetPlannedShoppingListResult.Listed(
             items = persistentListOf(
                 previewItem("豆腐", recipeSource("tofu-in-list", SessionRecipeId("session-recipe-in-list"), pieces = 3, isPurchased = true), tofuInCart),
                 previewItem("長ネギ", recipeSource("green-onion-in-list", SessionRecipeId("session-recipe-in-list"), pieces = 1, isPurchased = true)),
             ),
             sessionRecipeIds = persistentListOf(sessionRecipeInCart),
-        ),
+        )
+
+    private fun TestScope.viewModel(
+        recipeList: Flow<ObserveRecipeListResult> = listed,
+        observeRecipe: (RecipeId) -> ObserveRecipeResult = { recipesById[it] ?: ObserveRecipeResult.RecipeNoLongerExists },
+        addResult: AddRecipesToShoppingSessionResult = AddRecipesToShoppingSessionResult.Added(addedSessionRecipeIds, persistentListOf()),
+        previewResult: () -> GetPlannedShoppingListResult = { listedPreview },
     ): AddRecipesInBulkViewModel {
         val viewModel = AddRecipesInBulkViewModel(
             observeRecipeList = { recipeList },
@@ -130,7 +133,7 @@ class AddRecipesInBulkViewModelTest {
             },
             getPlannedShoppingList = { inputs ->
                 previewedInputs = inputs
-                previewResult
+                previewResult()
             },
             itemCandidateSearcher = ItemCandidateSearcher(SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) }),
             undoableRecipeAdditions = undoableRecipeAdditions,
@@ -431,12 +434,25 @@ class AddRecipesInBulkViewModelTest {
             GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない")),
         )
         for (failure in failures) {
-            val viewModel = viewModel(previewResult = failure)
+            val viewModel = viewModel(previewResult = { failure })
 
             viewModel.place(mapoTofu.recipe.id)
 
             assertEquals(RecipeCartPreview.Failed, viewModel.open.preview, "$failure")
         }
+    }
+
+    @Test
+    fun 足した後の買い物リストを求められなければカートの中身を変えずにやり直せる() = runTest {
+        var previewResult: GetPlannedShoppingListResult = GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない"))
+        val viewModel = viewModel(previewResult = { previewResult })
+        viewModel.place(mapoTofu.recipe.id)
+        assertEquals(RecipeCartPreview.Failed, viewModel.open.preview)
+
+        previewResult = listedPreview
+        viewModel.retryPreview()
+
+        assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
     }
 
     @Test

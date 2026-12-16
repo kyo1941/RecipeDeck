@@ -54,6 +54,7 @@ interface AddRecipesInBulkActions {
     fun openCart()
     fun backToChoosing()
     fun selectView(view: RecipeCartView)
+    fun retryPreview()
     fun remove(recipeId: RecipeId)
     fun undoRemoval()
     fun discardRemovalUndoIfStill(removed: RemovedRecipeCartEntry)
@@ -74,6 +75,7 @@ class AddRecipesInBulkViewModel(
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel(), AddRecipesInBulkActions {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val previewRetryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val status = MutableStateFlow<AddRecipesInBulkStatus>(AddRecipesInBulkStatus.InProgress(AddRecipesInBulkState()))
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -86,6 +88,7 @@ class AddRecipesInBulkViewModel(
     private val plannedShoppingList = status
         .mapNotNull { (it as? AddRecipesInBulkStatus.InProgress)?.state?.contents?.toShoppingListAdditionInputs() }
         .distinctUntilChanged()
+        .combine(previewRetryRequests.onStart { emit(Unit) }) { additions, _ -> additions }
         .mapLatest { additions -> if (additions.isEmpty()) null else getPlannedShoppingList(additions) }
         .onEach { if (it is GetPlannedShoppingListResult.Unexpected) logger.e(it.cause) { "カートを足した後の買い物リストを求められなかった" } }
 
@@ -152,6 +155,10 @@ class AddRecipesInBulkViewModel(
     override fun backToChoosing() = updateState { it.backToChoosingRequested() }
 
     override fun selectView(view: RecipeCartView) = updateState { it.copy(view = view) }
+
+    override fun retryPreview() {
+        previewRetryRequests.tryEmit(Unit)
+    }
 
     override fun remove(recipeId: RecipeId) = updateState { it.removed(recipeId) }
 
