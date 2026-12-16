@@ -64,7 +64,7 @@ data class RecipeIngredientForm private constructor(
     /** 掛けたり足したりした分量は欄の文字では誤差なく表せないことがあるので、欄の文字が埋めたときのままなら、埋めた分量を使う。 */
     fun toInput(): SessionIngredientInput {
         val typed = ingredient.toInput()
-        val amount = filledAmount?.takeIf { isUntouched(it) }
+        val amount = filledAmount?.takeIf { isQuantityUntouched(it) }
         val input = if (amount == null) typed else typed.copy(quantity = amount.quantity, notation = amount.notation)
         return SessionIngredientInput(input, isExcluded)
     }
@@ -83,8 +83,8 @@ data class RecipeIngredientForm private constructor(
         filledAmount = amount,
     )
 
-    private fun isUntouched(amount: Amount): Boolean =
-        ingredient.quantity.text == amount.quantity.editableText(amount.notation) && ingredient.unit == amount.unit
+    private fun isQuantityUntouched(amount: Amount): Boolean =
+        ingredient.quantity.text == amount.quantity.editableText(amount.notation)
 
     companion object {
         fun of(key: Long, found: ObserveRecipeResult.Found.Ingredient) =

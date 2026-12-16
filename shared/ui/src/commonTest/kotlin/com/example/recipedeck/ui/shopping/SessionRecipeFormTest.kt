@@ -74,4 +74,39 @@ class SessionRecipeFormTest {
 
         assertEquals(listOf(porkInput(quantity(1, 2))), edited.toInputs())
     }
+
+    @Test
+    fun 分量の欄を書き換えない操作ではどの分量でも掛けた分量が変わらない() {
+        val multipliedAmounts = listOf(
+            Amount(quantity(2), QuantityNotation.DECIMAL, AmountUnit.GRAM) to multiplier(2),
+            Amount(quantity(1, 3), QuantityNotation.FRACTION, AmountUnit.GRAM) to multiplier(2),
+            Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM) to multiplier(1, 4),
+            Amount(quantity(3000), QuantityNotation.DECIMAL, AmountUnit.GRAM) to multiplier(4),
+        )
+        val operations = listOf<Pair<String, (RecipeIngredientForm) -> RecipeIngredientForm>>(
+            "単位を変える" to { row -> row.withIngredientChanged { it.withUnit(AmountUnit.PIECE) } },
+            "単位をなくす" to { row -> row.withIngredientChanged { it.withUnit(null) } },
+            "今回は不要にする" to { row -> row.withExcluded(true) },
+        )
+
+        for ((amount, multiplier) in multipliedAmounts) {
+            val multiplied = assertNotNull(formWith(amount).multipliedBy(multiplier))
+            val expected = assertNotNull(amount.quantity.times(multiplier))
+            for ((name, operation) in operations) {
+                val input = multiplied.withRecipeIngredientChanged(multiplied.recipeIngredients.single().key, operation).toInputs().single().ingredient
+
+                assertEquals(expected to amount.notation, input.quantity to input.notation, "$expected の分量で、$name")
+            }
+        }
+    }
+
+    @Test
+    fun 掛けた後に単位を変えたら変えた単位で渡す() {
+        val multiplied = assertNotNull(formWith(Amount(quantity(3000), QuantityNotation.DECIMAL, AmountUnit.GRAM)).multipliedBy(multiplier(4)))
+        val key = multiplied.recipeIngredients.single().key
+
+        val edited = multiplied.withRecipeIngredientChanged(key) { row -> row.withIngredientChanged { it.withUnit(AmountUnit.PIECE) } }
+
+        assertEquals(AmountUnit.PIECE, edited.toInputs().single().ingredient.unit)
+    }
 }
