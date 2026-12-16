@@ -40,7 +40,6 @@ import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.ModalBackHandler
 import com.example.recipedeck.ui.navigation.ModalCloseButton
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.add_recipes_in_bulk_title
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease_multiplier
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_discard
@@ -49,6 +48,7 @@ import com.example.recipedeck.ui.resources.add_recipes_in_bulk_do_nothing
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_increase
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_increase_multiplier
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_no_recipes
+import com.example.recipedeck.ui.resources.add_recipes_in_bulk_title
 import com.example.recipedeck.ui.resources.recipe_cart_place
 import com.example.recipedeck.ui.resources.recipe_list_load_failed
 import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplier
