@@ -130,6 +130,16 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    fun Recipeの中で同じ材料が2行あり片方の単位が違えば足せる行にまとめる() {
+        val secondInGrams = tofuTwice().withRow(1) { it.withIngredientChanged { ingredient -> ingredient.withUnit(AmountUnit.GRAM) } }
+        val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, secondInGrams, multiplier(1)))
+
+        val twice = assertNotNull(once.placedAfterMultiplying(mapoTofuId, tofuTwice(), multiplier(1)))
+
+        assertEquals(listOf(tofuInput(quantity(5)), tofuInput(quantity(3), AmountUnit.GRAM)), twice.inputsOf(mapoTofuId))
+    }
+
+    @Test
     fun 今回だけ足す材料は倍率を掛けずに後ろに続ける() {
         val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, mapoTofu().withExtra("長ねぎ", "1"), multiplier(2)))
 
