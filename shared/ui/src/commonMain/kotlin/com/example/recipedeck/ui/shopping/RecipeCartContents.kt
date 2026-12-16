@@ -30,7 +30,9 @@ data class RecipeCartContents(val entries: ImmutableList<RecipeCartEntry> = pers
         RecipeCartContents(entries.filterNot { it.recipeId == removal.entry.recipeId }.toImmutableList())
 
     fun restored(removal: RemovedRecipeCartEntry): RecipeCartContents {
-        val restored = entries.toMutableList().apply { add(removal.index, removal.entry) }
+        val placedAgain = entries.find { it.recipeId == removal.entry.recipeId }
+        val entry = if (placedAgain == null) removal.entry else removal.entry.mergedWith(placedAgain) ?: return this
+        val restored = entries.filterNot { it.recipeId == entry.recipeId }.toMutableList().apply { add(removal.index, entry) }
         return RecipeCartContents(restored.toImmutableList())
     }
 
@@ -60,18 +62,23 @@ data class RecipeCartIngredient(val name: String, val amount: Amount?)
 
 data class RemovedRecipeCartEntry(val entry: RecipeCartEntry, val index: Int)
 
-private fun SessionRecipeForm.mergedWith(other: SessionRecipeForm): SessionRecipeForm {
-    val otherRowsByKey = other.recipeIngredients.associateBy { it.key }
-    val mergedRows = recipeIngredients.map { row -> row to otherRowsByKey[row.key]?.let { row.mergedWith(it) } }
-    val consumedKeys = mergedRows.filter { (_, merged) -> merged != null }.map { (row, _) -> row.key }.toSet()
-    val firstFreeKey = (recipeIngredients + other.recipeIngredients).maxOfOrNull { it.key + 1 } ?: 0
-    val unmergedRows = other.recipeIngredients
-        .filterNot { it.key in consumedKeys }
-        .mapIndexed { index, row -> row.withKey(firstFreeKey + index) }
-    return copy(
-        recipeIngredients = (mergedRows.map { (row, merged) -> merged ?: row } + unmergedRows).toImmutableList(),
-        extraIngredients = extraIngredients.appended(other.extraIngredients),
-    )
+private fun SessionRecipeForm.mergedWith(other: SessionRecipeForm): SessionRecipeForm = copy(
+    recipeIngredients = recipeIngredients.mergedWith(other.recipeIngredients).toImmutableList(),
+    extraIngredients = extraIngredients.appended(other.extraIngredients),
+)
+
+private fun List<RecipeIngredientForm>.mergedWith(others: List<RecipeIngredientForm>): List<RecipeIngredientForm> {
+    val mergedRows = mutableMapOf<Long, RecipeIngredientForm>()
+    fun merge(row: RecipeIngredientForm, other: RecipeIngredientForm): Boolean {
+        if (row.key in mergedRows) return false
+        mergedRows[row.key] = row.mergedWith(other) ?: return false
+        return true
+    }
+
+    val unmergedInPlace = others.filterNot { other -> any { it.key == other.key && merge(it, other) } }
+    val unmerged = unmergedInPlace.filterNot { other -> any { merge(it, other) } }
+    val firstFreeKey = (this + others).maxOfOrNull { it.key + 1 } ?: 0
+    return map { mergedRows[it.key] ?: it } + unmerged.mapIndexed { index, row -> row.withKey(firstFreeKey + index) }
 }
 
 private fun RecipeIngredientForm.mergedWith(other: RecipeIngredientForm): RecipeIngredientForm? {
