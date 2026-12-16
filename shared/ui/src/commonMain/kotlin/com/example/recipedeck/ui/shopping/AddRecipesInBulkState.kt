@@ -221,4 +221,4 @@ sealed interface AddRecipesInBulkStatus {
     data object Finished : AddRecipesInBulkStatus
 }
 
-enum class RecipeCartView { ITEMS_IN_CART, ITEMS_AFTER_ADDITION, RECIPES }
+enum class RecipeCartView { ITEMS_IN_CART, ITEMS_AFTER_SHOPPING_LIST_ADDITION, RECIPES }

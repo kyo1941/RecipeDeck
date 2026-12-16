@@ -310,13 +310,13 @@ sealed interface RecipeCartPreview {
     data object Empty : RecipeCartPreview
     data class Shown(
         val itemsInCart: ImmutableList<ItemInCart>,
-        val itemsAfterAddition: ImmutableList<ItemAfterAddition>,
+        val itemsAfterShoppingListAddition: ImmutableList<ItemAfterShoppingListAddition>,
     ) : RecipeCartPreview
     data object Failed : RecipeCartPreview
 
     data class ItemInCart(val displayName: String, val combinedAmount: CombinedAmount)
 
-    data class ItemAfterAddition(val displayName: String, val combinedAmount: CombinedAmount, val isPurchased: Boolean)
+    data class ItemAfterShoppingListAddition(val displayName: String, val combinedAmount: CombinedAmount, val isPurchased: Boolean)
 }
 
 private fun AddRecipesInBulkState.editingEditor(): SessionRecipeEditorUiState? = (page as? AddRecipesInBulkPage.Editing)?.editor
@@ -325,7 +325,7 @@ private fun GetPlannedShoppingListResult?.toPreview(): RecipeCartPreview = when 
     null -> RecipeCartPreview.Empty
     is GetPlannedShoppingListResult.Listed -> RecipeCartPreview.Shown(
         itemsInCart = items.itemsInCart(sessionRecipeIds.toSet()),
-        itemsAfterAddition = items.itemsAfterAddition(),
+        itemsAfterShoppingListAddition = items.itemsAfterShoppingListAddition(),
     )
     is GetPlannedShoppingListResult.RecipeIsDraft,
     is GetPlannedShoppingListResult.RecipeNoLongerExists,
@@ -343,9 +343,9 @@ private fun List<ShoppingListItem>.itemsInCart(sessionRecipeIdsInCart: Set<Sessi
             ?.let { RecipeCartPreview.ItemInCart(item.displayName.value, CombinedAmount.of(it)) }
     }.toImmutableList()
 
-private fun List<ShoppingListItem>.itemsAfterAddition(): ImmutableList<RecipeCartPreview.ItemAfterAddition> =
+private fun List<ShoppingListItem>.itemsAfterShoppingListAddition(): ImmutableList<RecipeCartPreview.ItemAfterShoppingListAddition> =
     filter { it.sourcesToBuy.isNotEmpty() }
-        .map { RecipeCartPreview.ItemAfterAddition(it.displayName.value, CombinedAmount.of(it.sourcesToBuy), it.isPurchased) }
+        .map { RecipeCartPreview.ItemAfterShoppingListAddition(it.displayName.value, CombinedAmount.of(it.sourcesToBuy), it.isPurchased) }
         .toImmutableList()
 
 private fun ObserveRecipeListResult.toUiState(state: AddRecipesInBulkState, planned: GetPlannedShoppingListResult?): AddRecipesInBulkUiState {

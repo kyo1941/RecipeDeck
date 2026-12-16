@@ -398,7 +398,7 @@ class AddRecipesInBulkViewModelTest {
         val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
         assertEquals(listOf("豆腐"), preview.itemsInCart.map { it.displayName })
         assertEquals(CombinedAmount.of(listOf(tofuInCart)), preview.itemsInCart.single().combinedAmount)
-        assertEquals(listOf("豆腐", "長ネギ"), preview.itemsAfterAddition.map { it.displayName })
+        assertEquals(listOf("豆腐", "長ネギ"), preview.itemsAfterShoppingListAddition.map { it.displayName })
         assertEquals(viewModel.state.contents.toShoppingListAdditionInputs(), previewedInputs)
     }
 
@@ -409,7 +409,7 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(mapoTofu.recipe.id)
 
         val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
-        assertEquals(listOf("豆腐" to false, "長ネギ" to true), preview.itemsAfterAddition.map { it.displayName to it.isPurchased })
+        assertEquals(listOf("豆腐" to false, "長ネギ" to true), preview.itemsAfterShoppingListAddition.map { it.displayName to it.isPurchased })
     }
 
     @Test
