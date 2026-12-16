@@ -410,6 +410,36 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    fun カートが空の間は足した後の買い物リストを求めない() = runTest {
+        val viewModel = viewModel()
+        assertEquals(RecipeCartPreview.Empty, viewModel.open.preview)
+        assertNull(previewedInputs)
+
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+        previewedInputs = null
+        viewModel.remove(mapoTofu.recipe.id)
+
+        assertEquals(RecipeCartPreview.Empty, viewModel.open.preview)
+        assertNull(previewedInputs)
+    }
+
+    @Test
+    fun 足した後の買い物リストをどの理由で求められなくても求められなかったと示す() = runTest {
+        val failures = listOf(
+            GetPlannedShoppingListResult.RecipeNoLongerExists(additionIndex = 0),
+            GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない")),
+        )
+        for (failure in failures) {
+            val viewModel = viewModel(previewResult = failure)
+
+            viewModel.place(mapoTofu.recipe.id)
+
+            assertEquals(RecipeCartPreview.Failed, viewModel.open.preview, "$failure")
+        }
+    }
+
+    @Test
     fun カートの見せ方は既定で品目ごとのカートの分だけにする() = runTest {
         val viewModel = viewModel()
         assertEquals(RecipeCartView.ITEMS_IN_CART, viewModel.state.view)
