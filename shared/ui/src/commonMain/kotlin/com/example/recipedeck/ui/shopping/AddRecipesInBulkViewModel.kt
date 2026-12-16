@@ -13,13 +13,17 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -54,12 +58,15 @@ class AddRecipesInBulkViewModel(
         .flatMapLatest { observeRecipeList() }
         .onEach { if (it is ObserveRecipeListResult.Unexpected) logger.e(it.cause) { "カートに入れる Recipe の一覧を読み込めなかった" } }
 
-    val uiState: StateFlow<AddRecipesInBulkUiState> = combine(recipeList, status) { result, status ->
+    private val uiStateOfList: Flow<AddRecipesInBulkUiState> = combine(recipeList, status) { result, status ->
         when (status) {
             is AddRecipesInBulkStatus.InProgress -> result.toUiState(status.state)
             AddRecipesInBulkStatus.Finished -> AddRecipesInBulkUiState.Closed
         }
     }
+
+    // 一覧と合わせた流れは、一覧を読み終えるまで何も流さない。読み込み中に閉じても待たせないように、終えたことは別に流す。
+    val uiState: StateFlow<AddRecipesInBulkUiState> = merge(uiStateOfList, status.filterIsInstance<AddRecipesInBulkStatus.Finished>().map { AddRecipesInBulkUiState.Closed })
         .stateIn(viewModelScope, SharingStarted.Lazily, AddRecipesInBulkUiState.Loading)
 
     override fun retry() {

@@ -21,6 +21,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -84,13 +86,14 @@ class AddRecipesInBulkViewModelTest {
     private val recipesById = listOf(mapoTofu, misoSoup, draft).associateBy { it.recipe.id }
 
 
+    private val listed = flowOf<ObserveRecipeListResult>(ObserveRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe)))
+
     private fun TestScope.viewModel(
+        recipeList: Flow<ObserveRecipeListResult> = listed,
         observeRecipe: (RecipeId) -> ObserveRecipeResult = { recipesById[it] ?: ObserveRecipeResult.RecipeNoLongerExists },
     ): AddRecipesInBulkViewModel {
         val viewModel = AddRecipesInBulkViewModel(
-            observeRecipeList = {
-                flowOf(ObserveRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe)))
-            },
+            observeRecipeList = { recipeList },
             observeRecipe = { flowOf(observeRecipe(it)) },
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -167,6 +170,16 @@ class AddRecipesInBulkViewModelTest {
     fun カートが空なら確かめずに閉じる() = runTest {
         val viewModel = viewModel()
 
+        viewModel.requestClose()
+
+        assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
+    }
+
+    @Test
+    fun Recipeの一覧を読み終える前でも閉じられる() = runTest {
+        val viewModel = viewModel(recipeList = emptyFlow())
+
+        assertEquals(AddRecipesInBulkUiState.Loading, viewModel.uiState.value)
         viewModel.requestClose()
 
         assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
