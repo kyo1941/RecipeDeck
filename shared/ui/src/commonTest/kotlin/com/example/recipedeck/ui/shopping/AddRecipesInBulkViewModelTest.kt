@@ -22,7 +22,8 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -128,6 +129,18 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    fun Recipeの一覧は開いたときに1回だけ読みその後の読み込みの失敗で失敗の表示に変えない() = runTest {
+        val recipeList = MutableSharedFlow<ObserveRecipeListResult>()
+        val viewModel = viewModel(recipeList = recipeList)
+        recipeList.emit(listed.first())
+        viewModel.place(mapoTofu.recipe.id)
+
+        recipeList.emit(ObserveRecipeListResult.Unexpected(IllegalStateException("保存先から読み込めない")))
+
+        assertEquals(listOf(mapoTofu.recipe.id), viewModel.state.contents.entries.map { it.recipeId })
+    }
+
+    @Test
     fun 選んだ倍率を掛けた分量でカートに入れる() = runTest {
         val viewModel = viewModel()
         viewModel.increaseMultiplier(mapoTofu.recipe.id)
@@ -177,7 +190,7 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     fun Recipeの一覧を読み終える前でも閉じられる() = runTest {
-        val viewModel = viewModel(recipeList = emptyFlow())
+        val viewModel = viewModel(recipeList = MutableSharedFlow())
 
         assertEquals(AddRecipesInBulkUiState.Loading, viewModel.uiState.value)
         viewModel.requestClose()

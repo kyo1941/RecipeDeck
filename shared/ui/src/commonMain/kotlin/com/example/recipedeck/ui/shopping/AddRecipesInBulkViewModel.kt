@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -55,7 +55,7 @@ class AddRecipesInBulkViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val recipeList = retryRequests
         .onStart { emit(Unit) }
-        .flatMapLatest { observeRecipeList() }
+        .mapLatest { observeRecipeList().first() }
         .onEach { if (it is ObserveRecipeListResult.Unexpected) logger.e(it.cause) { "カートに入れる Recipe の一覧を読み込めなかった" } }
 
     private val uiStateOfList: Flow<AddRecipesInBulkUiState> = combine(recipeList, status) { result, status ->
