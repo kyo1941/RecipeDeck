@@ -83,6 +83,7 @@
     <string name="recipe_cart_add">まとめて追加</string>
     <string name="recipe_cart_add_title">カートのレシピを買い物リストに追加しますか？</string>
     <string name="recipe_cart_add_confirm">追加する</string>
+    <string name="recipe_cart_add_failed">買い物リストに追加できませんでした</string>
     <string name="recipe_cart_empty">カートにレシピはありません</string>
     <string name="recipe_cart_view_items">品目</string>
     <string name="recipe_cart_view_recipes">レシピ</string>
@@ -90,6 +91,7 @@
     <string name="recipe_cart_preview_failed">買い物リストでの見え方を出せませんでした</string>
     <string name="recipe_cart_remove">外す</string>
     <string name="recipe_cart_removed">カートから外しました</string>
+    <string name="recipe_cart_removed_undo">元に戻す</string>
     <string name="added_to_shopping_list">買い物リストに追加しました</string>
     <string name="added_to_shopping_list_undo">元に戻す</string>
 </resources>

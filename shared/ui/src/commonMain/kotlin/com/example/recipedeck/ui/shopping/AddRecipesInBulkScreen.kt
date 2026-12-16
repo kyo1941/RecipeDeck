@@ -68,11 +68,10 @@ import com.example.recipedeck.ui.resources.add_recipes_in_bulk_increase
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_increase_multiplier
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_no_recipes
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_title
-import com.example.recipedeck.ui.resources.add_recipes_in_bulk_title
-import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
 import com.example.recipedeck.ui.resources.navigation_back
 import com.example.recipedeck.ui.resources.recipe_cart_add
 import com.example.recipedeck.ui.resources.recipe_cart_add_confirm
+import com.example.recipedeck.ui.resources.recipe_cart_add_failed
 import com.example.recipedeck.ui.resources.recipe_cart_add_title
 import com.example.recipedeck.ui.resources.recipe_cart_empty
 import com.example.recipedeck.ui.resources.recipe_cart_includes_current_list
@@ -80,12 +79,12 @@ import com.example.recipedeck.ui.resources.recipe_cart_place
 import com.example.recipedeck.ui.resources.recipe_cart_preview_failed
 import com.example.recipedeck.ui.resources.recipe_cart_remove
 import com.example.recipedeck.ui.resources.recipe_cart_removed
+import com.example.recipedeck.ui.resources.recipe_cart_removed_undo
 import com.example.recipedeck.ui.resources.recipe_cart_review
 import com.example.recipedeck.ui.resources.recipe_cart_title
 import com.example.recipedeck.ui.resources.recipe_cart_view_items
 import com.example.recipedeck.ui.resources.recipe_cart_view_recipes
 import com.example.recipedeck.ui.resources.recipe_list_load_failed
-import com.example.recipedeck.ui.resources.session_recipe_editor_add_failed
 import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplier
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -216,7 +215,7 @@ private fun CartPage(
     val state = open.state
     val snackbarHostState = remember { SnackbarHostState() }
     val removedMessage = stringResource(Res.string.recipe_cart_removed)
-    val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
+    val undoLabel = stringResource(Res.string.recipe_cart_removed_undo)
     val lastRemoved = cartPage.lastRemoved
     LaunchedEffect(lastRemoved) {
         if (lastRemoved == null) return@LaunchedEffect
@@ -245,17 +244,23 @@ private fun CartPage(
     ) { innerPadding ->
         LazyColumn(Modifier.padding(innerPadding).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (cartPage.saveStatus == SaveStatus.Failed) {
-                item { SaveFailedMessage(stringResource(Res.string.session_recipe_editor_add_failed)) }
+                item { SaveFailedMessage(stringResource(Res.string.recipe_cart_add_failed)) }
             }
             item { RecipeCartViewSelector(state.view, actions::selectView) }
-            when {
-                state.contents.isEmpty -> item {
-                    Text(stringResource(Res.string.recipe_cart_empty), modifier = Modifier.padding(horizontal = 16.dp))
+            if (state.contents.isEmpty) {
+                item { Text(stringResource(Res.string.recipe_cart_empty), modifier = Modifier.padding(horizontal = 16.dp)) }
+                return@LazyColumn
+            }
+            when (state.view) {
+                RecipeCartView.ITEMS_IN_CART -> previewItems(open.preview) { shown ->
+                    items(shown.itemsInCart) { ItemInCartContent(it) }
                 }
-                state.view == RecipeCartView.RECIPES -> items(state.contents.entries, key = { it.recipeId.value }) { entry ->
+                RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION -> previewItems(open.preview) { shown ->
+                    items(shown.itemsAfterShoppingListAddition) { ItemAfterShoppingListAdditionContent(it) }
+                }
+                RecipeCartView.RECIPES -> items(state.contents.entries, key = { it.recipeId.value }) { entry ->
                     RecipeCartEntryContent(entry, enabled = !isSaving, actions)
                 }
-                else -> previewItems(open.preview, state.view)
             }
         }
     }
@@ -302,31 +307,31 @@ private fun RecipeCartViewSelector(view: RecipeCartView, onSelect: (RecipeCartVi
     }
 }
 
-private fun LazyListScope.previewItems(preview: RecipeCartPreview, view: RecipeCartView) {
+private fun LazyListScope.previewItems(preview: RecipeCartPreview, shownItems: LazyListScope.(RecipeCartPreview.Shown) -> Unit) {
     when (preview) {
         RecipeCartPreview.Empty -> Unit
         RecipeCartPreview.Failed -> item {
             Text(stringResource(Res.string.recipe_cart_preview_failed), modifier = Modifier.padding(horizontal = 16.dp))
         }
-        is RecipeCartPreview.Shown -> {
-            if (view == RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION) {
-                items(preview.itemsAfterShoppingListAddition) { item ->
-                    ListItem(
-                        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null, enabled = false) },
-                        headlineContent = { Text(item.displayName) },
-                        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
-                    )
-                }
-            } else {
-                items(preview.itemsInCart) { item ->
-                    ListItem(
-                        headlineContent = { Text(item.displayName) },
-                        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
-                    )
-                }
-            }
-        }
+        is RecipeCartPreview.Shown -> shownItems(preview)
     }
+}
+
+@Composable
+private fun ItemInCartContent(item: RecipeCartPreview.ItemInCart) {
+    ListItem(
+        headlineContent = { Text(item.displayName) },
+        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+    )
+}
+
+@Composable
+private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAfterShoppingListAddition) {
+    ListItem(
+        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null, enabled = false) },
+        headlineContent = { Text(item.displayName) },
+        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+    )
 }
 
 @Composable
