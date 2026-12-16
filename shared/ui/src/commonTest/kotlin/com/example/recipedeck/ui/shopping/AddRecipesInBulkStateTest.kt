@@ -72,6 +72,25 @@ class AddRecipesInBulkStateTest {
     }
 
     @Test
+    fun 入れている途中のRecipeがある間は買い物リストへの追加を始めない() {
+        val placing = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(misoSoup)).placementStarted(mapoTofu)).cartOpened()
+
+        assertFalse(placing.canAddToShoppingList)
+        assertEquals(placing, placing.additionRequested())
+        assertTrue(placing.placementFinished(mapoTofu, foundOf(mapoTofu)).canAddToShoppingList)
+        assertTrue(placing.placementFinished(mapoTofu, ObserveRecipeResult.RecipeNoLongerExists).canAddToShoppingList)
+    }
+
+    @Test
+    fun 入れている途中に外したRecipeを入れ終えた後に元に戻しても1件のままにする() {
+        val placing = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(mapoTofu, misoSoup)).placementStarted(mapoTofu)).cartOpened()
+
+        val restored = placing.removed(mapoTofu).placementFinished(mapoTofu, foundOf(mapoTofu)).removalUndone()
+
+        assertEquals(listOf(mapoTofu, misoSoup), restored.contents.entries.map { it.recipeId })
+    }
+
+    @Test
     fun Recipeを読めなかったときは入れずに入れている途中から外す() {
         val placing = assertNotNull(AddRecipesInBulkState().placementStarted(mapoTofu))
 

@@ -19,7 +19,7 @@ data class AddRecipesInBulkState(
 ) {
     val canOpenCart: Boolean get() = page is AddRecipesInBulkPage.Choosing && !contents.isEmpty
 
-    val canAddToShoppingList: Boolean get() = page is AddRecipesInBulkPage.Cart && !contents.isEmpty && !isSaving
+    val canAddToShoppingList: Boolean get() = page is AddRecipesInBulkPage.Cart && !contents.isEmpty && placingRecipeIds.isEmpty() && !isSaving
 
     fun multiplierToApplyOf(recipeId: RecipeId): Multiplier = multipliersToApply[recipeId] ?: MultiplierChoices.DEFAULT
 
