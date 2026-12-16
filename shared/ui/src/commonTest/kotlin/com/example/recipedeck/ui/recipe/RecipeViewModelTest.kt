@@ -198,6 +198,21 @@ class RecipeViewModelTest {
     }
 
     @Test
+    fun 買い物リストからの追加は示さず今示している追加も置き換えない() = runTest {
+        val undoableRecipeAdditions = UndoableRecipeAdditions()
+        val viewModel = RecipeViewModel(recipeId = RecipeId("recipe-1"), observeRecipe = { flowOf(found()) }, undoAddingRecipe = {}, undoableRecipeAdditions = undoableRecipeAdditions)
+        subscribe(viewModel)
+        val fromShoppingList = UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-2")))
+
+        undoableRecipeAdditions.notifyAdded(fromShoppingList)
+        assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
+
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+        undoableRecipeAdditions.notifyAdded(fromShoppingList)
+        assertEquals(SessionRecipeId("session-recipe-1"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
+    }
+
+    @Test
     fun 元に戻すと追加したSession内のRecipeを渡して示すのをやめる() = runTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()
         var undone: SessionRecipeId? = null
