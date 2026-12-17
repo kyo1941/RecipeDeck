@@ -196,7 +196,9 @@ class AddRecipesInBulkStateTest {
         val cart = choosing.cartOpened()
 
         assertNull(choosing.choosableRecipeEditingStarted(mapoTofu))
+        assertFalse(cart.canEditCartEntry(mapoTofu))
         assertEquals(cart, cart.cartEntryEditingStarted(mapoTofu))
+        assertTrue(cart.canEditCartEntry(misoSoup))
         assertNotNull(choosing.choosableRecipeEditingStarted(misoSoup))
         assertIs<AddRecipesInBulkPage.Editing.CartEntry>(cart.cartEntryEditingStarted(misoSoup).page)
         assertIs<AddRecipesInBulkPage.Editing.CartEntry>(cart.placementFinished(mapoTofu, foundOf(mapoTofu)).cartEntryEditingStarted(mapoTofu).page)

@@ -29,6 +29,8 @@ data class AddRecipesInBulkState(
 
     fun canDecreaseMultiplier(recipeId: RecipeId): Boolean = multiplierNextTo(recipeId, offset = -1) != null
 
+    fun canEditCartEntry(recipeId: RecipeId): Boolean = page is AddRecipesInBulkPage.Cart && !isSaving && !isPlacing(recipeId)
+
     fun withMultiplierIncreased(recipeId: RecipeId): AddRecipesInBulkState = withMultiplierChosen(recipeId, multiplierNextTo(recipeId, offset = 1))
 
     fun withMultiplierDecreased(recipeId: RecipeId): AddRecipesInBulkState = withMultiplierChosen(recipeId, multiplierNextTo(recipeId, offset = -1))
@@ -73,7 +75,7 @@ data class AddRecipesInBulkState(
         }
 
     fun cartEntryEditingStarted(recipeId: RecipeId): AddRecipesInBulkState {
-        if (page !is AddRecipesInBulkPage.Cart || isSaving || isPlacing(recipeId)) return this
+        if (!canEditCartEntry(recipeId)) return this
         val entry = contents.entries.find { it.recipeId == recipeId } ?: return this
         val editor = SessionRecipeEditorUiState.startingWith(entry.form, multiplierToApply = null)
         return copy(page = AddRecipesInBulkPage.Editing.CartEntry(recipeId, editor))
