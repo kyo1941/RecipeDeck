@@ -19,7 +19,7 @@ data class AddRecipesInBulkState(
 ) {
     val canOpenCart: Boolean get() = page is AddRecipesInBulkPage.Choosing && !contents.isEmpty
 
-    val canAddToShoppingList: Boolean get() = page is AddRecipesInBulkPage.Cart && !contents.isEmpty && placingRecipeIds.isEmpty() && !isSaving
+    val canAddToShoppingList: Boolean get() = page is AddRecipesInBulkPage.Cart && !contents.isEmpty && !isPlacingAnyRecipe && !isSaving
 
     fun multiplierToApplyOf(recipeId: RecipeId): Multiplier = multipliersToApply[recipeId] ?: MultiplierChoices.DEFAULT
 
@@ -103,6 +103,8 @@ data class AddRecipesInBulkState(
     }
 
     private val isSaving: Boolean get() = (page as? AddRecipesInBulkPage.Cart)?.saveStatus == SaveStatus.Saving
+
+    private val isPlacingAnyRecipe: Boolean get() = placingRecipeIds.isNotEmpty()
 
     private fun contentsWithPlaced(recipeId: RecipeId, form: SessionRecipeForm, multiplierToApply: Multiplier): RecipeCartContents? {
         val multiplied = form.multipliedBy(multiplierToApply) ?: return null
