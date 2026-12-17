@@ -326,8 +326,8 @@ private fun CartPage(
                 RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION -> previewItems(open.preview, actions::retryPreview) { shown ->
                     items(shown.itemsAfterShoppingListAddition) { ItemAfterShoppingListAdditionContent(it) }
                 }
-                RecipeCartView.RECIPES -> items(state.contents.entries, key = { it.recipeId.value }) { entry ->
-                    RecipeCartEntryContent(entry, enabled = !isSaving, isPlacing = state.isPlacing(entry.recipeId), actions)
+                RecipeCartView.RECIPES -> items(open.recipesInCart, key = { it.entry.recipeId.value }) { recipe ->
+                    RecipeCartEntryContent(recipe, enabled = !isSaving, actions)
                 }
             }
         }
@@ -407,7 +407,8 @@ private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAft
 }
 
 @Composable
-private fun RecipeCartEntryContent(entry: RecipeCartEntry, enabled: Boolean, isPlacing: Boolean, actions: AddRecipesInBulkActions) {
+private fun RecipeCartEntryContent(recipe: RecipeInCart, enabled: Boolean, actions: AddRecipesInBulkActions) {
+    val entry = recipe.entry
     ListItem(
         headlineContent = { Text(entry.form.recipeName) },
         supportingContent = {
@@ -423,7 +424,7 @@ private fun RecipeCartEntryContent(entry: RecipeCartEntry, enabled: Boolean, isP
         },
         trailingContent = {
             Row {
-                TextButton(onClick = { actions.editCartEntry(entry.recipeId) }, enabled = enabled && !isPlacing) {
+                TextButton(onClick = { actions.editCartEntry(entry.recipeId) }, enabled = recipe.canEdit) {
                     Text(stringResource(Res.string.recipe_cart_edit))
                 }
                 TextButton(onClick = { actions.remove(entry.recipeId) }, enabled = enabled) { Text(stringResource(Res.string.recipe_cart_remove)) }
