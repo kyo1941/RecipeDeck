@@ -27,6 +27,7 @@ import com.example.recipedeck.ui.recipe.EditRecipeScreenHolder
 import com.example.recipedeck.ui.recipe.RecipeListScreenHolder
 import com.example.recipedeck.ui.recipe.RecipeScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionScreenHolder
+import com.example.recipedeck.ui.shopping.AddRecipesInBulkScreenHolder
 import com.example.recipedeck.ui.shopping.ShoppingListScreenHolder
 import org.jetbrains.compose.resources.stringResource
 
@@ -56,7 +57,12 @@ private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: Rec
             onResumeLeftoverClick = { navigation.open(Route.CreateRecipe(resumesLeftover = true)) },
         )
     }
-    Route.ShoppingList -> NavEntry(route) { ShoppingListScreenHolder(viewModel { viewModels.shoppingListViewModel }) }
+    Route.ShoppingList -> NavEntry(route) {
+        ShoppingListScreenHolder(
+            viewModel = viewModel { viewModels.shoppingListViewModel },
+            onAddRecipeClick = { navigation.open(Route.AddRecipesInBulk) },
+        )
+    }
     is Route.Recipe -> NavEntry(route) {
         RecipeScreenHolder(
             viewModel = viewModel { viewModels.recipeViewModelFactory.create(RecipeId(route.recipeId)) },
@@ -82,6 +88,9 @@ private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: Rec
             viewModel = viewModel { viewModels.addRecipeToShoppingSessionViewModelFactory.create(RecipeId(route.recipeId)) },
             onClosed = navigation::goBack,
         )
+    }
+    Route.AddRecipesInBulk -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+        AddRecipesInBulkScreenHolder(viewModel = viewModel { viewModels.addRecipesInBulkViewModel }, onClosed = navigation::goBack)
     }
 }
 

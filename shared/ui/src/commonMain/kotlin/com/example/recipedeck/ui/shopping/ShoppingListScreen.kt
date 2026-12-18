@@ -1,24 +1,26 @@
 package com.example.recipedeck.ui.shopping
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,6 +41,8 @@ import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.resources.Res
+import com.example.recipedeck.ui.resources.navigation_shopping_list
+import com.example.recipedeck.ui.resources.shopping_list_add_recipe
 import com.example.recipedeck.ui.resources.shopping_list_amount_separator
 import com.example.recipedeck.ui.resources.shopping_list_excluded
 import com.example.recipedeck.ui.resources.shopping_list_load_failed
@@ -52,7 +56,7 @@ import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, modifier: Modifier = Modifier) {
+fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick: () -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showsPurchaseSaveFailure by viewModel.showsPurchaseSaveFailure.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) {
@@ -63,6 +67,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, modifier: Modifie
         uiState = uiState,
         showsPurchaseSaveFailure = showsPurchaseSaveFailure,
         onRetry = viewModel::retry,
+        onAddRecipeClick = onAddRecipeClick,
         onPurchasedToggle = viewModel::togglePurchased,
         onPurchaseSaveFailureNoticeFinished = viewModel::finishPurchaseSaveFailureNotice,
         modifier = modifier,
@@ -74,6 +79,7 @@ fun ShoppingListScreen(
     uiState: ShoppingListUiState,
     showsPurchaseSaveFailure: Boolean,
     onRetry: () -> Unit,
+    onAddRecipeClick: () -> Unit,
     onPurchasedToggle: (SessionItemId) -> Unit,
     onPurchaseSaveFailureNoticeFinished: () -> Unit,
     modifier: Modifier = Modifier,
@@ -85,14 +91,23 @@ fun ShoppingListScreen(
         snackbarHostState.showSnackbar(purchaseSaveFailedMessage, duration = SnackbarDuration.Long)
         onPurchaseSaveFailureNoticeFinished()
     }
-    Box(modifier.fillMaxSize()) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.navigation_shopping_list)) },
+                actions = { TextButton(onClick = onAddRecipeClick) { Text(stringResource(Res.string.shopping_list_add_recipe)) } },
+            )
+        },
+    ) { innerPadding ->
+        val contentModifier = Modifier.padding(innerPadding)
         when (val state = uiState) {
-            ShoppingListUiState.Loading -> CenteredContent(Modifier) { CircularProgressIndicator() }
-            ShoppingListUiState.NoActiveSession -> CenteredContent(Modifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
-            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, Modifier)
-            ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, Modifier)
+            ShoppingListUiState.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
+            ShoppingListUiState.NoActiveSession -> CenteredContent(contentModifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
+            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, contentModifier)
+            ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, contentModifier)
         }
-        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -212,6 +227,7 @@ private fun ShoppingListScreenListedPreview() {
             uiState = ShoppingListUiState.Shown(previewItems),
             showsPurchaseSaveFailure = false,
             onRetry = {},
+            onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
         )
@@ -226,6 +242,7 @@ private fun ShoppingListScreenNoItemsPreview() {
             uiState = ShoppingListUiState.Shown(persistentListOf()),
             showsPurchaseSaveFailure = false,
             onRetry = {},
+            onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
         )
@@ -240,6 +257,7 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
             uiState = ShoppingListUiState.NoActiveSession,
             showsPurchaseSaveFailure = false,
             onRetry = {},
+            onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
         )
@@ -254,6 +272,7 @@ private fun ShoppingListScreenLoadFailedPreview() {
             uiState = ShoppingListUiState.LoadFailed,
             showsPurchaseSaveFailure = false,
             onRetry = {},
+            onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
         )
