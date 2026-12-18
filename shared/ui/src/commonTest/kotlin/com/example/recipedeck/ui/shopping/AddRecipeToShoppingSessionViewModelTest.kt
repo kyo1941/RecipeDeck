@@ -138,7 +138,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 倍率と材料の最終形を渡し追加できたら閉じる() = runTest {
+    fun 倍率と材料の最終形を渡し今回だけ足す材料には倍率を掛けず追加できたら閉じる() = runTest {
         val viewModel = viewModel()
         viewModel.selectMultiplier(multiplier(2))
         val porkKey = viewModel.editor.form.recipeIngredients.last().key
@@ -154,7 +154,7 @@ class AddRecipeToShoppingSessionViewModelTest {
             listOf(
                 SessionIngredientInput(IngredientInput(ItemInput.Selected(tofu.id), quantity(2), QuantityNotation.DECIMAL, AmountUnit.PIECE), isExcluded = false),
                 SessionIngredientInput(IngredientInput(ItemInput.Selected(pork.id), quantity(1), QuantityNotation.FRACTION, AmountUnit.GRAM), isExcluded = true),
-                SessionIngredientInput(IngredientInput(ItemInput.Typed("長ねぎ"), quantity(2), QuantityNotation.DECIMAL, unit = null), isExcluded = false),
+                SessionIngredientInput(IngredientInput(ItemInput.Typed("長ねぎ"), quantity(1), QuantityNotation.DECIMAL, unit = null), isExcluded = false),
             ),
             addedIngredients,
         )
