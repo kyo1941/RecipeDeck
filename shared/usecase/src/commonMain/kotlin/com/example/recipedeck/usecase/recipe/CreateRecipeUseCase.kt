@@ -50,9 +50,9 @@ fun CreateRecipeUseCase(
                 is Outcome.Failure -> rollback(found.error.toCreateRecipeResult())
             }
 
-            val resolved = resolveIngredients(ingredients, existingItems)
+            val linked = linkIngredientsToItems(ingredients, existingItems)
 
-            resolved.newItems.forEach { item ->
+            linked.newItems.forEach { item ->
                 when (val saved = itemRepository.save(item)) {
                     is Outcome.Success -> Unit
                     is Outcome.Failure -> rollback(saved.error.toCreateRecipeResult())
@@ -65,10 +65,10 @@ fun CreateRecipeUseCase(
                 status = status,
                 photoRef = null,
                 memo = NotBlankString.of(memo),
-                ingredients = resolved.recipeIngredients,
+                ingredients = linked.recipeIngredients,
             )
             when (val saved = recipeRepository.save(recipe)) {
-                is Outcome.Success -> CreateRecipeResult.Created(recipe.id, resolved.matchedExistingItems)
+                is Outcome.Success -> CreateRecipeResult.Created(recipe.id, linked.matchedExistingItems)
                 is Outcome.Failure -> rollback(saved.error.toCreateRecipeResult())
             }
         }
