@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -98,36 +99,58 @@ fun AddRecipeToShoppingSessionScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ModalBackHandler(onCloseRequest = actions::requestClose)
-    val editor = (uiState as? AddRecipeToShoppingSessionUiState.Editing)?.editor
+    when (uiState) {
+        AddRecipeToShoppingSessionUiState.Loading, AddRecipeToShoppingSessionUiState.Closed ->
+            AddRecipeToShoppingSessionFrame(actions, modifier) { contentModifier ->
+                CenteredContent(contentModifier) { CircularProgressIndicator() }
+            }
+        AddRecipeToShoppingSessionUiState.LoadFailed -> AddRecipeToShoppingSessionFrame(actions, modifier) { contentModifier ->
+            LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
+        }
+        AddRecipeToShoppingSessionUiState.NoLongerExists -> AddRecipeToShoppingSessionFrame(actions, modifier) { contentModifier ->
+            CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
+        }
+        is AddRecipeToShoppingSessionUiState.Editing -> AddRecipeToShoppingSessionEditorContent(uiState.editor, actions, modifier)
+    }
+}
 
+@Composable
+private fun AddRecipeToShoppingSessionEditorContent(editor: SessionRecipeEditorUiState, actions: SessionRecipeEditorActions, modifier: Modifier) {
+    val isSaving = editor.saveStatus == SaveStatus.Saving
+
+    AddRecipeToShoppingSessionFrame(
+        actions = actions,
+        modifier = modifier,
+        isCloseEnabled = !isSaving,
+        topBarActions = {
+            TextButton(onClick = actions::save, enabled = !isSaving) {
+                Text(stringResource(Res.string.session_recipe_editor_add))
+            }
+        },
+    ) { contentModifier -> SessionRecipeEditorForm(editor, actions, contentModifier) }
+
+    if (editor.isConfirmingDiscard) SessionRecipeDiscardDialog(actions)
+}
+
+@Composable
+private fun AddRecipeToShoppingSessionFrame(
+    actions: SessionRecipeEditorActions,
+    modifier: Modifier,
+    isCloseEnabled: Boolean = true,
+    topBarActions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
+) {
+    ModalBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.session_recipe_editor_title)) },
-                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = editor?.saveStatus != SaveStatus.Saving) },
-                actions = {
-                    if (editor != null) {
-                        TextButton(onClick = actions::save, enabled = editor.saveStatus != SaveStatus.Saving) {
-                            Text(stringResource(Res.string.session_recipe_editor_add))
-                        }
-                    }
-                },
+                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
+                actions = topBarActions,
             )
         },
-    ) { innerPadding ->
-        val contentModifier = Modifier.padding(innerPadding)
-        when (uiState) {
-            AddRecipeToShoppingSessionUiState.Loading, AddRecipeToShoppingSessionUiState.Closed ->
-                CenteredContent(contentModifier) { CircularProgressIndicator() }
-            AddRecipeToShoppingSessionUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
-            AddRecipeToShoppingSessionUiState.NoLongerExists -> CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
-            is AddRecipeToShoppingSessionUiState.Editing -> SessionRecipeEditorForm(uiState.editor, actions, contentModifier)
-        }
-    }
-
-    if (editor?.isConfirmingDiscard == true) SessionRecipeDiscardDialog(actions)
+    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
 @Composable

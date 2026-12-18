@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui.recipe
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -83,8 +84,40 @@ fun RecipeScreen(
     onUndoTargetDiscardIfStill: (SessionRecipeId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    when (uiState) {
+        RecipeUiState.Loading -> RecipeFrame(onBack, modifier) { contentModifier ->
+            CenteredContent(contentModifier) { CircularProgressIndicator() }
+        }
+        RecipeUiState.NoLongerExists -> RecipeFrame(onBack, modifier) { contentModifier ->
+            CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
+        }
+        RecipeUiState.LoadFailed -> RecipeFrame(onBack, modifier) { contentModifier ->
+            LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
+        }
+        is RecipeUiState.Shown -> ShownRecipe(
+            uiState,
+            onBack = onBack,
+            onEditClick = onEditClick,
+            onAddToShoppingListClick = onAddToShoppingListClick,
+            onUndoAddition = onUndoAddition,
+            onUndoTargetDiscardIfStill = onUndoTargetDiscardIfStill,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun ShownRecipe(
+    state: RecipeUiState.Shown,
+    onBack: () -> Unit,
+    onEditClick: () -> Unit,
+    onAddToShoppingListClick: () -> Unit,
+    onUndoAddition: () -> Unit,
+    onUndoTargetDiscardIfStill: (SessionRecipeId) -> Unit,
+    modifier: Modifier,
+) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val undoTarget = (uiState as? RecipeUiState.Shown)?.undoTarget
+    val undoTarget = state.undoTarget
     val addedMessage = stringResource(Res.string.added_to_shopping_list)
     val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
     LaunchedEffect(undoTarget) {
@@ -94,32 +127,40 @@ fun RecipeScreen(
             SnackbarResult.Dismissed -> onUndoTargetDiscardIfStill(undoTarget)
         }
     }
+    RecipeFrame(
+        onBack = onBack,
+        modifier = modifier,
+        title = { Text(state.name) },
+        topBarActions = {
+            if (!state.isDraft) {
+                TextButton(onClick = onAddToShoppingListClick) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
+            }
+            TextButton(onClick = onEditClick) { Text(stringResource(Res.string.recipe_edit)) }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { contentModifier -> RecipeContent(state, contentModifier) }
+}
+
+@Composable
+private fun RecipeFrame(
+    onBack: () -> Unit,
+    modifier: Modifier,
+    title: @Composable () -> Unit = {},
+    topBarActions: @Composable RowScope.() -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
+) {
     Scaffold(
         modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = snackbarHost,
         topBar = {
             TopAppBar(
-                title = { Text((uiState as? RecipeUiState.Shown)?.name.orEmpty()) },
+                title = title,
                 navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(Res.string.navigation_back)) } },
-                actions = {
-                    if (uiState is RecipeUiState.Shown) {
-                        if (!uiState.isDraft) {
-                            TextButton(onClick = onAddToShoppingListClick) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
-                        }
-                        TextButton(onClick = onEditClick) { Text(stringResource(Res.string.recipe_edit)) }
-                    }
-                },
+                actions = topBarActions,
             )
         },
-    ) { innerPadding ->
-        val contentModifier = Modifier.padding(innerPadding)
-        when (val state = uiState) {
-            RecipeUiState.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
-            is RecipeUiState.Shown -> RecipeContent(state, contentModifier)
-            RecipeUiState.NoLongerExists -> CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
-            RecipeUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
-        }
-    }
+    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
 @Composable
