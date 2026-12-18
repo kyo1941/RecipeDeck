@@ -1,6 +1,6 @@
 ---
 name: capture-screens
-description: Android エミュレータと iOS シミュレータでアプリを動かし、PR に貼るスクリーンショットと動画を撮る手順。画面を変えた PR の前の確認で、影響を受ける状態（失敗の画面・Snackbar・空の状態を含む）を両 OS で撮るとき、撮ったものが狙った流れになっているかを確かめるとき、端末でアプリの動きを確かめるときに使う。
+description: Android エミュレータと iOS シミュレータでアプリを動かし、PR に貼るスクリーンショットと動画を撮る手順。画面を変えた PR の前の確認で、影響を受ける状態（失敗の画面・Snackbar・空の状態を含む）を両 OS で撮るとき、撮ったものが狙った流れになっているかを確かめるとき、端末でアプリの動きを確かめるときと、アプリから開けない Composable の Preview を画像にするときに使う。
 ---
 
 # capture-screens
@@ -202,6 +202,20 @@ xcrun simctl launch $U $P
 .agents/skills/capture-screens/scripts/app-data.sh android empty
 .agents/skills/capture-screens/scripts/app-data.sh ios empty
 ```
+
+## Preview を画像にする
+
+アプリから開けない Composable だけを変える PR では、端末で撮る代わりに Preview を画像にする（AGENTS.md）。
+`:shared:ui` の Preview を、アプリのモジュールのデバッグのビルドを通して描く。エミュレータは要らない。
+
+```sh
+android preview render "gradle://?:androidApp" -o $OUT/preview \
+  --fqn com.example.recipedeck.ui.shopping.ShoppingListScreenKt.ShoppingListScreenListedPreview
+```
+
+- `--fqn` は、パッケージ・ファイル名に `Kt` を付けたもの・Preview の関数名を `.` でつなぐ。`private` の Preview も描ける。`--fqn` を並べると、まとめて描く
+- 画像は `$OUT/preview/<パッケージのパス>/<ファイル名>Kt/<関数名>_0.png` に出る
+- 影響を受ける状態の Preview がなければ、その状態の Preview を足してから描く
 
 ## 確かめる
 
