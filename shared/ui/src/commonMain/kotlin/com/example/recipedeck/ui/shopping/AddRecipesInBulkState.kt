@@ -29,6 +29,8 @@ data class AddRecipesInBulkState(
 
     fun canDecreaseMultiplier(recipeId: RecipeId): Boolean = multiplierNextTo(recipeId, offset = -1) != null
 
+    fun canEditCartEntry(recipeId: RecipeId): Boolean = page is AddRecipesInBulkPage.Cart && !isSaving && !isPlacing(recipeId)
+
     fun withMultiplierIncreased(recipeId: RecipeId): AddRecipesInBulkState = withMultiplierChosen(recipeId, multiplierNextTo(recipeId, offset = 1))
 
     fun withMultiplierDecreased(recipeId: RecipeId): AddRecipesInBulkState = withMultiplierChosen(recipeId, multiplierNextTo(recipeId, offset = -1))
@@ -65,10 +67,72 @@ data class AddRecipesInBulkState(
         return if (cartPage.lastRemoved == removed) copy(page = cartPage.copy(lastRemoved = null)) else this
     }
 
+    fun choosableRecipeEditingStarted(recipeId: RecipeId): AddRecipesInBulkState? =
+        if (page is AddRecipesInBulkPage.Choosing && !isPlacing(recipeId)) {
+            copy(page = AddRecipesInBulkPage.Editing.ChoosableRecipe(recipeId, AddRecipesInBulkEditorLoad.Loading))
+        } else {
+            null
+        }
+
+    fun cartEntryEditingStarted(recipeId: RecipeId): AddRecipesInBulkState {
+        if (!canEditCartEntry(recipeId)) return this
+        val entry = contents.entries.find { it.recipeId == recipeId } ?: return this
+        val editor = SessionRecipeEditorUiState.startingWith(entry.form, multiplierToApply = null)
+        return copy(page = AddRecipesInBulkPage.Editing.CartEntry(recipeId, editor))
+    }
+
+    fun editorLoadFinished(recipeId: RecipeId, result: ObserveRecipeResult): AddRecipesInBulkState {
+        val editingPage = page as? AddRecipesInBulkPage.Editing.ChoosableRecipe ?: return this
+        if (editingPage.recipeId != recipeId || editingPage.load != AddRecipesInBulkEditorLoad.Loading) return this
+        val load = when (result) {
+            is ObserveRecipeResult.Found ->
+                AddRecipesInBulkEditorLoad.Loaded(SessionRecipeEditorUiState.startingWith(SessionRecipeForm.of(result), multiplierToApplyOf(recipeId)))
+            ObserveRecipeResult.RecipeNoLongerExists -> AddRecipesInBulkEditorLoad.RecipeNoLongerExists
+            is ObserveRecipeResult.Unexpected -> AddRecipesInBulkEditorLoad.LoadFailed
+        }
+        return copy(page = editingPage.copy(load = load))
+    }
+
+    fun editorLoadRetried(): AddRecipesInBulkState? {
+        val editingPage = page as? AddRecipesInBulkPage.Editing.ChoosableRecipe ?: return null
+        if (editingPage.load != AddRecipesInBulkEditorLoad.LoadFailed) return null
+        return copy(page = editingPage.copy(load = AddRecipesInBulkEditorLoad.Loading))
+    }
+
+    fun withEditorChanged(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState): AddRecipesInBulkState =
+        when (val editingPage = page) {
+            is AddRecipesInBulkPage.Editing.ChoosableRecipe -> {
+                val load = editingPage.load
+                if (load is AddRecipesInBulkEditorLoad.Loaded) copy(page = editingPage.copy(load = load.copy(editor = transform(load.editor)))) else this
+            }
+            is AddRecipesInBulkPage.Editing.CartEntry -> copy(page = editingPage.copy(editor = transform(editingPage.editor)))
+            is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Cart -> this
+        }
+
+    fun editingFinished(editor: SessionRecipeEditorUiState): AddRecipesInBulkState? = when (val editingPage = page) {
+        is AddRecipesInBulkPage.Editing.ChoosableRecipe -> {
+            val multiplier = editor.multiplierToApply ?: return editingCancelled()
+            val placed = contentsWithPlaced(editingPage.recipeId, editor.form, multiplier) ?: return null
+            copy(contents = placed, page = AddRecipesInBulkPage.Choosing())
+        }
+        is AddRecipesInBulkPage.Editing.CartEntry -> {
+            val entry = contents.entries.find { it.recipeId == editingPage.recipeId } ?: return editingCancelled()
+            copy(contents = contents.replaced(entry.copy(form = editor.form)), page = AddRecipesInBulkPage.Cart())
+        }
+        is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Cart -> this
+    }
+
+    fun editingCancelled(): AddRecipesInBulkState = when (page) {
+        is AddRecipesInBulkPage.Editing.ChoosableRecipe -> copy(page = AddRecipesInBulkPage.Choosing())
+        is AddRecipesInBulkPage.Editing.CartEntry -> copy(page = AddRecipesInBulkPage.Cart())
+        is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Cart -> this
+    }
+
     fun closeRequested(): AddRecipesInBulkStatus = when (page) {
         is AddRecipesInBulkPage.Choosing ->
             if (contents.isEmpty) AddRecipesInBulkStatus.Finished else AddRecipesInBulkStatus.InProgress(copy(page = page.copy(isConfirmingDiscard = true)))
         is AddRecipesInBulkPage.Cart -> AddRecipesInBulkStatus.InProgress(backToChoosingRequested())
+        is AddRecipesInBulkPage.Editing -> AddRecipesInBulkStatus.InProgress(this)
     }
 
     fun discardConfirmed(): AddRecipesInBulkStatus =
@@ -122,6 +186,13 @@ data class AddRecipesInBulkState(
     }
 }
 
+sealed interface AddRecipesInBulkEditorLoad {
+    data object Loading : AddRecipesInBulkEditorLoad
+    data object LoadFailed : AddRecipesInBulkEditorLoad
+    data object RecipeNoLongerExists : AddRecipesInBulkEditorLoad
+    data class Loaded(val editor: SessionRecipeEditorUiState) : AddRecipesInBulkEditorLoad
+}
+
 sealed interface AddRecipesInBulkPage {
     data class Choosing(val isConfirmingDiscard: Boolean = false) : AddRecipesInBulkPage
 
@@ -130,6 +201,17 @@ sealed interface AddRecipesInBulkPage {
         val saveStatus: SaveStatus = SaveStatus.Idle,
         val lastRemoved: RemovedRecipeCartEntry? = null,
     ) : AddRecipesInBulkPage
+
+    sealed interface Editing : AddRecipesInBulkPage {
+        val recipeId: RecipeId
+        val editor: SessionRecipeEditorUiState?
+
+        data class ChoosableRecipe(override val recipeId: RecipeId, val load: AddRecipesInBulkEditorLoad) : Editing {
+            override val editor: SessionRecipeEditorUiState? get() = (load as? AddRecipesInBulkEditorLoad.Loaded)?.editor
+        }
+
+        data class CartEntry(override val recipeId: RecipeId, override val editor: SessionRecipeEditorUiState) : Editing
+    }
 }
 
 sealed interface AddRecipesInBulkStatus {

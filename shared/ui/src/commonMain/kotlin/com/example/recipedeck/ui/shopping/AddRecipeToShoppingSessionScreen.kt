@@ -144,6 +144,7 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val extraKeysRequiringName = editor.extraIngredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
+    val multiplier = editor.multiplierToApply
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -159,19 +160,21 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        item {
-            MultiplierSelector(
-                selected = editor.multiplierToApply,
-                enabled = isEditable,
-                onSelect = actions::selectMultiplier,
-            )
+        if (multiplier != null) {
+            item {
+                MultiplierSelector(
+                    selected = multiplier,
+                    enabled = isEditable,
+                    onSelect = actions::selectMultiplier,
+                )
+            }
         }
         item { SectionTitle(stringResource(Res.string.session_recipe_editor_recipe_ingredients)) }
         items(editor.form.recipeIngredients, key = { "recipe-${it.key}" }) { row ->
             val quantityKey = "recipe-${row.key}"
             RecipeIngredientRow(
                 row = row,
-                multiplier = editor.multiplierToApply,
+                multiplier = multiplier,
                 isQuantityFocused = focusedQuantityKey == quantityKey,
                 isEditable = isEditable,
                 onQuantityFocusChange = { focused ->
@@ -181,13 +184,15 @@ private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions:
             )
         }
         item { SectionTitle(stringResource(Res.string.session_recipe_editor_extra_ingredients)) }
-        item {
-            Text(
-                stringResource(Res.string.session_recipe_editor_extra_ingredients_not_multiplied),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+        if (multiplier != null) {
+            item {
+                Text(
+                    stringResource(Res.string.session_recipe_editor_extra_ingredients_not_multiplied),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
         }
         items(editor.form.extraIngredients.rows, key = { "extra-${it.key}" }) { row ->
             val quantityKey = "extra-${row.key}"
@@ -251,7 +256,7 @@ private fun MultiplierSelector(selected: Multiplier, enabled: Boolean, onSelect:
 @Composable
 private fun RecipeIngredientRow(
     row: RecipeIngredientForm,
-    multiplier: Multiplier,
+    multiplier: Multiplier?,
     isQuantityFocused: Boolean,
     isEditable: Boolean,
     onQuantityFocusChange: (Boolean) -> Unit,
@@ -284,7 +289,7 @@ private fun RecipeIngredientRow(
             onFractionSlash = { actions.insertRecipeIngredientFractionSlash(row.key) },
             onUnitChange = { actions.changeRecipeIngredientUnit(row.key, it) },
         ) {
-            Text(stringResource(Res.string.session_recipe_editor_times_multiplier, multiplier.text()))
+            if (multiplier != null) Text(stringResource(Res.string.session_recipe_editor_times_multiplier, multiplier.text()))
         }
     }
 }

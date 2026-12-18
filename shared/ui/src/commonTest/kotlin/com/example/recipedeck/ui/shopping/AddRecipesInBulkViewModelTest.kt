@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.ui.text.input.TextFieldValue
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
@@ -13,9 +14,12 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
+import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
+import com.example.recipedeck.usecase.item.SearchItemsResult
+import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
@@ -41,6 +45,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -108,6 +113,7 @@ class AddRecipesInBulkViewModelTest {
                 addedInputs = inputs
                 addResult
             },
+            itemCandidateSearcher = ItemCandidateSearcher(SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) }),
             undoableRecipeAdditions = undoableRecipeAdditions,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -121,6 +127,9 @@ class AddRecipesInBulkViewModelTest {
 
     private val AddRecipesInBulkViewModel.lastRemoved: RemovedRecipeCartEntry?
         get() = assertIs<AddRecipesInBulkPage.Cart>(state.page).lastRemoved
+
+    private val AddRecipesInBulkViewModel.editor: SessionRecipeEditorUiState
+        get() = assertNotNull(assertIs<AddRecipesInBulkPage.Editing>(state.page).editor)
 
     private fun AddRecipesInBulkViewModel.entryOf(recipe: ObserveRecipeResult.Found): RecipeCartEntry =
         state.contents.entries.find { it.recipeId == recipe.recipe.id } ?: fail("カートに ${recipe.recipe.name.value} がない")
@@ -174,6 +183,65 @@ class AddRecipesInBulkViewModelTest {
 
         assertTrue(viewModel.state.contents.isEmpty)
         assertFalse(viewModel.open.choosableRecipes.single { it.id == mapoTofu.recipe.id }.isPlacing)
+    }
+
+    @Test
+    fun 材料を調整してカートに入れると今回だけ足す材料には倍率を掛けず選ぶ一覧に戻る() = runTest {
+        val viewModel = viewModel()
+        viewModel.increaseMultiplier(mapoTofu.recipe.id)
+
+        viewModel.editChoosableRecipe(mapoTofu.recipe.id)
+        assertEquals(multiplier(2), viewModel.editor.multiplierToApply)
+        val actions = viewModel.editorActions
+        actions.changeExcluded(viewModel.editor.form.recipeIngredients.last().key, isExcluded = true)
+        actions.addExtraIngredient()
+        val extraKey = viewModel.editor.form.extraIngredients.rows.single().key
+        actions.changeExtraIngredientName(extraKey, "長ねぎ")
+        actions.changeExtraIngredientQuantity(extraKey, TextFieldValue("1"))
+        actions.save()
+
+        assertIs<AddRecipesInBulkPage.Choosing>(viewModel.state.page)
+        assertEquals(
+            listOf(
+                tofuInput(quantity(2)),
+                porkInput(quantity(1), isExcluded = true),
+                SessionIngredientInput(IngredientInput(ItemInput.Typed("長ねぎ"), quantity(1), QuantityNotation.DECIMAL, unit = null), isExcluded = false),
+            ),
+            viewModel.entryOf(mapoTofu).inputs(),
+        )
+        assertEquals(listOf("豆腐", "長ねぎ"), viewModel.entryOf(mapoTofu).ingredientsToBuy.map { it.name })
+    }
+
+    @Test
+    fun 名前がなく分量がある今回だけの材料があればカートに入れずその欄を示す() = runTest {
+        val viewModel = viewModel()
+        viewModel.editChoosableRecipe(mapoTofu.recipe.id)
+        val actions = viewModel.editorActions
+        actions.addExtraIngredient()
+        val extraKey = viewModel.editor.form.extraIngredients.rows.single().key
+        actions.changeExtraIngredientQuantity(extraKey, TextFieldValue("1"))
+
+        actions.save()
+
+        assertEquals(setOf(extraKey), viewModel.editor.extraIngredientKeysRequiringName)
+        assertTrue(viewModel.state.contents.entries.isEmpty())
+    }
+
+    @Test
+    fun カートの1件を編集すると倍率を選ばずに足し込んだ分量を直しその1件を置き換えてカートに戻る() = runTest {
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+
+        viewModel.editCartEntry(mapoTofu.recipe.id)
+        assertNull(viewModel.editor.multiplierToApply)
+        assertEquals(listOf("1", "1/2"), viewModel.editor.form.recipeIngredients.map { it.ingredient.quantity.text })
+        viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("3"))
+        viewModel.editorActions.save()
+
+        assertIs<AddRecipesInBulkPage.Cart>(viewModel.state.page)
+        assertEquals(listOf(tofuInput(quantity(3)), porkInput(quantity(1, 2))), viewModel.entryOf(mapoTofu).inputs())
+        assertEquals(multiplier(1), viewModel.entryOf(mapoTofu).appliedMultiplier)
     }
 
     @Test
