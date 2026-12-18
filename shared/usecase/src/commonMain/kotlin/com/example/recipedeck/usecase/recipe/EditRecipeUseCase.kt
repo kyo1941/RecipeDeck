@@ -41,7 +41,7 @@ fun EditRecipeUseCase(
         val recipeName = NotBlankString.of(name) ?: return EditRecipeResult.NameRequired
 
         ingredients.indices
-            .filter { ingredients[it].isInvalid }
+            .filter { ingredients[it].requiresDisplayName }
             .takeIf { it.isNotEmpty() }
             ?.let { return EditRecipeResult.IngredientDisplayNameRequired(it.toImmutableList()) }
 

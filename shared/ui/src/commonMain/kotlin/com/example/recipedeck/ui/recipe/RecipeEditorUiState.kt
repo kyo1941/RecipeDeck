@@ -46,7 +46,7 @@ data class RecipeEditorUiState(
     val isNameRequired: Boolean get() = isSaveRequested && NotBlankString.of(form.name) == null
 
     val ingredientKeysRequiringName: Set<Long>
-        get() = if (isSaveRequested) form.ingredients.rows.filter { it.ingredient.toInput().isInvalid }.map { it.key }.toSet() else emptySet()
+        get() = if (isSaveRequested) form.ingredients.rows.filter { it.ingredient.toInput().requiresDisplayName }.map { it.key }.toSet() else emptySet()
 
     val shownFoundItems: FoundItems?
         get() = foundItems?.takeIf { found ->
