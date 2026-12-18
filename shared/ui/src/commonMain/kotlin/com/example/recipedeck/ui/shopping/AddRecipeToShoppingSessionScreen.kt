@@ -127,18 +127,21 @@ fun AddRecipeToShoppingSessionScreen(
         }
     }
 
-    if (editor?.isConfirmingDiscard == true) {
-        AlertDialog(
-            onDismissRequest = actions::keepEditing,
-            title = { Text(stringResource(Res.string.session_recipe_editor_discard_title)) },
-            confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },
-            dismissButton = { TextButton(onClick = actions::keepEditing) { Text(stringResource(Res.string.recipe_editor_keep_editing)) } },
-        )
-    }
+    if (editor?.isConfirmingDiscard == true) SessionRecipeDiscardDialog(actions)
 }
 
 @Composable
-private fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions: SessionRecipeEditorActions, modifier: Modifier) {
+internal fun SessionRecipeDiscardDialog(actions: SessionRecipeEditorActions) {
+    AlertDialog(
+        onDismissRequest = actions::keepEditing,
+        title = { Text(stringResource(Res.string.session_recipe_editor_discard_title)) },
+        confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },
+        dismissButton = { TextButton(onClick = actions::keepEditing) { Text(stringResource(Res.string.recipe_editor_keep_editing)) } },
+    )
+}
+
+@Composable
+internal fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions: SessionRecipeEditorActions, modifier: Modifier) {
     var focusedQuantityKey by remember { mutableStateOf<String?>(null) }
     var focusedNameKey by remember { mutableStateOf<Long?>(null) }
     val isEditable = editor.saveStatus != SaveStatus.Saving
