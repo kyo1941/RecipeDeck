@@ -8,7 +8,8 @@
 
 ## 命名
 
-- コードの識別子は実装の仕組みではなくドメインの語に寄せ、[spec.md](spec.md#用語) のコード上の名前（`Recipe`、`RecipeIngredient`、`ShoppingSession` など）をそのまま使う
+- ドメインに触れる識別子は、実装の仕組みではなく、ドメインの仕様や利用者の操作の中でそれが何にあたるかで付け、[spec.md](spec.md#用語) のコード上の名前（`Recipe`、`RecipeIngredient`、`ShoppingSession` など）をそのまま使う
+- 識別子には、呼び出す側・表示する側の事情（どこから使われるか、どう見せられるか、など）を入れない。呼び出す側や表示する側が変わっても、名前を変えずに済むようにするため
 - UseCase は、表示し続ける読み出しを `Observe〜`、1回だけの読み出しを `Get〜` / `Find〜` / `Search〜` のように用途に合う動詞にする。`Show〜` のような画面の振る舞いを表す名前にしない（[UseCase の方針](architecture.md#usecase-の方針)）
 - UseCase の結果の型は、起きた状況を表す名前にする（`NameRequired`、`RecipeNoLongerExists`）。画面への指示（`ShowNameError`）にしない。個別の理由を設けない失敗は `Unexpected` にする（[UseCase の方針](architecture.md#usecase-の方針)）
 - 一覧や表示用の UI モデルの型名は、見た目の構造（`Row`、`Card` など）ではなく概念に寄せる（`RecipeListItem`）（[UI の方針](architecture.md#ui-の方針)）
@@ -36,6 +37,7 @@
 
 ### ViewModel
 
+- 画面の読み込みを監視するのは、画面を開いている間に中身が変わりえて、画面もそれに追いつくべきときだけにする。変わらないとき（フルスクリーンダイアログを開いている間は、ほかの画面で編集できないなど）と、追いつくと困るとき（入力中の内容を上書きするなど）は、1回だけ読む。要らない監視は、開いた後に読み込みが失敗する場面を増やすため
 - ViewModel は、UseCase を呼ぶタイミング、UseCase の結果や画面の段階（読み込み中か編集中か等）による振り分け、ログ出力などの副作用を受け持つ
 - UiState の data class が状態遷移の関数を持つ操作は、必ずその関数を通して更新し、ViewModel で `copy` したり同じ規則を書き直したりしない。制約も連動もない単純な反映（検索結果の反映、帯を閉じるなど）は `copy` で変えてよい
 - 導出プロパティが判定している条件を、ViewModel や Composable で判定し直さない

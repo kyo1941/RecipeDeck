@@ -1,0 +1,200 @@
+package com.example.recipedeck.ui.shopping
+
+import com.example.recipedeck.domain.NotBlankString
+import com.example.recipedeck.domain.amount.Amount
+import com.example.recipedeck.domain.amount.AmountUnit
+import com.example.recipedeck.domain.amount.Multiplier
+import com.example.recipedeck.domain.amount.Quantity
+import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.item.Item
+import com.example.recipedeck.domain.item.ItemId
+import com.example.recipedeck.domain.recipe.Recipe
+import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.recipe.RecipeIngredient
+import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.usecase.ingredient.IngredientInput
+import com.example.recipedeck.usecase.ingredient.ItemInput
+import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
+import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.shopping.SessionIngredientInput
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AddRecipesInBulkViewModelTest {
+    @BeforeTest
+    fun setMainDispatcher() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @AfterTest
+    fun resetMainDispatcher() {
+        Dispatchers.resetMain()
+    }
+
+    private fun notBlank(raw: String): NotBlankString = NotBlankString.of(raw) ?: fail("空白になっている")
+    private fun quantity(numerator: Long, denominator: Long = 1): Quantity = Quantity.of(numerator, denominator) ?: fail("数量が作れない")
+    private fun multiplier(numerator: Long, denominator: Long = 1): Multiplier = Multiplier.of(numerator, denominator) ?: fail("倍率が作れない")
+
+    private val tofu = Item(ItemId("item-tofu"), notBlank("豆腐"))
+    private val pork = Item(ItemId("item-pork"), notBlank("豚ひき肉"))
+    private val onePiece = Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)
+    private val halfPork = Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM)
+
+    private fun recipe(id: String, name: String, status: RecipeStatus = RecipeStatus.READY, vararg ingredients: ObserveRecipeResult.Found.Ingredient) =
+        ObserveRecipeResult.Found(
+            recipe = Recipe(
+                id = RecipeId(id),
+                name = notBlank(name),
+                status = status,
+                photoRef = null,
+                memo = null,
+                ingredients = ingredients.map { RecipeIngredient(it.item.id, it.amount) }.let { persistentListOf(*it.toTypedArray()) },
+            ),
+            ingredients = persistentListOf(*ingredients),
+        )
+
+    private val mapoTofu = recipe(
+        "recipe-mapo-tofu",
+        "麻婆豆腐",
+        RecipeStatus.READY,
+        ObserveRecipeResult.Found.Ingredient(tofu, onePiece),
+        ObserveRecipeResult.Found.Ingredient(pork, halfPork),
+    )
+    private val misoSoup = recipe("recipe-miso-soup", "味噌汁")
+    private val draft = recipe("recipe-draft", "下書きのレシピ", RecipeStatus.DRAFT)
+    private val recipesById = listOf(mapoTofu, misoSoup, draft).associateBy { it.recipe.id }
+
+
+    private val listed = flowOf<ObserveRecipeListResult>(ObserveRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe)))
+
+    private fun TestScope.viewModel(
+        recipeList: Flow<ObserveRecipeListResult> = listed,
+        observeRecipe: (RecipeId) -> ObserveRecipeResult = { recipesById[it] ?: ObserveRecipeResult.RecipeNoLongerExists },
+    ): AddRecipesInBulkViewModel {
+        val viewModel = AddRecipesInBulkViewModel(
+            observeRecipeList = { recipeList },
+            observeRecipe = { flowOf(observeRecipe(it)) },
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        return viewModel
+    }
+
+    private val AddRecipesInBulkViewModel.open: AddRecipesInBulkUiState.Open
+        get() = assertIs<AddRecipesInBulkUiState.Open>(uiState.value)
+
+    private val AddRecipesInBulkViewModel.state: AddRecipesInBulkState get() = open.state
+
+    private val AddRecipesInBulkViewModel.lastRemoved: RemovedRecipeCartEntry?
+        get() = assertIs<AddRecipesInBulkPage.Cart>(state.page).lastRemoved
+
+    private fun AddRecipesInBulkViewModel.entryOf(recipe: ObserveRecipeResult.Found): RecipeCartEntry =
+        state.contents.entries.find { it.recipeId == recipe.recipe.id } ?: fail("カートに ${recipe.recipe.name.value} がない")
+
+    private fun RecipeCartEntry.inputs(): List<SessionIngredientInput> = form.toInputs()
+
+    private fun tofuInput(quantity: Quantity, notation: QuantityNotation = QuantityNotation.DECIMAL, isExcluded: Boolean = false) =
+        SessionIngredientInput(IngredientInput(ItemInput.Selected(tofu.id), quantity, notation, AmountUnit.PIECE), isExcluded)
+
+    private fun porkInput(quantity: Quantity, isExcluded: Boolean = false) =
+        SessionIngredientInput(IngredientInput(ItemInput.Selected(pork.id), quantity, QuantityNotation.FRACTION, AmountUnit.GRAM), isExcluded)
+
+    @Test
+    fun 下書きを除いたRecipeを名前の順に倍率1で並べる() = runTest {
+        val viewModel = viewModel()
+
+        assertEquals(listOf("味噌汁", "麻婆豆腐"), viewModel.open.choosableRecipes.map { it.name })
+        assertEquals(listOf(multiplier(1), multiplier(1)), viewModel.open.choosableRecipes.map { it.multiplierToApply })
+    }
+
+    @Test
+    fun Recipeの一覧は開いたときに1回だけ読みその後の読み込みの失敗で失敗の表示に変えない() = runTest {
+        val recipeList = MutableSharedFlow<ObserveRecipeListResult>()
+        val viewModel = viewModel(recipeList = recipeList)
+        recipeList.emit(listed.first())
+        viewModel.place(mapoTofu.recipe.id)
+
+        recipeList.emit(ObserveRecipeListResult.Unexpected(IllegalStateException("保存先から読み込めない")))
+
+        assertEquals(listOf(mapoTofu.recipe.id), viewModel.state.contents.entries.map { it.recipeId })
+    }
+
+    @Test
+    fun 選んだ倍率を掛けた分量でカートに入れる() = runTest {
+        val viewModel = viewModel()
+        viewModel.increaseMultiplier(mapoTofu.recipe.id)
+
+        viewModel.place(mapoTofu.recipe.id)
+
+        val entry = viewModel.entryOf(mapoTofu)
+        assertEquals(multiplier(2), entry.appliedMultiplier)
+        assertEquals(listOf(tofuInput(quantity(2)), porkInput(quantity(1))), entry.inputs())
+        assertEquals(listOf("豆腐", "豚ひき肉"), entry.ingredientsToBuy.map { it.name })
+    }
+
+    @Test
+    fun Recipeが見つからなければカートに入れずまた入れられる状態に戻す() = runTest {
+        val viewModel = viewModel(observeRecipe = { ObserveRecipeResult.RecipeNoLongerExists })
+
+        viewModel.place(mapoTofu.recipe.id)
+
+        assertTrue(viewModel.state.contents.isEmpty)
+        assertFalse(viewModel.open.choosableRecipes.single { it.id == mapoTofu.recipe.id }.isPlacing)
+    }
+
+    @Test
+    fun 外したRecipeは直前の1件だけを元の位置に戻せる() = runTest {
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.place(misoSoup.recipe.id)
+        viewModel.openCart()
+
+        viewModel.remove(mapoTofu.recipe.id)
+        viewModel.remove(misoSoup.recipe.id)
+        assertTrue(viewModel.state.contents.entries.isEmpty())
+        viewModel.undoRemoval()
+
+        assertEquals(listOf(misoSoup.recipe.id), viewModel.state.contents.entries.map { it.recipeId })
+        assertNull(viewModel.lastRemoved)
+    }
+
+    @Test
+    fun カートが空なら確かめずに閉じる() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.requestClose()
+
+        assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
+    }
+
+    @Test
+    fun Recipeの一覧を読み終える前でも閉じられる() = runTest {
+        val viewModel = viewModel(recipeList = MutableSharedFlow())
+
+        assertEquals(AddRecipesInBulkUiState.Loading, viewModel.uiState.value)
+        viewModel.requestClose()
+
+        assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
+    }
+}
