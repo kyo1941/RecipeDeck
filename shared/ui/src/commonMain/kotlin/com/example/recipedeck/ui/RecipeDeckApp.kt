@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -39,7 +40,7 @@ fun RecipeDeckApp(viewModels: ScreenViewModels) {
             NavDisplay(
                 entries = navigation.displayedEntries { route -> screenOf(route, viewModels, navigation) },
                 sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
-                modifier = Modifier.padding(innerPadding),
+                modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
                 transitionSpec = withoutAnimationOnDestinationChange(defaultTransitionSpec()),
                 popTransitionSpec = withoutAnimationOnDestinationChange(defaultPopTransitionSpec()),
                 onBack = navigation::goBack,
