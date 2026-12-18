@@ -6,6 +6,7 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
@@ -34,6 +35,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.fail
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -48,12 +50,20 @@ class ShoppingListViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private val undoableRecipeAdditions = UndoableRecipeAdditions()
+    private val undoneSessionRecipeIds = mutableListOf<SessionRecipeId>()
+
     private fun shoppingListViewModel(
         observeShoppingList: ObserveShoppingListUseCase,
         markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase = MarkShoppingListItemPurchasedUseCase { _, _ ->
             MarkShoppingListItemPurchasedResult.Marked
         },
-    ) = ShoppingListViewModel(observeShoppingList, markShoppingListItemPurchased)
+    ) = ShoppingListViewModel(
+        observeShoppingList = observeShoppingList,
+        markShoppingListItemPurchased = markShoppingListItemPurchased,
+        undoAddingRecipe = { undoneSessionRecipeIds += it },
+        undoableRecipeAdditions = undoableRecipeAdditions,
+    )
 
     private fun TestScope.shownViewModel(
         vararg items: ShoppingListItem,
@@ -560,5 +570,55 @@ class ShoppingListViewModelTest {
         results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐"))
 
         assertEquals(listOf("長ネギ", "豆腐"), viewModel.uiState.value.itemNames)
+    }
+
+    @Test
+    fun 買い物リストから追加したら元に戻す対象にし元に戻すと追加した分を新しい方から外す() = runTest {
+        val viewModel = shownViewModel()
+        val addition = UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-1"), SessionRecipeId("session-recipe-2")))
+
+        undoableRecipeAdditions.notifyAdded(addition)
+        assertEquals(addition, viewModel.undoTarget.value)
+
+        viewModel.undoAddition()
+
+        assertEquals(listOf(SessionRecipeId("session-recipe-2"), SessionRecipeId("session-recipe-1")), undoneSessionRecipeIds)
+        assertNull(viewModel.undoTarget.value)
+    }
+
+    @Test
+    fun Recipeの画面から追加した知らせは受けない() = runTest {
+        val viewModel = shownViewModel()
+
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+
+        assertNull(viewModel.undoTarget.value)
+    }
+
+    @Test
+    fun Snackbarを閉じたら元に戻す対象を捨てるが次の追加の対象は残す() = runTest {
+        val viewModel = shownViewModel()
+        val first = UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-1")))
+        val second = UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-2")))
+        undoableRecipeAdditions.notifyAdded(first)
+        undoableRecipeAdditions.notifyAdded(second)
+
+        viewModel.discardUndoTargetIfStill(first)
+        assertEquals(second, viewModel.undoTarget.value)
+
+        viewModel.discardUndoTargetIfStill(second)
+        assertNull(viewModel.undoTarget.value)
+    }
+
+    @Test
+    fun 画面を離れたら元に戻す対象を捨てて元に戻さない() = runTest {
+        val viewModel = shownViewModel()
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-1"))))
+
+        viewModel.discardUndoTarget()
+        viewModel.undoAddition()
+
+        assertNull(viewModel.undoTarget.value)
+        assertEquals(emptyList(), undoneSessionRecipeIds)
     }
 }
