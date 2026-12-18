@@ -13,7 +13,11 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.SessionRecipeId
+import com.example.recipedeck.domain.shopping.ShoppingListItem
+import com.example.recipedeck.domain.shopping.ShoppingListItemSource
+import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.ingredient.IngredientInput
@@ -23,6 +27,7 @@ import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
+import com.example.recipedeck.usecase.shopping.GetPlannedShoppingListResult
 import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.persistentListOf
@@ -97,14 +102,27 @@ class AddRecipesInBulkViewModelTest {
 
     private val undoableRecipeAdditions = UndoableRecipeAdditions()
     private var addedInputs: List<RecipeAdditionInput>? = null
+    private var previewedInputs: List<RecipeAdditionInput>? = null
     private val addedSessionRecipeIds = persistentListOf(SessionRecipeId("session-recipe-1"))
+    private val sessionRecipeInCart = SessionRecipeId("session-recipe-in-cart")
+    private val tofuInCart = recipeSource("tofu-in-cart", sessionRecipeInCart, pieces = 2)
 
     private val listed = flowOf<ObserveRecipeListResult>(ObserveRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe)))
+
+    private val listedPreview
+        get() = GetPlannedShoppingListResult.Listed(
+            items = persistentListOf(
+                previewItem("豆腐", recipeSource("tofu-in-list", SessionRecipeId("session-recipe-in-list"), pieces = 3, isPurchased = true), tofuInCart),
+                previewItem("長ネギ", recipeSource("green-onion-in-list", SessionRecipeId("session-recipe-in-list"), pieces = 1, isPurchased = true)),
+            ),
+            sessionRecipeIds = persistentListOf(sessionRecipeInCart),
+        )
 
     private fun TestScope.viewModel(
         recipeList: Flow<ObserveRecipeListResult> = listed,
         observeRecipe: (RecipeId) -> ObserveRecipeResult = { recipesById[it] ?: ObserveRecipeResult.RecipeNoLongerExists },
         addResult: AddRecipesToShoppingSessionResult = AddRecipesToShoppingSessionResult.Added(addedSessionRecipeIds, persistentListOf()),
+        previewResult: () -> GetPlannedShoppingListResult = { listedPreview },
     ): AddRecipesInBulkViewModel {
         val viewModel = AddRecipesInBulkViewModel(
             observeRecipeList = { recipeList },
@@ -113,12 +131,33 @@ class AddRecipesInBulkViewModelTest {
                 addedInputs = inputs
                 addResult
             },
+            getPlannedShoppingList = { inputs ->
+                previewedInputs = inputs
+                previewResult()
+            },
             itemCandidateSearcher = ItemCandidateSearcher(SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) }),
             undoableRecipeAdditions = undoableRecipeAdditions,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
     }
+
+    private fun recipeSource(id: String, sessionRecipeId: SessionRecipeId, pieces: Long, isPurchased: Boolean = false) = ShoppingListItemSource.FromRecipe(
+        id = ShoppingListItemSourceId(id),
+        sessionRecipeId = sessionRecipeId,
+        recipeName = notBlank("麻婆豆腐"),
+        multiplier = multiplier(1),
+        amount = Amount(quantity(pieces), QuantityNotation.DECIMAL, AmountUnit.PIECE),
+        isExcluded = false,
+        isPurchased = isPurchased,
+    )
+
+    private fun previewItem(name: String, vararg sources: ShoppingListItemSource) = ShoppingListItem(
+        sessionItemId = SessionItemId("session-item-$name"),
+        displayName = notBlank(name),
+        itemId = null,
+        sources = persistentListOf(*sources),
+    )
 
     private val AddRecipesInBulkViewModel.open: AddRecipesInBulkUiState.Open
         get() = assertIs<AddRecipesInBulkUiState.Open>(uiState.value)
@@ -285,9 +324,9 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
 
-        viewModel.requestAddition()
-        assertEquals(AddRecipesInBulkPage.Cart(isConfirmingAddition = true), viewModel.state.page)
-        viewModel.cancelAddition()
+        viewModel.requestShoppingListAddition()
+        assertEquals(AddRecipesInBulkPage.Cart(isConfirmingShoppingListAddition = true), viewModel.state.page)
+        viewModel.cancelShoppingListAddition()
 
         assertEquals(AddRecipesInBulkPage.Cart(), viewModel.state.page)
         assertNull(addedInputs)
@@ -302,8 +341,8 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(misoSoup.recipe.id)
         viewModel.openCart()
 
-        viewModel.requestAddition()
-        viewModel.confirmAddition()
+        viewModel.requestShoppingListAddition()
+        viewModel.confirmShoppingListAddition()
 
         assertEquals(
             listOf(
@@ -322,7 +361,7 @@ class AddRecipesInBulkViewModelTest {
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
 
-        viewModel.confirmAddition()
+        viewModel.confirmShoppingListAddition()
 
         assertEquals(AddRecipesInBulkPage.Cart(), viewModel.state.page)
         assertNull(addedInputs)
@@ -342,11 +381,87 @@ class AddRecipesInBulkViewModelTest {
             viewModel.place(mapoTofu.recipe.id)
             viewModel.openCart()
 
-            viewModel.requestAddition()
-            viewModel.confirmAddition()
+            viewModel.requestShoppingListAddition()
+            viewModel.confirmShoppingListAddition()
 
             assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), viewModel.state.page, "$failure")
             assertEquals(1, viewModel.state.contents.entries.size, "$failure")
         }
+    }
+
+    @Test
+    fun カートの分だけの見え方は足した後の買い物リストからカートのSession内のRecipeの内訳だけを残し内訳のない品目を出さない() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.place(mapoTofu.recipe.id)
+
+        val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
+        assertEquals(listOf("豆腐"), preview.itemsInCart.map { it.displayName })
+        assertEquals(CombinedAmount.of(listOf(tofuInCart)), preview.itemsInCart.single().combinedAmount)
+        assertEquals(listOf("豆腐", "長ネギ"), preview.itemsAfterShoppingListAddition.map { it.displayName })
+        assertEquals(viewModel.state.contents.toShoppingListAdditionInputs(), previewedInputs)
+    }
+
+    @Test
+    fun 今のリストと合わせた見え方は足した後の品目の購入状態を持ちカートの分を足した品目は未購入になる() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.place(mapoTofu.recipe.id)
+
+        val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
+        assertEquals(listOf("豆腐" to false, "長ネギ" to true), preview.itemsAfterShoppingListAddition.map { it.displayName to it.isPurchased })
+    }
+
+    @Test
+    fun カートが空の間は足した後の買い物リストを求めない() = runTest {
+        val viewModel = viewModel()
+        assertEquals(RecipeCartPreview.Empty, viewModel.open.preview)
+        assertNull(previewedInputs)
+
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+        previewedInputs = null
+        viewModel.remove(mapoTofu.recipe.id)
+
+        assertEquals(RecipeCartPreview.Empty, viewModel.open.preview)
+        assertNull(previewedInputs)
+    }
+
+    @Test
+    fun 足した後の買い物リストをどの理由で求められなくても求められなかったと示す() = runTest {
+        val failures = listOf(
+            GetPlannedShoppingListResult.RecipeNoLongerExists(additionIndex = 0),
+            GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない")),
+        )
+        for (failure in failures) {
+            val viewModel = viewModel(previewResult = { failure })
+
+            viewModel.place(mapoTofu.recipe.id)
+
+            assertEquals(RecipeCartPreview.Failed, viewModel.open.preview, "$failure")
+        }
+    }
+
+    @Test
+    fun 足した後の買い物リストを求められなければカートの中身を変えずにやり直せる() = runTest {
+        var previewResult: GetPlannedShoppingListResult = GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない"))
+        val viewModel = viewModel(previewResult = { previewResult })
+        viewModel.place(mapoTofu.recipe.id)
+        assertEquals(RecipeCartPreview.Failed, viewModel.open.preview)
+
+        previewResult = listedPreview
+        viewModel.retryPreview()
+
+        assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
+    }
+
+    @Test
+    fun カートの見せ方は既定で品目ごとのカートの分だけにする() = runTest {
+        val viewModel = viewModel()
+        assertEquals(RecipeCartView.ITEMS_IN_CART, viewModel.state.view)
+
+        viewModel.selectView(RecipeCartView.RECIPES)
+
+        assertEquals(RecipeCartView.RECIPES, viewModel.state.view)
     }
 }

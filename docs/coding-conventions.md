@@ -10,6 +10,7 @@
 
 - ドメインに触れる識別子は、実装の仕組みではなく、ドメインの仕様や利用者の操作の中でそれが何にあたるかで付け、[spec.md](spec.md#用語) のコード上の名前（`Recipe`、`RecipeIngredient`、`ShoppingSession` など）をそのまま使う
 - 識別子には、呼び出す側・表示する側の事情（どこから使われるか、どう見せられるか、など）を入れない。呼び出す側や表示する側が変わっても、名前を変えずに済むようにするため
+- 名前は、それを囲む名前（属する型・sealed interface・関数）と続けて読んだときに、指すものが1つに決まるように付ける。続けて読んでも、同じ画面や流れにある別のもの（別の行き先や対象）とも読めるなら、目的語を入れて区別する。囲む名前ですでに決まっているなら、繰り返さない。名前の長さではなく、続けて読んで1つに決まるかで判断する
 - UseCase は、表示し続ける読み出しを `Observe〜`、1回だけの読み出しを `Get〜` / `Find〜` / `Search〜` のように用途に合う動詞にする。`Show〜` のような画面の振る舞いを表す名前にしない（[UseCase の方針](architecture.md#usecase-の方針)）
 - UseCase の結果の型は、起きた状況を表す名前にする（`NameRequired`、`RecipeNoLongerExists`）。画面への指示（`ShowNameError`）にしない。個別の理由を設けない失敗は `Unexpected` にする（[UseCase の方針](architecture.md#usecase-の方針)）
 - 一覧や表示用の UI モデルの型名は、見た目の構造（`Row`、`Card` など）ではなく概念に寄せる（`RecipeListItem`）（[UI の方針](architecture.md#ui-の方針)）

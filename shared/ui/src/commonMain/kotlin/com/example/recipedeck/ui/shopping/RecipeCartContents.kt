@@ -36,7 +36,7 @@ data class RecipeCartContents(val entries: ImmutableList<RecipeCartEntry> = pers
         return RecipeCartContents(restored.toImmutableList())
     }
 
-    fun toAdditionInputs(): List<RecipeAdditionInput> =
+    fun toShoppingListAdditionInputs(): List<RecipeAdditionInput> =
         entries.map { RecipeAdditionInput(it.recipeId, it.appliedMultiplier, it.form.toInputs()) }
 }
 
