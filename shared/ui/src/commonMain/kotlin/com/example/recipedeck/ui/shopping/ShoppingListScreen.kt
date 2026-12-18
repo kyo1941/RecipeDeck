@@ -149,7 +149,7 @@ private fun ShoppingListItemContent(item: ShoppingListItemUiModel, onPurchasedTo
 }
 
 @Composable
-private fun combinedAmountText(combinedAmount: CombinedAmount): String {
+internal fun combinedAmountText(combinedAmount: CombinedAmount): String {
     val parts = combinedAmount.amounts.map { amountText(it) } +
         if (combinedAmount.hasUnspecifiedAmount) listOf(stringResource(Res.string.shopping_list_unspecified_amount)) else emptyList()
     return parts.joinToString(stringResource(Res.string.shopping_list_amount_separator))
