@@ -25,6 +25,7 @@ sealed interface ShoppingListItemSource {
 
     data class FromRecipe(
         override val id: ShoppingListItemSourceId,
+        val sessionRecipeId: SessionRecipeId,
         val recipeName: NotBlankString,
         val multiplier: Multiplier,
         val amount: Amount?,

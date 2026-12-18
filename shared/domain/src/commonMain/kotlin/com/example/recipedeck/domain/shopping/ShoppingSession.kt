@@ -58,6 +58,7 @@ data class ShoppingSession private constructor(
                 recipe.ingredients.map { ingredient ->
                     ingredient.sessionItemId to ShoppingListItemSource.FromRecipe(
                         id = ingredient.id,
+                        sessionRecipeId = recipe.id,
                         recipeName = recipe.recipeName,
                         multiplier = recipe.multiplier,
                         amount = ingredient.amount,

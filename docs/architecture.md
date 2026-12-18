@@ -159,6 +159,7 @@ erDiagram
 - ManualSessionItem や RecipeSessionItem のように、由来ごとに型を増やさない
 - 買い物リストは永続化せず、`ShoppingSession.toShoppingList()` が表示のたびに Session の中身から作る。SessionItem ごとに買い物項目（`ShoppingListItem`）を作り、その品目を必要とする Session 内の材料と手動追加を内訳（`ShoppingListItemSource`）として集める。同じ品目の分量を足すのは表示で行い、domain は足さない（[spec.md](spec.md#買い物リスト表示)）
   - 購入の記録から読んだ購入済みの内訳 ID を受け取り、内訳ごとに購入済みかを載せる。買い物項目の購入状態（`ShoppingListItem.isPurchased`）と、まとめて切り替える相手（`ShoppingListItem.sourcesToBuy`。除外していない内訳）は、内訳から導く
+  - Recipe 由来の内訳は、どの Session 内の Recipe から来たか（`sessionRecipeId`）を持つ。同じ Recipe を2回足すと Session 内の Recipe は別になるので、元の Recipe や Recipe 名では、どの追加の内訳かを見分けられないため
   - 買う内訳の規則を ShoppingSession に置かないのは、買い物項目の購入状態の導き方まで Session が持つことになり、購入済みを ShoppingSession に持たせない方針（[spec.md](spec.md#購入済みチェック)）とずれるため。また、購入の記録に書く鍵を渡すためだけの関数が、UseCase の都合で Session に生えるため
   - 合計と内訳のどちらを見せるか、除外した材料や、材料がすべて除外された品目をどう見せるかは、表示側の責務とする。domain は除外の有無を内訳に残すだけで、見せ方を決めない
 
@@ -228,6 +229,11 @@ erDiagram
   - Session への追加の UseCase は、N 件の Recipe を1回の追加で足す1つ（`AddRecipesToShoppingSessionUseCase`）にする。Recipe の画面から1件足すのも、N 件をまとめて足すのも、UseCase から見れば同じ「1回の追加で N 件を足す」操作で、N 件をどう集めたかは UI の関心ごとであるため
   - N 件を足すときも、Session に1件ずつ足した結果を1回で保存するので、全部入るか何も入らないかになる。1件を保存する UseCase を N 回呼ぶ形は、途中で失敗すると一部だけ入り、守るには `TransactionRunner` で包んで同じ Session を N 回読み書きすることになるので採らない
   - 足す Recipe が0件なら、何も読まず何も保存せずに、足した Recipe なしの成功を返す。0件を足せるのは、空のカートで追加を押せてしまったような、本来は起きない場面だけである。失敗にすると、1件だけ渡す呼び出し側が起きない失敗を扱うことになる
+- UseCase は、同じ理由で変わる処理を共有するために、別の UseCase を使ってよい（[Android の Domain layer のガイド](https://developer.android.com/topic/architecture/domain-layer) でも認めている形）。共有する UseCase も、ほかの UseCase と同じ形（`invoke` 1つ、自分の結果の型、`:shared:app` で組み立てる）にする。似ていても変わる理由が違う処理は、共有せずに重ねて書く。片方の都合でもう片方が変わらないようにするため
+  - 保存などの副作用は共有する UseCase に入れず、使う側の UseCase で1回だけ起こす。共有する側に入れると、副作用のいらない使い方ができなくなる
+  - Session に Recipe を足した結果を書かずに求める処理（追加できるかの確かめ、材料の品目の決め方、進行中の Session がなければ作ること、Session に足すところまで）は、`PlanAddingRecipesToShoppingSessionUseCase` にする。Session への追加（`AddRecipesToShoppingSessionUseCase`）はそれを使って保存し、足した後の買い物リストを求める UseCase（`GetPlannedShoppingListUseCase`）はそれを使って買い物リストにする。足した後の買い物リストは「追加したらこうなる」を見せるものなので、追加できるかの判断も、進行中の Session がなければ作ることも、追加と食い違ってはならず、両者は同じ理由で変わるためである
+  - 足した後の買い物リストは、保存せずに Session に足した結果から `toShoppingList()` で作り、今足した Session 内の Recipe の ID と一緒に返す。足した分だけを見せるのは画面の見せ方なので、その絞り込みは画面側で、内訳の `sessionRecipeId` を使って行う。足した分だけの買い物リストを domain や UseCase で作る形は採らない。全体の買い物リストに含まれるものを、画面の都合のためにもう1つ作ることになるためである。品目は domain が作ったものをそのまま使い、画面は内訳を絞るだけにする。UI で品目をまとめ直すと、同じ品目とみなす規則（Item へのつながりと表示名）を UI に書き直すことになるためである
+  - 計画した買い物リストにも、購入の記録どおりの購入状態を載せる。足した後の買い物リストを見せる画面で、Recipe を足すと購入済みの品目が未購入に戻ることも見せるためである。購入状態は記録した内訳から導くので、足した内訳は記録がなく未購入になり、品目の購入状態も追加した後と同じ導き方で決まる
 
 ## データ層の方針
 

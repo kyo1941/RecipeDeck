@@ -30,6 +30,7 @@ import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.shopping.SessionItemId
+import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.CenteredContent
@@ -156,6 +157,7 @@ private fun sourceText(source: ShoppingListItemSource): String = when (source) {
 private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?, isExcluded: Boolean = false) =
     ShoppingListItemSource.FromRecipe(
         id = ShoppingListItemSourceId(id),
+        sessionRecipeId = SessionRecipeId("session-recipe-$recipeName"),
         recipeName = checkNotNull(NotBlankString.of(recipeName)) { "空白でない名前を渡している" },
         multiplier = checkNotNull(Multiplier.of(1)) { "1 は倍率になる" },
         amount = amount,
