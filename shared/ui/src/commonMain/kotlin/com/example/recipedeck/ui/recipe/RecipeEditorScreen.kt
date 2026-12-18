@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -94,18 +95,13 @@ fun CreateRecipeScreenHolder(viewModel: CreateRecipeViewModel, onClosed: () -> U
 
 @Composable
 fun CreateRecipeScreen(uiState: CreateRecipeUiState, actions: RecipeEditorActions, modifier: Modifier = Modifier) {
-    ModalBackHandler(onCloseRequest = actions::requestClose)
+    val title = stringResource(Res.string.recipe_editor_title_create)
 
-    RecipeEditorFrame(
-        title = stringResource(Res.string.recipe_editor_title_create),
-        editor = (uiState as? CreateRecipeUiState.Editing)?.editor,
-        actions = actions,
-        modifier = modifier,
-    ) { contentModifier ->
-        when (uiState) {
-            CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> CenteredContent(contentModifier) { CircularProgressIndicator() }
-            is CreateRecipeUiState.Editing -> RecipeEditorForm(uiState.editor, actions, contentModifier)
+    when (uiState) {
+        CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+            CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
+        is CreateRecipeUiState.Editing -> RecipeEditorContent(title, uiState.editor, actions, modifier)
     }
 }
 
@@ -121,49 +117,39 @@ fun EditRecipeScreenHolder(viewModel: EditRecipeViewModel, onClosed: () -> Unit,
 
 @Composable
 fun EditRecipeScreen(uiState: EditRecipeUiState, actions: RecipeEditorActions, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    ModalBackHandler(onCloseRequest = actions::requestClose)
+    val title = stringResource(Res.string.recipe_editor_title_edit)
 
-    RecipeEditorFrame(
-        title = stringResource(Res.string.recipe_editor_title_edit),
-        editor = (uiState as? EditRecipeUiState.Editing)?.editor,
-        actions = actions,
-        modifier = modifier,
-    ) { contentModifier ->
-        when (uiState) {
-            EditRecipeUiState.Loading, EditRecipeUiState.Closed -> CenteredContent(contentModifier) { CircularProgressIndicator() }
-            EditRecipeUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
-            EditRecipeUiState.NoLongerExists -> CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
-            is EditRecipeUiState.Editing -> RecipeEditorForm(uiState.editor, actions, contentModifier)
+    when (uiState) {
+        EditRecipeUiState.Loading, EditRecipeUiState.Closed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+            CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
+        EditRecipeUiState.LoadFailed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+            LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
+        }
+        EditRecipeUiState.NoLongerExists -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+            CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
+        }
+        is EditRecipeUiState.Editing -> RecipeEditorContent(title, uiState.editor, actions, modifier)
     }
 }
 
 @Composable
-private fun RecipeEditorFrame(
-    title: String,
-    editor: RecipeEditorUiState?,
-    actions: RecipeEditorActions,
-    modifier: Modifier,
-    content: @Composable (Modifier) -> Unit,
-) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = editor?.saveStatus != SaveStatus.Saving) },
-                actions = {
-                    if (editor != null) {
-                        TextButton(onClick = actions::save, enabled = editor.saveStatus != SaveStatus.Saving) {
-                            Text(stringResource(Res.string.recipe_editor_save))
-                        }
-                    }
-                },
-            )
-        },
-    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
+private fun RecipeEditorContent(title: String, editor: RecipeEditorUiState, actions: RecipeEditorActions, modifier: Modifier) {
+    val isSaving = editor.saveStatus == SaveStatus.Saving
 
-    if (editor?.isConfirmingDiscard == true) {
+    RecipeEditorFrame(
+        title = title,
+        actions = actions,
+        modifier = modifier,
+        isCloseEnabled = !isSaving,
+        topBarActions = {
+            TextButton(onClick = actions::save, enabled = !isSaving) {
+                Text(stringResource(Res.string.recipe_editor_save))
+            }
+        },
+    ) { contentModifier -> RecipeEditorForm(editor, actions, contentModifier) }
+
+    if (editor.isConfirmingDiscard) {
         AlertDialog(
             onDismissRequest = actions::keepEditing,
             title = { Text(stringResource(Res.string.recipe_editor_discard_title)) },
@@ -171,6 +157,28 @@ private fun RecipeEditorFrame(
             dismissButton = { TextButton(onClick = actions::keepEditing) { Text(stringResource(Res.string.recipe_editor_keep_editing)) } },
         )
     }
+}
+
+@Composable
+private fun RecipeEditorFrame(
+    title: String,
+    actions: RecipeEditorActions,
+    modifier: Modifier,
+    isCloseEnabled: Boolean = true,
+    topBarActions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
+) {
+    ModalBackHandler(onCloseRequest = actions::requestClose)
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
+                actions = topBarActions,
+            )
+        },
+    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
 @Composable
