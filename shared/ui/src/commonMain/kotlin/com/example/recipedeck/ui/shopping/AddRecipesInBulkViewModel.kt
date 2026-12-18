@@ -293,7 +293,10 @@ sealed interface AddRecipesInBulkUiState {
         val choosableRecipes: ImmutableList<ChoosableRecipe>,
         val state: AddRecipesInBulkState,
         val preview: RecipeCartPreview,
-    ) : AddRecipesInBulkUiState
+    ) : AddRecipesInBulkUiState {
+        val recipesInCart: ImmutableList<RecipeInCart> =
+            state.contents.entries.map { RecipeInCart(it, canEdit = state.canEditCartEntry(it.recipeId)) }.toImmutableList()
+    }
     data object Closed : AddRecipesInBulkUiState
 }
 
@@ -305,6 +308,8 @@ data class ChoosableRecipe(
     val canIncreaseMultiplier: Boolean,
     val isPlacing: Boolean,
 )
+
+data class RecipeInCart(val entry: RecipeCartEntry, val canEdit: Boolean)
 
 sealed interface RecipeCartPreview {
     data object Empty : RecipeCartPreview
