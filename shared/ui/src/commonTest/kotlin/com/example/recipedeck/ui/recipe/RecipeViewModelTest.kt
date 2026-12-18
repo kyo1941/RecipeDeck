@@ -166,7 +166,7 @@ class RecipeViewModelTest {
         val viewModel = RecipeViewModel(recipeId = RecipeId("recipe-1"), observeRecipe = { flowOf(found()) }, undoAddingRecipe = {}, undoableRecipeAdditions = undoableRecipeAdditions)
         subscribe(viewModel)
 
-        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
         assertEquals(SessionRecipeId("session-recipe-1"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
 
         viewModel.discardUndoTarget()
@@ -178,8 +178,8 @@ class RecipeViewModelTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()
         val viewModel = RecipeViewModel(recipeId = RecipeId("recipe-1"), observeRecipe = { flowOf(found()) }, undoAddingRecipe = {}, undoableRecipeAdditions = undoableRecipeAdditions)
         subscribe(viewModel)
-        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
-        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-2")))
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-2")))
 
         viewModel.discardUndoTargetIfStill(SessionRecipeId("session-recipe-1"))
 
@@ -192,9 +192,24 @@ class RecipeViewModelTest {
         val viewModel = RecipeViewModel(recipeId = RecipeId("recipe-1"), observeRecipe = { flowOf(found()) }, undoAddingRecipe = {}, undoableRecipeAdditions = undoableRecipeAdditions)
         subscribe(viewModel)
 
-        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-2"), SessionRecipeId("session-recipe-1")))
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-2"), SessionRecipeId("session-recipe-1")))
 
         assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
+    }
+
+    @Test
+    fun 買い物リストからの追加は示さず今示している追加も置き換えない() = runTest {
+        val undoableRecipeAdditions = UndoableRecipeAdditions()
+        val viewModel = RecipeViewModel(recipeId = RecipeId("recipe-1"), observeRecipe = { flowOf(found()) }, undoAddingRecipe = {}, undoableRecipeAdditions = undoableRecipeAdditions)
+        subscribe(viewModel)
+        val fromShoppingList = UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-2")))
+
+        undoableRecipeAdditions.notifyAdded(fromShoppingList)
+        assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
+
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+        undoableRecipeAdditions.notifyAdded(fromShoppingList)
+        assertEquals(SessionRecipeId("session-recipe-1"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
     }
 
     @Test
@@ -203,7 +218,7 @@ class RecipeViewModelTest {
         var undone: SessionRecipeId? = null
         val viewModel = RecipeViewModel(recipeId = RecipeId("recipe-1"), observeRecipe = { flowOf(found()) }, undoAddingRecipe = { undone = it }, undoableRecipeAdditions = undoableRecipeAdditions)
         subscribe(viewModel)
-        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
 
         viewModel.undoAddition()
 

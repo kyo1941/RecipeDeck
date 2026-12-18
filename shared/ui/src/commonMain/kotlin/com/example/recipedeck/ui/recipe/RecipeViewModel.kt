@@ -9,6 +9,7 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
+import com.example.recipedeck.ui.shopping.UndoableRecipeAddition
 import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.onEach
@@ -47,6 +49,7 @@ class RecipeViewModel(
     init {
         viewModelScope.launch {
             undoableRecipeAdditions.added
+                .filterIsInstance<UndoableRecipeAddition.FromRecipe>()
                 .filter { it.recipeId == recipeId }
                 .collect { undoTarget.value = it.sessionRecipeId }
         }
