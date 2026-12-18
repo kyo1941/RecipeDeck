@@ -35,14 +35,16 @@ sealed interface SessionRecipeEditorOutcome {
 
 data class SessionRecipeEditorUiState(
     val form: SessionRecipeForm,
+    val multiplierToApply: Multiplier,
     private val initialForm: SessionRecipeForm,
+    private val initialMultiplierToApply: Multiplier,
     private val isSaveRequested: Boolean = false,
     val saveStatus: SaveStatus = SaveStatus.Idle,
     val isConfirmingDiscard: Boolean = false,
     val itemQuery: ItemQuery? = null,
     private val foundItems: FoundItems? = null,
 ) {
-    val hasUnsavedChanges: Boolean get() = !form.hasSameContentAs(initialForm)
+    val hasUnsavedChanges: Boolean get() = multiplierToApply != initialMultiplierToApply || !form.hasSameContentAs(initialForm)
 
     val extraIngredientKeysRequiringName: Set<Long>
         get() = if (isSaveRequested) {
@@ -57,6 +59,9 @@ data class SessionRecipeEditorUiState(
                 saveStatus != SaveStatus.Saving &&
                 form.extraIngredients.rows.any { it.key == found.query.ingredientKey && it.ingredient.name == found.query.keyword }
         }
+
+    fun withMultiplierSelected(multiplier: Multiplier): SessionRecipeEditorUiState =
+        if (saveStatus == SaveStatus.Saving) this else copy(multiplierToApply = multiplier)
 
     fun withFormChanged(transform: (SessionRecipeForm) -> SessionRecipeForm): SessionRecipeEditorUiState =
         if (saveStatus == SaveStatus.Saving) this else copy(form = transform(form))
@@ -92,6 +97,7 @@ data class SessionRecipeEditorUiState(
         if (saveStatus == SaveStatus.Saving) SessionRecipeEditorOutcome.Finish else SessionRecipeEditorOutcome.Continue(this)
 
     companion object {
-        fun startingWith(form: SessionRecipeForm) = SessionRecipeEditorUiState(form = form, initialForm = form)
+        fun startingWith(form: SessionRecipeForm, multiplierToApply: Multiplier = MultiplierChoices.DEFAULT) =
+            SessionRecipeEditorUiState(form = form, multiplierToApply = multiplierToApply, initialForm = form, initialMultiplierToApply = multiplierToApply)
     }
 }

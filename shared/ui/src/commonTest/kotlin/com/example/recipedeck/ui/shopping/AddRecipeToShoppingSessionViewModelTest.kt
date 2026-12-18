@@ -121,7 +121,7 @@ class AddRecipeToShoppingSessionViewModelTest {
 
         val form = viewModel.editor.form
         assertEquals("麻婆豆腐", form.recipeName)
-        assertEquals(multiplier(1), form.multiplier)
+        assertEquals(multiplier(1), viewModel.editor.multiplierToApply)
         assertEquals(listOf("豆腐", "豚ひき肉"), form.recipeIngredients.map { it.ingredient.name })
         assertEquals(listOf("1", "1/2"), viewModel.quantityTexts)
         assertTrue(form.extraIngredients.rows.isEmpty())
@@ -230,7 +230,7 @@ class AddRecipeToShoppingSessionViewModelTest {
         viewModel.save()
 
         assertEquals(SaveStatus.Failed, viewModel.editor.saveStatus)
-        assertEquals(multiplier(2), viewModel.editor.form.multiplier)
+        assertEquals(multiplier(2), viewModel.editor.multiplierToApply)
     }
 
     @Test
