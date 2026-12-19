@@ -263,7 +263,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
-    fun 不正な材料の位置を返して何も保存しない() = runTest {
+    fun 表示名を求める材料の位置を返して何も保存しない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
 
         val result = addRecipe(

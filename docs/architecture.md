@@ -366,7 +366,7 @@ erDiagram
 材料は、材料ごとに「既存の Item ID」か「新しい表示名」と、分量を受け取る。
 新しい表示名の Item は Recipe の保存時に一緒に保存し、Item 作成 UseCase は呼ばずに `ItemRepository` を直接使う。
 後から「Item だけを先に保存するボタン」を設ける場合は、Recipe がなく Item だけがある状態が認められているため、そのボタンを Item 作成 UseCase に繋げばよい。
-材料を Item に結び付ける処理（`resolveIngredients`）は、作成と編集で共通にしている。
+材料を Item に結び付ける処理（`linkIngredientsToItems`）は、作成と編集で共通にしている。
 写真も同一の UseCase に含める想定であるが、実際に統合するかどうかは写真機能の実装時に決定する。
 なお、写真機能をどの段階で実装するかは現時点では未定である（詳細は [photo.md](photo.md) 参照）。
 

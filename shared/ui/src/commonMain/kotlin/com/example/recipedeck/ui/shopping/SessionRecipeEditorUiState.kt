@@ -49,7 +49,7 @@ data class SessionRecipeEditorUiState(
 
     val extraIngredientKeysRequiringName: Set<Long>
         get() = if (isSaveRequested) {
-            form.extraIngredients.rows.filter { it.ingredient.toInput().isInvalid }.map { it.key }.toSet()
+            form.extraIngredients.rows.filter { it.ingredient.toInput().requiresDisplayName }.map { it.key }.toSet()
         } else {
             emptySet()
         }
@@ -87,7 +87,7 @@ data class SessionRecipeEditorUiState(
     /** 保存しないので、名前がなく分量がある材料は、保存の結果を待たずにここで弾き、その欄を示す。 */
     fun completed(): SessionRecipeEditorOutcome = when {
         saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
-        form.toInputs().any { it.ingredient.isInvalid } -> SessionRecipeEditorOutcome.Continue(copy(isSaveRequested = true))
+        form.toInputs().any { it.ingredient.requiresDisplayName } -> SessionRecipeEditorOutcome.Continue(copy(isSaveRequested = true))
         else -> SessionRecipeEditorOutcome.Finish
     }
 

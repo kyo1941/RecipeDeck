@@ -17,27 +17,37 @@ class IngredientInputTest {
     ) = IngredientInput(item, quantity, QuantityNotation.FRACTION, unit)
 
     @Test
-    fun 表示名がなく数量があれば不正な材料になる() {
-        assertTrue(ingredient(ItemInput.Typed(" "), quantityOrFail(1), AmountUnit.PIECE).isInvalid)
+    fun 表示名がなく数量があれば表示名を求める() {
+        assertTrue(ingredient(ItemInput.Typed(" "), quantityOrFail(1), AmountUnit.PIECE).requiresDisplayName)
     }
 
     @Test
-    fun 表示名も分量もなければ不正な材料にならない() {
-        assertFalse(ingredient(ItemInput.Typed(" 　")).isInvalid)
+    fun 表示名も分量もなければ表示名を求めない() {
+        assertFalse(ingredient(ItemInput.Typed(" 　")).requiresDisplayName)
     }
 
     @Test
-    fun 表示名がなく単位だけなら不正な材料にならない() {
-        assertFalse(ingredient(ItemInput.Typed(""), unit = AmountUnit.GRAM).isInvalid)
+    fun 表示名がなく単位だけなら表示名を求めない() {
+        assertFalse(ingredient(ItemInput.Typed(""), unit = AmountUnit.GRAM).requiresDisplayName)
     }
 
     @Test
-    fun 表示名があれば分量がなくても不正な材料にならない() {
-        assertFalse(ingredient(ItemInput.Typed("長ネギ")).isInvalid)
+    fun 表示名を打っていれば分量がなくても表示名を求めない() {
+        assertFalse(ingredient(ItemInput.Typed("長ネギ")).requiresDisplayName)
     }
 
     @Test
-    fun 既存のItemを選んでいれば分量がなくても不正な材料にならない() {
-        assertFalse(ingredient(ItemInput.Selected(ItemId("item-1"))).isInvalid)
+    fun 表示名を打っていれば分量があっても表示名を求めない() {
+        assertFalse(ingredient(ItemInput.Typed("長ネギ"), quantityOrFail(1), AmountUnit.PIECE).requiresDisplayName)
+    }
+
+    @Test
+    fun 既存のItemを選んでいれば分量がなくても表示名を求めない() {
+        assertFalse(ingredient(ItemInput.Selected(ItemId("item-1"))).requiresDisplayName)
+    }
+
+    @Test
+    fun 既存のItemを選んでいれば分量があっても表示名を求めない() {
+        assertFalse(ingredient(ItemInput.Selected(ItemId("item-1")), quantityOrFail(1), AmountUnit.PIECE).requiresDisplayName)
     }
 }

@@ -35,9 +35,9 @@ fun PlanAddingRecipesToShoppingSessionUseCase(
 ): PlanAddingRecipesToShoppingSessionUseCase = object : PlanAddingRecipesToShoppingSessionUseCase {
     override suspend fun invoke(additions: List<RecipeAdditionInput>): PlanAddingRecipesToShoppingSessionResult {
         for ((additionIndex, addition) in additions.withIndex()) {
-            val invalidIndexes = addition.ingredients.indices.filter { addition.ingredients[it].ingredient.isInvalid }
-            if (invalidIndexes.isNotEmpty()) {
-                return PlanAddingRecipesToShoppingSessionResult.IngredientDisplayNameRequired(additionIndex, invalidIndexes.toImmutableList())
+            val displayNameRequiredIndexes = addition.ingredients.indices.filter { addition.ingredients[it].ingredient.requiresDisplayName }
+            if (displayNameRequiredIndexes.isNotEmpty()) {
+                return PlanAddingRecipesToShoppingSessionResult.IngredientDisplayNameRequired(additionIndex, displayNameRequiredIndexes.toImmutableList())
             }
         }
 

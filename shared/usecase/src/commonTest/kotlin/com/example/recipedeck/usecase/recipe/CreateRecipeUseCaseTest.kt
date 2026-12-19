@@ -103,7 +103,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
-    fun 不正な材料の位置を返して何も保存しない() = runTest {
+    fun 表示名を求める材料の位置を返して何も保存しない() = runTest {
         val result = createRecipe(
             name = "麻婆豆腐",
             status = RecipeStatus.DRAFT,
