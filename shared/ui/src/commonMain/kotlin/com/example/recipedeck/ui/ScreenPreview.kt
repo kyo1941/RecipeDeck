@@ -10,7 +10,7 @@ import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 /**
  * 戻る操作を受ける画面も描けるように、戻る操作の受け口を自分で持つ。
  * アプリでは画面の土台（Android ではアクティビティ）が受け口を渡すが、Preview を画像にする描画では渡されず、描く途中で止まるため。
- * ui-tooling 1.13.0 からは Preview を描くツールが受け口を渡すので、Compose Multiplatform を上げたら要らなくなる。
+ * `androidx.compose.ui:ui-tooling` 1.13.0（Compose Multiplatform 1.13.0 が使う版）からは Preview を描くツールが受け口を渡すので、Compose Multiplatform を上げたら要らなくなる。
  */
 @Composable
 internal fun ScreenPreview(content: @Composable () -> Unit) {

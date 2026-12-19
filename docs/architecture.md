@@ -10,7 +10,7 @@
 
 - Compose Multiplatform・Kotlin Multiplatform・Ktor を採用する
   - Compose Multiplatform は 1.12.2 に留めている。1.13.0 では、iOS で全画面のダイアログの中で左端からスワイプした後に、積み重ねた画面（Recipe の画面など）で左端からスワイプしても戻れなくなる（[#91](https://github.com/kyo1941/RecipeDeck/pull/91)。1.12.2 では起きない）
-  - 上げるときは、この不具合が直った版かを、シミュレータか実機で確かめる。上げたら、`ScreenPreview` が持つ戻る操作の受け口（「UI の方針」）を外す。ui-tooling 1.13.0 からは、Preview を描くツールが受け口を渡すためである
+  - 上げるときは、この不具合が直った版かを、シミュレータか実機で確かめる。上げたら、`ScreenPreview` が持つ戻る操作の受け口（「UI の方針」）を外す。`androidx.compose.ui:ui-tooling` 1.13.0（Compose Multiplatform 1.13.0 が使う版。カタログの JetBrains の `ui-tooling` の版ではない）からは、Preview を描くツールが受け口を渡すためである
 - マルチモジュール構成
 - アーキテクチャは DDD の設計思想を取り入れた、クリーンアーキテクチャに基づく MVVM パターン
 - Ktor サーバーは MVP に含めない。複数端末での共有、端末の移行、重複判定のモデルをサーバーで推論する場合（[AI / ML](#ai--ml)）、データのバックアップで要る想定で、どれも MVP に必須ではないため
@@ -306,7 +306,7 @@ erDiagram
 - 画面が ViewModel を受け取る口は、`:shared:ui` の `ScreenViewModels` に置き、`AppGraph` が継ぐ。`:shared:ui` からグラフは見えないためである（「モジュール構成」）。画面は `viewModel { viewModels.… }` で受けるので、ViewModel を作るのはストアに無いときだけになる。Android の画面の回転でも作り直されない
   - 引数が要る ViewModel（Recipe の ID を受け取る Recipe の画面など）は、`:shared:ui` に置いた factory の interface で受け、`:shared:app` で作る
 - 画面は、ViewModel を受け取って状態を集める `〜ScreenHolder` と、状態と操作だけを受け取る `〜Screen` に分ける。`〜Screen` に Preview を付けるためである。ViewModel の状態を見て遷移を呼ぶ処理（`Closed` を見て閉じるなど）は `〜ScreenHolder` に置く。作成・編集の画面は、操作を `RecipeEditorActions` で受け取り、Preview では何もしない実装を渡す
-  - Preview は、`〜Screen` の状態ごとと、見た目の状態を持つ部品に付け、同じファイルに private で置く。移り変わりの規則を data class に持つ状態（作成・編集の画面）は、その関数で作る。規則を外れた状態を Preview に描かないためである。アプリと同じ見た目にするため、`MaterialTheme` と `Surface` で包む（`ScreenPreview`）。戻る操作で閉じる画面（`ModalBackHandler` を使う全画面のダイアログ）も描けるよう、`ScreenPreview` は戻る操作の受け口を自分で持つ。アプリでは画面の土台が受け口を渡すが、Preview を画像にする描画では渡されないためである。ui-tooling 1.13.0 からはツールが受け口を渡すので、Compose Multiplatform を上げたら外す（「技術構成」）
+  - Preview は、`〜Screen` の状態ごとと、見た目の状態を持つ部品に付け、同じファイルに private で置く。移り変わりの規則を data class に持つ状態（作成・編集の画面）は、その関数で作る。規則を外れた状態を Preview に描かないためである。アプリと同じ見た目にするため、`MaterialTheme` と `Surface` で包む（`ScreenPreview`）。戻る操作で閉じる画面（`ModalBackHandler` を使う全画面のダイアログ）も描けるよう、`ScreenPreview` は戻る操作の受け口を自分で持つ。アプリでは画面の土台が受け口を渡すが、Preview を画像にする描画では渡されないためである。`androidx.compose.ui:ui-tooling` 1.13.0 からはツールが受け口を渡すので、Compose Multiplatform を上げたら外す（「技術構成」）
 - 残った編集（[spec.md](spec.md#画面の構成)）は、型付きの DataStore に、Recipe の ID ごとに入れる。新しく作っている途中の分は、別のキーにする。入力が変わるたびにデバウンスして書き、保存したとき、入力を捨てて閉じたときに消す。デバウンスの間に終わらされた分は失われてよい
   - `SavedStateHandle` を使わないのは、iOS ではアプリが終わると中身が消えるためである。Compose Multiplatform 1.12.2 の iOS は、保存した状態を `ComposeContainer` の中の変数に置くだけで、ファイルにも UIKit の state restoration にもつながらず、外から保存した状態を渡す口もない（`ComposeContainer.ios.kt`）
   - 購入の記録で DataStore を採らなかった理由（Session と同じトランザクションに入れられない。「データ層の方針」）は、残った編集には当たらない。Recipe の保存と同じトランザクションに入れる必要がないためである
