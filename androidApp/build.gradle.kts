@@ -37,4 +37,5 @@ android {
 dependencies {
     implementation(project(":shared:app"))
     implementation(libs.androidx.activity.compose)
+    debugImplementation(libs.compose.ui.tooling)
 }
