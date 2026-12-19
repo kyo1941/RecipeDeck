@@ -15,7 +15,7 @@ data class IngredientInput(
 ) {
     val amount: Amount? get() = Amount.ofOrNull(quantity, notation, unit)
 
-    val isInvalid: Boolean get() = hasNoDisplayName && amount != null
+    val requiresDisplayName: Boolean get() = hasNoDisplayName && amount != null
 
     private val hasNoDisplayName: Boolean
         get() = item is ItemInput.Typed && NotBlankString.of(item.text) == null

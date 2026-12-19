@@ -41,7 +41,7 @@ fun EditRecipeUseCase(
         val recipeName = NotBlankString.of(name) ?: return EditRecipeResult.NameRequired
 
         ingredients.indices
-            .filter { ingredients[it].isInvalid }
+            .filter { ingredients[it].requiresDisplayName }
             .takeIf { it.isNotEmpty() }
             ?.let { return EditRecipeResult.IngredientDisplayNameRequired(it.toImmutableList()) }
 
@@ -56,9 +56,9 @@ fun EditRecipeUseCase(
                 is Outcome.Failure -> rollback(found.error.toEditRecipeResult())
             }
 
-            val resolved = resolveIngredients(ingredients, existingItems)
+            val linked = linkIngredientsToItems(ingredients, existingItems)
 
-            resolved.newItems.forEach { item ->
+            linked.newItems.forEach { item ->
                 when (val saved = itemRepository.save(item)) {
                     is Outcome.Success -> Unit
                     is Outcome.Failure -> rollback(saved.error.toEditRecipeResult())
@@ -69,10 +69,10 @@ fun EditRecipeUseCase(
                 name = recipeName,
                 status = status,
                 memo = NotBlankString.of(memo),
-                ingredients = resolved.recipeIngredients,
+                ingredients = linked.recipeIngredients,
             )
             when (val saved = recipeRepository.save(editedRecipe)) {
-                is Outcome.Success -> EditRecipeResult.Saved(resolved.matchedExistingItems)
+                is Outcome.Success -> EditRecipeResult.Saved(linked.matchedExistingItems)
                 is Outcome.Failure -> rollback(saved.error.toEditRecipeResult())
             }
         }
