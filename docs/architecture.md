@@ -16,14 +16,14 @@
   - UseCase には `@Inject` を付けず、`:shared:app` の組み立てに UseCase ごとの作り方（`@Provides`）を書く。UseCase 層を DI のライブラリに依存させないためで、外部のライブラリの例外を data で失敗型に変える（「データ層の方針」）のと同じ考えによる。作り方の書き漏れは Metro がコンパイルで見つける
   - ViewModel にも `@Inject` を付けず、`:shared:app` に作り方（`@Provides`）を書く。DI のライブラリへの依存を `:shared:app` に集めていて、ViewModel だけをほかの場所で組み立てる理由がないため。Metro の ViewModel 用の成果物（metrox-viewmodel）は使わない。ViewModel をクラスで引くので、登録の書き漏れが実行時の例外になるためである
 - ViewModel は JetBrains の `lifecycle-viewmodel-compose` を使う
-- 画面の部品は Material 3 を使う。版は Compose Multiplatform の対応表にあるもの（今は `1.12.0-alpha03`）にする。対応表の Material 3 は alpha だが、API が変わって困るのは版を上げるときだけで、版は固定している。使っていて不具合に当たったら、別の版を検討する
+- 画面の部品は Material 3 を使う。版は Compose Multiplatform の対応表にあるもの（今は `1.13.0`）にする。使っていて不具合に当たったら、別の版を検討する
   - 色や形はテーマで整え、Material らしさを前面に出さない（[spec.md](spec.md#画面の構成)）。部品の振る舞いは Material 3 のものを使う
 - Android と iOS のローカルの保存は Room 3（`androidx.room3`）を使う。Room 2 系（`androidx.room`）も KMP に対応しているが、Room 3 はドライバ（`SQLiteDriver`）を必須にして、Android だけの古い経路（SupportSQLite）を外した。そのため、Android と iOS で同じコードの経路を通しやすい。コードの生成には KSP を使う
   - ドライバは、Android・iOS とも、アプリに同梱する SQLite（`BundledSQLiteDriver`）を使う。OS の SQLite を使うドライバ（`AndroidSQLiteDriver`）では、Room 2 と同じく、トランザクションをスレッドに縛る Android だけの経路になり（「データ層の方針」）、SQLite の版も OS の版で変わる（minSdk 24 の端末では古い）。代わりに、アプリのサイズが同梱の SQLite の分だけ増える
 - 残った編集（「UI の方針」）は、型付きの DataStore（`datastore-core-okio`）に JSON で書く。版は 1.2.1
 - ログは Kermit を使う。共通のコードから Android の Logcat と iOS の OSLog の両方へ出せるためである（「UI の方針」）
 - 画面遷移は Navigation 3（JetBrains の `navigation3-ui`）を使う。積み重ね（戻る操作で戻れる画面の並び）は、ライブラリではなくアプリが持つリストである
-  - 版は Material 3 と同じく、Compose Multiplatform の対応表にあるもの（今は `1.2.0-rc01`）にする。JetBrains 版の `1.2.0` は Compose Multiplatform 1.13.0 の対応表の版なので、Compose Multiplatform を上げるときに一緒に上げる。対応表の3列目（「Navigation3 1.2.0」）は、元にした Google 版の版で、書く版ではない
+  - 版は Material 3 と同じく、Compose Multiplatform の対応表にあるもの（今は `1.2.0`）にする。対応表の3列目（「Navigation3 1.2.0」）は、元にした Google 版の版で、書く版ではない
   - 経路は1つの sealed にする。画面の書き漏れをコンパイルで見つけられ、積み重ねを保存するときに、iOS でも経路の多相の登録（`SerializersModule`）が要らないためである。登録が要るのは、`rememberNavBackStack` で `NavKey` のまま保存するときである
   - 画面を複数のモジュールに分けるときは、経路を1つの sealed で持つ形を見直す。sealed は同じモジュールの中でしか継げないためである
   - Compose Multiplatform は、iOS の左端のスワイプも、Android の戻る操作と同じ仕組みに流す。OS ごとに振る舞いが違う戻る操作（[画面の構成](spec.md#画面の構成)）は、共通のコードに置くと両方の OS に効くので、OS ごとのソースセットに置く
@@ -56,7 +56,8 @@ JVM の版は、Android のターゲットも含めて全モジュールで 11 �
 
 iOS の最小の版（deployment target）は 18.5 にしている。Compose Multiplatform が同梱するライブラリが 18.5 向けにビルドされており、それより下げるとリンク時に警告が出て、動くことも確かめられないためである。
 上げるのは、使うライブラリの最低の版が上がったときか、18.5 にない iOS の API が要るようになったときとする。画面は Compose Multiplatform で作り、Swift のコードは入口だけなので、新しい iOS の API が要ることは少ない。
-Android の minSdk は 24 で、Compose Multiplatform の最低（API 21）を満たしている。
+Android の minSdk は 24 で、Compose Multiplatform の最低（1.13.0 で API 24）を満たしている。
+Compose を使うモジュール（`:androidApp`・`:shared:ui`・`:shared:app`）の compileSdk は 37.1 にしている。Compose Multiplatform 1.13.0 が使う Jetpack Compose 1.13.0 が、依存する側に 37.1 以上でのコンパイルを求めるためである。`:shared:data` は Compose に依存しないので 37 のままにしている。
 
 ## ドメイン層の方針
 
@@ -306,7 +307,7 @@ erDiagram
 - 画面は、ViewModel を受け取って状態を集める `〜ScreenHolder` と、状態と操作だけを受け取る `〜Screen` に分ける。`〜Screen` に Preview を付けるためである。ViewModel の状態を見て遷移を呼ぶ処理（`Closed` を見て閉じるなど）は `〜ScreenHolder` に置く。作成・編集の画面は、操作を `RecipeEditorActions` で受け取り、Preview では何もしない実装を渡す
   - Preview は、`〜Screen` の状態ごとと、見た目の状態を持つ部品に付け、同じファイルに private で置く。移り変わりの規則を data class に持つ状態（作成・編集の画面）は、その関数で作る。規則を外れた状態を Preview に描かないためである。アプリと同じ見た目にするため、`MaterialTheme` と `Surface` で包む（`ScreenPreview`）
 - 残った編集（[spec.md](spec.md#画面の構成)）は、型付きの DataStore に、Recipe の ID ごとに入れる。新しく作っている途中の分は、別のキーにする。入力が変わるたびにデバウンスして書き、保存したとき、入力を捨てて閉じたときに消す。デバウンスの間に終わらされた分は失われてよい
-  - `SavedStateHandle` を使わないのは、iOS ではアプリが終わると中身が消えるためである。Compose Multiplatform 1.12.2 の iOS は、保存した状態を `ComposeContainer` の中の変数に置くだけで、ファイルにも UIKit の state restoration にもつながらず、外から保存した状態を渡す口もない（`ComposeContainer.ios.kt`）
+  - `SavedStateHandle` を使わないのは、iOS ではアプリが終わると中身が消えるためである。Compose Multiplatform 1.13.0 の iOS は、保存した状態を `ComposeContainer` の中の変数に置くだけで、ファイルにも UIKit の state restoration にもつながらず、外から保存した状態を渡す口もない（`ComposeContainer.ios.kt`）
   - 購入の記録で DataStore を採らなかった理由（Session と同じトランザクションに入れられない。「データ層の方針」）は、残った編集には当たらない。Recipe の保存と同じトランザクションに入れる必要がないためである
   - 編集中の入力は、名前・メモ・材料の行の並びという1つのまとまりなので、`@Serializable` のクラスにして kotlinx.serialization で書き読みする。Preferences DataStore は、キーと単純な値の組を持つ形なので使わない
   - 残った編集の型と書き読みの口（`LeftoverRecipeEditStore`）は `:shared:ui` に置き、DataStore の具象とファイルの場所は `:shared:app` に置く。中身は入力欄の値そのもの（数量は打った文字のまま）で、使うのは画面だけなので、domain や usecase に下ろさない。`:shared:data` は `:shared:domain` にしか依存しないので、この型を知らない。ViewModel は口を直接受け取り、UseCase を挟まない。UseCase は製品の規則を持つ場所で、残った編集には守る規則がないためである
