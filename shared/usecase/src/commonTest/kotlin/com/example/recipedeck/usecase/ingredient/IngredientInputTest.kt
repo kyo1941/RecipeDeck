@@ -32,12 +32,12 @@ class IngredientInputTest {
     }
 
     @Test
-    fun 表示名を打っていれば表示名を求めない() {
-        assertFalse(ingredient(ItemInput.Typed("長ネギ")).requiresDisplayName)
+    fun 表示名を打っていれば分量があっても表示名を求めない() {
+        assertFalse(ingredient(ItemInput.Typed("長ネギ"), quantityOrFail(1), AmountUnit.PIECE).requiresDisplayName)
     }
 
     @Test
-    fun 既存のItemを選んでいれば表示名を求めない() {
-        assertFalse(ingredient(ItemInput.Selected(ItemId("item-1"))).requiresDisplayName)
+    fun 既存のItemを選んでいれば分量があっても表示名を求めない() {
+        assertFalse(ingredient(ItemInput.Selected(ItemId("item-1")), quantityOrFail(1), AmountUnit.PIECE).requiresDisplayName)
     }
 }
