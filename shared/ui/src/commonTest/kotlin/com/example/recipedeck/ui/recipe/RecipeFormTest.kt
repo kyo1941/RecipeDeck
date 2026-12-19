@@ -19,6 +19,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -112,8 +113,13 @@ class RecipeFormTest {
     @Test
     fun 行のキーと欄のカーソルの位置は中身の比べに入れない() {
         val form = RecipeForm.empty()
-        val sameContent = form.withIngredientAdded().withIngredientRemoved(form.ingredients.rows.single().key)
-            .let { it.withIngredientChanged(it.ingredients.rows.single().key) { row -> row.copy(quantity = TextFieldValue("", TextRange(0))) } }
+            .let { it.withIngredientChanged(it.ingredients.rows.single().key) { row -> row.withQuantity(TextFieldValue("12", TextRange(2))) } }
+        val sameContent = RecipeForm.empty().withIngredientAdded()
+            .let { it.withIngredientRemoved(it.ingredients.rows.first().key) }
+            .let { it.withIngredientChanged(it.ingredients.rows.single().key) { row -> row.withQuantity(TextFieldValue("12", TextRange(0))) } }
+
+        assertNotEquals(form.ingredients.rows.single().key, sameContent.ingredients.rows.single().key)
+        assertNotEquals(form.ingredients.rows.single().ingredient.quantity, sameContent.ingredients.rows.single().ingredient.quantity)
 
         assertTrue(sameContent.hasSameContentAs(form))
     }
