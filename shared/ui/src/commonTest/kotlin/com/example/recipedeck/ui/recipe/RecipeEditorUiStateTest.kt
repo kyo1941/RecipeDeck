@@ -45,9 +45,10 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
-    fun 保存している間は名前の変更とItemの選択と残った編集の反映を受け付けない() {
+    fun 保存している間は入力の変更と材料の名前の変更とItemの選択と残った編集の反映を受け付けない() {
         val editor = opened.copy(offeredLeftover = leftover).saving()
 
+        assertEquals(editor, editor.withFormChanged { it.copy(name = "生姜焼き") })
         assertEquals(editor, editor.withIngredientNameChanged(editor.firstKey, "豚"))
         assertEquals(editor, editor.withItemSelected(editor.firstKey, pork))
         assertEquals(editor, editor.withLeftoverReflected())
@@ -132,7 +133,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
-    fun 候補が届く前に名前を元に戻すと同じ名前で探した候補を出す() {
+    fun 打ち直した名前の候補が届く前に元の名前に戻すと元の名前で探した候補を出す() {
         val editor = opened.withIngredientNameChanged(opened.firstKey, "豚").found("豚")
             .withIngredientNameChanged(opened.firstKey, "豚バ")
             .withIngredientNameChanged(opened.firstKey, "豚")
