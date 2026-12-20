@@ -170,8 +170,8 @@ class AddRecipesInBulkViewModelTest {
     private val AddRecipesInBulkViewModel.editor: SessionRecipeEditorUiState
         get() = assertNotNull(assertIs<AddRecipesInBulkPage.Editing>(state.page).editor)
 
-    private val AddRecipesInBulkViewModel.loadedChoosableEditor: SessionRecipeEditorWithMultiplier
-        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(state.page).load).editorWithMultiplier
+    private val AddRecipesInBulkViewModel.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
+        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(state.page).load)
 
     private fun AddRecipesInBulkViewModel.entryOf(recipe: ObserveRecipeResult.Found): RecipeCartEntry =
         state.contents.entries.find { it.recipeId == recipe.recipe.id } ?: fail("カートに ${recipe.recipe.name.value} がない")
@@ -233,9 +233,9 @@ class AddRecipesInBulkViewModelTest {
         viewModel.increaseMultiplier(mapoTofu.recipe.id)
 
         viewModel.editChoosableRecipe(mapoTofu.recipe.id)
-        assertEquals(multiplier(2), viewModel.loadedChoosableEditor.multiplierToApply)
+        assertEquals(multiplier(2), viewModel.loadedChoosableEditor.multiplier.multiplierToApply)
         viewModel.selectEditorMultiplier(multiplier(3))
-        assertEquals(multiplier(3), viewModel.loadedChoosableEditor.multiplierToApply)
+        assertEquals(multiplier(3), viewModel.loadedChoosableEditor.multiplier.multiplierToApply)
         val actions = viewModel.editorActions
         actions.changeExcluded(viewModel.editor.form.recipeIngredients.last().key, isExcluded = true)
         actions.addExtraIngredient()

@@ -26,10 +26,10 @@ interface SessionRecipeEditorActions {
     fun keepEditing()
 }
 
-sealed interface SessionRecipeEditorOutcome<out T> {
-    data class Continue<out T>(val editor: T) : SessionRecipeEditorOutcome<T>
+sealed interface SessionRecipeEditorOutcome {
+    data class Continue(val editor: SessionRecipeEditorUiState) : SessionRecipeEditorOutcome
 
-    data object Finish : SessionRecipeEditorOutcome<Nothing>
+    data object Finish : SessionRecipeEditorOutcome
 }
 
 data class SessionRecipeEditorUiState(
@@ -78,7 +78,7 @@ data class SessionRecipeEditorUiState(
         if (saveStatus == SaveStatus.Saving) null else copy(isSaveRequested = true, saveStatus = SaveStatus.Saving)
 
     /** 保存しないので、名前がなく分量がある材料は、保存の結果を待たずにここで弾き、その欄を示す。 */
-    fun completed(): SessionRecipeEditorOutcome<SessionRecipeEditorUiState> = when {
+    fun completed(): SessionRecipeEditorOutcome = when {
         saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
         form.toInputs().any { it.ingredient.requiresDisplayName } -> SessionRecipeEditorOutcome.Continue(copy(isSaveRequested = true))
         else -> SessionRecipeEditorOutcome.Finish
@@ -91,7 +91,7 @@ data class SessionRecipeEditorUiState(
     fun discardConfirmationRequested(): SessionRecipeEditorUiState =
         if (saveStatus == SaveStatus.Saving) this else copy(isConfirmingDiscard = true)
 
-    fun saved(): SessionRecipeEditorOutcome<SessionRecipeEditorUiState> =
+    fun saved(): SessionRecipeEditorOutcome =
         if (saveStatus == SaveStatus.Saving) SessionRecipeEditorOutcome.Finish else SessionRecipeEditorOutcome.Continue(this)
 
     companion object {
@@ -99,31 +99,18 @@ data class SessionRecipeEditorUiState(
     }
 }
 
-data class SessionRecipeEditorWithMultiplier(
-    val editor: SessionRecipeEditorUiState,
+data class MultiplierSelectionState(
     val multiplierToApply: Multiplier,
     private val initialMultiplierToApply: Multiplier,
 ) {
-    val hasUnsavedChanges: Boolean get() = multiplierToApply != initialMultiplierToApply || editor.hasUnsavedChanges
+    val hasUnsavedChanges: Boolean get() = multiplierToApply != initialMultiplierToApply
 
-    fun withMultiplierSelected(multiplier: Multiplier): SessionRecipeEditorWithMultiplier =
-        if (editor.saveStatus == SaveStatus.Saving) this else copy(multiplierToApply = multiplier)
-
-    fun withEditorChanged(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState): SessionRecipeEditorWithMultiplier =
-        copy(editor = transform(editor))
-
-    fun closeRequested(): SessionRecipeEditorOutcome<SessionRecipeEditorWithMultiplier> = when {
-        editor.saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
-        hasUnsavedChanges -> SessionRecipeEditorOutcome.Continue(copy(editor = editor.discardConfirmationRequested()))
-        else -> SessionRecipeEditorOutcome.Finish
-    }
+    fun withSelected(multiplier: Multiplier): MultiplierSelectionState = copy(multiplierToApply = multiplier)
 
     companion object {
-        fun startingWith(form: SessionRecipeForm, multiplierToApply: Multiplier = MultiplierChoices.DEFAULT) =
-            SessionRecipeEditorWithMultiplier(
-                editor = SessionRecipeEditorUiState.startingWith(form),
-                multiplierToApply = multiplierToApply,
-                initialMultiplierToApply = multiplierToApply,
-            )
+        fun startingWith(multiplierToApply: Multiplier = MultiplierChoices.DEFAULT) = MultiplierSelectionState(
+            multiplierToApply = multiplierToApply,
+            initialMultiplierToApply = multiplierToApply,
+        )
     }
 }

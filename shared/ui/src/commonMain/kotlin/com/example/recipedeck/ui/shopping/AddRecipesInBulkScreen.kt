@@ -148,8 +148,8 @@ private fun EditingPage(
                 CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
             }
             is AddRecipesInBulkEditorLoad.Loaded -> EditorContent(
-                editor = load.editorWithMultiplier.editor,
-                multiplierSelection = MultiplierSelection(load.editorWithMultiplier.multiplierToApply, actions::selectEditorMultiplier),
+                editor = load.editor,
+                multiplierSelection = MultiplierSelection(load.multiplier.multiplierToApply, actions::selectEditorMultiplier),
                 confirmLabel = stringResource(Res.string.recipe_cart_place),
                 actions = editorActions,
                 modifier = modifier,

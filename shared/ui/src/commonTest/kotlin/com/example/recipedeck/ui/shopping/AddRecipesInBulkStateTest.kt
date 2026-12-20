@@ -28,8 +28,8 @@ class AddRecipesInBulkStateTest {
         return ObserveRecipeResult.Found(recipe, persistentListOf())
     }
 
-    private val AddRecipesInBulkState.loadedChoosableEditor: SessionRecipeEditorWithMultiplier
-        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(page).load).editorWithMultiplier
+    private val AddRecipesInBulkState.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
+        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(page).load)
 
     private fun AddRecipesInBulkState.withPlaced(recipeIds: List<RecipeId>): AddRecipesInBulkState =
         recipeIds.fold(this) { state, recipeId -> assertNotNull(state.placementStarted(recipeId)).placementFinished(recipeId, foundOf(recipeId)) }
@@ -215,7 +215,7 @@ class AddRecipesInBulkStateTest {
         val loaded = loading.editorLoadFinished(mapoTofu, foundOf(mapoTofu))
         val failed = loading.editorLoadFinished(mapoTofu, ObserveRecipeResult.Unexpected(RuntimeException()))
 
-        assertEquals(loading.multiplierToApplyOf(mapoTofu), loaded.loadedChoosableEditor.multiplierToApply)
+        assertEquals(loading.multiplierToApplyOf(mapoTofu), loaded.loadedChoosableEditor.multiplier.multiplierToApply)
         assertNull(loaded.editorLoadRetried())
         assertEquals(loading, failed.editorLoadRetried())
     }
@@ -239,7 +239,7 @@ class AddRecipesInBulkStateTest {
     fun 選ぶ一覧からの調整は倍率だけ変えても閉じるときに確かめ元の倍率に戻せば確かめずに戻る() {
         val opened = assertNotNull(AddRecipesInBulkState().withMultiplierIncreased(mapoTofu).choosableRecipeEditingStarted(mapoTofu))
             .editorLoadFinished(mapoTofu, foundOf(mapoTofu))
-        val initialMultiplier = opened.loadedChoosableEditor.multiplierToApply
+        val initialMultiplier = opened.loadedChoosableEditor.multiplier.multiplierToApply
 
         assertEquals(AddRecipesInBulkPage.Choosing(), opened.editingCloseRequested().page)
 
