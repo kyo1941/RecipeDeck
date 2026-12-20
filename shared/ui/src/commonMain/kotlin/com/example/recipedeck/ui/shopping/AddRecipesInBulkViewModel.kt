@@ -51,6 +51,7 @@ interface AddRecipesInBulkActions {
     fun editChoosableRecipe(recipeId: RecipeId)
     fun editCartEntry(recipeId: RecipeId)
     fun retryEditor()
+    fun selectEditorMultiplier(multiplier: Multiplier)
     fun openCart()
     fun backToChoosing()
     fun selectView(view: RecipeCartView)
@@ -150,6 +151,8 @@ class AddRecipesInBulkViewModel(
         viewModelScope.launch { loadEditor(recipeId) }
     }
 
+    override fun selectEditorMultiplier(multiplier: Multiplier) = updateState { it.withEditorMultiplierSelected(multiplier) }
+
     override fun openCart() = updateState { it.cartOpened() }
 
     override fun backToChoosing() = updateState { it.backToChoosingRequested() }
@@ -213,24 +216,8 @@ class AddRecipesInBulkViewModel(
     private fun updateRecipeIngredient(key: Long, transform: (RecipeIngredientForm) -> RecipeIngredientForm) =
         updateForm { it.withRecipeIngredientChanged(key, transform) }
 
-    private fun loadedEditor(): SessionRecipeEditorUiState? = (stateInProgress?.page as? AddRecipesInBulkPage.Editing)?.editor
-
-    private fun finishEditing() {
-        val editor = loadedEditor() ?: return
-        when (val outcome = editor.completed()) {
-            is SessionRecipeEditorOutcome.Continue -> updateEditor { outcome.editor }
-            SessionRecipeEditorOutcome.Finish -> updateState { current ->
-                current.editingFinished(editor) ?: current.also { logger.e { "カートの Recipe に足し込めないほど大きな分量になった" } }
-            }
-        }
-    }
-
-    private fun closeEditing() {
-        if (stateInProgress?.page !is AddRecipesInBulkPage.Editing) return
-        when (val outcome = loadedEditor()?.closeRequested() ?: SessionRecipeEditorOutcome.Finish) {
-            is SessionRecipeEditorOutcome.Continue -> updateEditor { outcome.editor }
-            SessionRecipeEditorOutcome.Finish -> updateState { it.editingCancelled() }
-        }
+    private fun finishEditing() = updateState { current ->
+        current.editingFinished() ?: current.also { logger.e { "カートの Recipe に足し込めないほど大きな分量になった" } }
     }
 
     private val stateInProgress: AddRecipesInBulkState? get() = (status.value as? AddRecipesInBulkStatus.InProgress)?.state
@@ -242,8 +229,6 @@ class AddRecipesInBulkViewModel(
         status.update { if (it is AddRecipesInBulkStatus.InProgress) transform(it.state) else it }
 
     private inner class EditorActions : SessionRecipeEditorActions {
-        override fun selectMultiplier(multiplier: Multiplier) = updateEditor { it.withMultiplierSelected(multiplier) }
-
         override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) =
             updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withQuantity(quantity) } }
 
@@ -274,7 +259,7 @@ class AddRecipesInBulkViewModel(
 
         override fun save() = finishEditing()
 
-        override fun requestClose() = closeEditing()
+        override fun requestClose() = updateState { it.editingCloseRequested() }
 
         override fun discard() = updateState { it.editingCancelled() }
 

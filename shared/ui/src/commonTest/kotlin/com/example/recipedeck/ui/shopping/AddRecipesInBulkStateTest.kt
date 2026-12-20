@@ -1,6 +1,7 @@
 package com.example.recipedeck.ui.shopping
 
 import com.example.recipedeck.domain.NotBlankString
+import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeStatus
@@ -20,12 +21,15 @@ class AddRecipesInBulkStateTest {
     private val mapoTofu = RecipeId("recipe-mapo-tofu")
     private val misoSoup = RecipeId("recipe-miso-soup")
 
+    private fun multiplier(numerator: Long, denominator: Long = 1): Multiplier = Multiplier.of(numerator, denominator) ?: fail("倍率が作れない")
+
     private fun foundOf(recipeId: RecipeId): ObserveRecipeResult.Found {
         val recipe = Recipe(recipeId, NotBlankString.of(recipeId.value) ?: fail("空白になっている"), RecipeStatus.READY, photoRef = null, memo = null, persistentListOf())
         return ObserveRecipeResult.Found(recipe, persistentListOf())
     }
 
-    private fun formOf(recipeId: RecipeId): SessionRecipeForm = SessionRecipeForm.of(foundOf(recipeId))
+    private val AddRecipesInBulkState.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
+        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(page).load)
 
     private fun AddRecipesInBulkState.withPlaced(recipeIds: List<RecipeId>): AddRecipesInBulkState =
         recipeIds.fold(this) { state, recipeId -> assertNotNull(state.placementStarted(recipeId)).placementFinished(recipeId, foundOf(recipeId)) }
@@ -211,35 +215,66 @@ class AddRecipesInBulkStateTest {
         val loaded = loading.editorLoadFinished(mapoTofu, foundOf(mapoTofu))
         val failed = loading.editorLoadFinished(mapoTofu, ObserveRecipeResult.Unexpected(RuntimeException()))
 
-        assertEquals(loading.multiplierToApplyOf(mapoTofu), assertIs<AddRecipesInBulkPage.Editing>(loaded.page).editor?.multiplierToApply)
+        assertEquals(loading.multiplierToApplyOf(mapoTofu), loaded.loadedChoosableEditor.multiplierToApply)
         assertNull(loaded.editorLoadRetried())
         assertEquals(loading, failed.editorLoadRetried())
     }
 
     @Test
-    fun 選ぶ一覧からの調整を終えるとカートに入れて選ぶ一覧に戻りやめると中身を変えない() {
-        val editing = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu)).editorLoadFinished(mapoTofu, foundOf(mapoTofu))
+    fun 選ぶ一覧からの調整を終えると選んだ倍率でカートに入れて選ぶ一覧に戻りやめると中身を変えない() {
+        val editing = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+            .editorLoadFinished(mapoTofu, foundOf(mapoTofu))
+            .withEditorMultiplierSelected(multiplier(2))
 
-        val placed = assertNotNull(editing.editingFinished(SessionRecipeEditorUiState.startingWith(formOf(mapoTofu))))
+        val placed = assertNotNull(editing.editingFinished())
         val dropped = editing.editingCancelled()
 
         assertEquals(AddRecipesInBulkPage.Choosing(), placed.page)
         assertEquals(listOf(mapoTofu), placed.contents.entries.map { it.recipeId })
+        assertEquals(multiplier(2), placed.contents.entries.single().appliedMultiplier)
         assertEquals(AddRecipesInBulkState(), dropped)
     }
 
     @Test
-    fun カートの1件の調整は倍率を選ばずに入れた分量から始め終えるとその1件を差し替えてカートに戻る() {
+    fun 選ぶ一覧からの調整は倍率だけ変えても閉じるときに確かめ元の倍率に戻せば確かめずに戻る() {
+        val opened = assertNotNull(AddRecipesInBulkState().withMultiplierIncreased(mapoTofu).choosableRecipeEditingStarted(mapoTofu))
+            .editorLoadFinished(mapoTofu, foundOf(mapoTofu))
+        val initialMultiplier = opened.loadedChoosableEditor.multiplierToApply
+
+        assertEquals(AddRecipesInBulkPage.Choosing(), opened.editingCloseRequested().page)
+
+        val changed = opened.withEditorMultiplierSelected(multiplier(3))
+        val confirming = changed.editingCloseRequested()
+        assertTrue(confirming.loadedChoosableEditor.editor.isConfirmingDiscard)
+
+        val reverted = changed.withEditorMultiplierSelected(initialMultiplier)
+        assertEquals(AddRecipesInBulkPage.Choosing(), reverted.editingCloseRequested().page)
+    }
+
+    @Test
+    fun 選ぶ一覧からの調整で読み終える前に閉じると確かめずに選ぶ一覧に戻る() {
+        val loading = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+        val failed = loading.editorLoadFinished(mapoTofu, ObserveRecipeResult.Unexpected(RuntimeException()))
+
+        assertEquals(AddRecipesInBulkPage.Choosing(), loading.editingCloseRequested().page)
+        assertEquals(AddRecipesInBulkPage.Choosing(), failed.editingCloseRequested().page)
+    }
+
+    @Test
+    fun カートの1件の調整は入れた分量から始め終えるとその1件を差し替えてカートに戻る() {
         val editing = cartPage.cartEntryEditingStarted(mapoTofu)
-        val editor = assertNotNull(assertIs<AddRecipesInBulkPage.Editing>(editing.page).editor)
-        val edited = editor.form.withExtraIngredientAdded()
+        val cartEntryPage = assertIs<AddRecipesInBulkPage.Editing.CartEntry>(editing.page)
+        val editedForm = cartEntryPage.editor.form.withExtraIngredientAdded()
+        val edited = editing.withEditorChanged { it.withFormChanged { editedForm } }
 
-        val finished = assertNotNull(editing.editingFinished(editor.withFormChanged { edited }))
+        val finished = assertNotNull(edited.editingFinished())
 
-        assertNull(editor.multiplierToApply)
-        assertEquals(cartPage.contents.entries.first().form, editor.form)
+        assertEquals(cartPage.contents.entries.first().form, cartEntryPage.editor.form)
+        assertEquals(editing, editing.withEditorMultiplierSelected(multiplier(2)))
+        assertEquals(AddRecipesInBulkPage.Cart(), editing.editingCloseRequested().page)
+        assertTrue(assertIs<AddRecipesInBulkPage.Editing.CartEntry>(edited.editingCloseRequested().page).editor.isConfirmingDiscard)
         assertEquals(AddRecipesInBulkPage.Cart(), finished.page)
-        assertEquals(edited, finished.contents.entries.first().form)
+        assertEquals(editedForm, finished.contents.entries.first().form)
         assertEquals(AddRecipesInBulkStatus.InProgress(editing), editing.closeRequested())
     }
 }

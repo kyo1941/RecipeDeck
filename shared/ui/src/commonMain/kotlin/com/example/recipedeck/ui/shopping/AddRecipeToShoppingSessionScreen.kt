@@ -89,13 +89,20 @@ fun AddRecipeToShoppingSessionScreenHolder(
     LaunchedEffect(uiState) {
         if (uiState == AddRecipeToShoppingSessionUiState.Closed) onClosed()
     }
-    AddRecipeToShoppingSessionScreen(uiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    AddRecipeToShoppingSessionScreen(
+        uiState = uiState,
+        actions = viewModel,
+        onSelectMultiplier = viewModel::selectMultiplier,
+        onRetry = viewModel::retry,
+        modifier = modifier,
+    )
 }
 
 @Composable
 fun AddRecipeToShoppingSessionScreen(
     uiState: AddRecipeToShoppingSessionUiState,
     actions: SessionRecipeEditorActions,
+    onSelectMultiplier: (Multiplier) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -110,12 +117,18 @@ fun AddRecipeToShoppingSessionScreen(
         AddRecipeToShoppingSessionUiState.NoLongerExists -> AddRecipeToShoppingSessionFrame(actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
         }
-        is AddRecipeToShoppingSessionUiState.Editing -> AddRecipeToShoppingSessionEditorContent(uiState.editor, actions, modifier)
+        is AddRecipeToShoppingSessionUiState.Editing -> AddRecipeToShoppingSessionEditorContent(uiState, actions, onSelectMultiplier, modifier)
     }
 }
 
 @Composable
-private fun AddRecipeToShoppingSessionEditorContent(editor: SessionRecipeEditorUiState, actions: SessionRecipeEditorActions, modifier: Modifier) {
+private fun AddRecipeToShoppingSessionEditorContent(
+    editing: AddRecipeToShoppingSessionUiState.Editing,
+    actions: SessionRecipeEditorActions,
+    onSelectMultiplier: (Multiplier) -> Unit,
+    modifier: Modifier,
+) {
+    val editor = editing.editor
     val isSaving = editor.saveStatus == SaveStatus.Saving
 
     AddRecipeToShoppingSessionFrame(
@@ -127,7 +140,14 @@ private fun AddRecipeToShoppingSessionEditorContent(editor: SessionRecipeEditorU
                 Text(stringResource(Res.string.session_recipe_editor_add))
             }
         },
-    ) { contentModifier -> SessionRecipeEditorForm(editor, actions, contentModifier) }
+    ) { contentModifier ->
+        SessionRecipeEditorForm(
+            editor = editor,
+            multiplierSelection = MultiplierSelection(editing.multiplierToApply, onSelectMultiplier),
+            actions = actions,
+            modifier = contentModifier,
+        )
+    }
 
     if (editor.isConfirmingDiscard) SessionRecipeDiscardDialog(actions)
 }
@@ -163,14 +183,24 @@ internal fun SessionRecipeDiscardDialog(actions: SessionRecipeEditorActions) {
     )
 }
 
+internal data class MultiplierSelection(
+    val multiplierToApply: Multiplier,
+    val onSelect: (Multiplier) -> Unit,
+)
+
 @Composable
-internal fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions: SessionRecipeEditorActions, modifier: Modifier) {
+internal fun SessionRecipeEditorForm(
+    editor: SessionRecipeEditorUiState,
+    multiplierSelection: MultiplierSelection?,
+    actions: SessionRecipeEditorActions,
+    modifier: Modifier,
+) {
     var focusedQuantityKey by remember { mutableStateOf<String?>(null) }
     var focusedNameKey by remember { mutableStateOf<Long?>(null) }
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val extraKeysRequiringName = editor.extraIngredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
-    val multiplier = editor.multiplierToApply
+    val multiplier = multiplierSelection?.multiplierToApply
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -186,12 +216,12 @@ internal fun SessionRecipeEditorForm(editor: SessionRecipeEditorUiState, actions
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        if (multiplier != null) {
+        if (multiplierSelection != null) {
             item {
                 MultiplierSelector(
-                    selected = multiplier,
+                    selected = multiplierSelection.multiplierToApply,
                     enabled = isEditable,
-                    onSelect = actions::selectMultiplier,
+                    onSelect = multiplierSelection.onSelect,
                 )
             }
         }
@@ -351,32 +381,37 @@ private val previewForm: SessionRecipeForm
 @Composable
 private fun AddRecipeToShoppingSessionScreenEditingPreview() {
     val twice = checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }
-    val editor = SessionRecipeEditorUiState.startingWith(previewForm)
+    val editing = AddRecipeToShoppingSessionUiState.Editing.startingWith(previewForm)
         .withMultiplierSelected(twice)
-        .withFormChanged { it.withRecipeIngredientChanged(0) { row -> row.withExcluded(true) }.withExtraIngredientAdded() }
+        .withEditorChanged { editor ->
+            editor.withFormChanged { it.withRecipeIngredientChanged(0) { row -> row.withExcluded(true) }.withExtraIngredientAdded() }
+        }
     ScreenPreview {
-        AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.Editing(editor), PreviewSessionRecipeEditorActions, onRetry = {})
+        AddRecipeToShoppingSessionScreen(editing, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
     }
 }
 
 @Preview
 @Composable
 private fun AddRecipeToShoppingSessionScreenNameRequiredPreview() {
-    val typed = SessionRecipeEditorUiState.startingWith(previewForm).withFormChanged {
-        it.withExtraIngredientAdded().withExtraIngredientChanged(0) { ingredient -> ingredient.withQuantity(TextFieldValue("1")) }
+    val typed = AddRecipeToShoppingSessionUiState.Editing.startingWith(previewForm).withEditorChanged { editor ->
+        editor.withFormChanged {
+            it.withExtraIngredientAdded().withExtraIngredientChanged(0) { ingredient -> ingredient.withQuantity(TextFieldValue("1")) }
+        }
     }
-    val rejected = checkNotNull(typed.saveRequested()?.saveRejected()) { "保存中でなければ、保存を始められるはず" }
+    val rejected = checkNotNull(typed.saveRequested()) { "保存中でなければ、保存を始められるはず" }.withEditorChanged { it.saveRejected() }
     ScreenPreview {
-        AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.Editing(rejected), PreviewSessionRecipeEditorActions, onRetry = {})
+        AddRecipeToShoppingSessionScreen(rejected, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
     }
 }
 
 @Preview
 @Composable
 private fun AddRecipeToShoppingSessionScreenFailedPreview() {
-    val failed = checkNotNull(SessionRecipeEditorUiState.startingWith(previewForm).saveRequested()?.saveFailed()) { "保存中でなければ、保存を始められるはず" }
+    val failed = checkNotNull(AddRecipeToShoppingSessionUiState.Editing.startingWith(previewForm).saveRequested()) { "保存中でなければ、保存を始められるはず" }
+        .withEditorChanged { it.saveFailed() }
     ScreenPreview {
-        AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.Editing(failed), PreviewSessionRecipeEditorActions, onRetry = {})
+        AddRecipeToShoppingSessionScreen(failed, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
     }
 }
 
@@ -384,10 +419,10 @@ private fun AddRecipeToShoppingSessionScreenFailedPreview() {
 @Composable
 private fun AddRecipeToShoppingSessionScreenConfirmingDiscardPreview() {
     val twice = checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }
-    val changed = SessionRecipeEditorUiState.startingWith(previewForm).withMultiplierSelected(twice)
-    val confirming = checkNotNull((changed.closeRequested() as? SessionRecipeEditorOutcome.Continue)?.editor) { "変更があるときは、閉じる前に確認するはず" }
+    val changed = AddRecipeToShoppingSessionUiState.Editing.startingWith(previewForm).withMultiplierSelected(twice)
+    val confirming = checkNotNull(changed.closeRequested() as? AddRecipeToShoppingSessionUiState.Editing) { "変更があるときは、閉じる前に確認するはず" }
     ScreenPreview {
-        AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.Editing(confirming), PreviewSessionRecipeEditorActions, onRetry = {})
+        AddRecipeToShoppingSessionScreen(confirming, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
     }
 }
 
@@ -395,7 +430,7 @@ private fun AddRecipeToShoppingSessionScreenConfirmingDiscardPreview() {
 @Composable
 private fun AddRecipeToShoppingSessionScreenLoadFailedPreview() {
     ScreenPreview {
-        AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.LoadFailed, PreviewSessionRecipeEditorActions, onRetry = {})
+        AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.LoadFailed, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
     }
 }
 
@@ -403,12 +438,11 @@ private fun AddRecipeToShoppingSessionScreenLoadFailedPreview() {
 @Composable
 private fun AddRecipeToShoppingSessionScreenNoLongerExistsPreview() {
     ScreenPreview {
-        AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.NoLongerExists, PreviewSessionRecipeEditorActions, onRetry = {})
+        AddRecipeToShoppingSessionScreen(AddRecipeToShoppingSessionUiState.NoLongerExists, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
     }
 }
 
 private object PreviewSessionRecipeEditorActions : SessionRecipeEditorActions {
-    override fun selectMultiplier(multiplier: Multiplier) = Unit
     override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) = Unit
     override fun insertRecipeIngredientFractionSlash(key: Long) = Unit
     override fun changeRecipeIngredientUnit(key: Long, unit: AmountUnit?) = Unit

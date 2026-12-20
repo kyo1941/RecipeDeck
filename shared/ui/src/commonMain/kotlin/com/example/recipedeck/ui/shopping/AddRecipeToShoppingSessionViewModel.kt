@@ -48,7 +48,7 @@ class AddRecipeToShoppingSessionViewModel(
         viewModelScope.launch { load() }
     }
 
-    override fun selectMultiplier(multiplier: Multiplier) = updateEditor { it.withMultiplierSelected(multiplier) }
+    fun selectMultiplier(multiplier: Multiplier) = updateEditing { it.withMultiplierSelected(multiplier) }
 
     override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) =
         updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withQuantity(quantity) } }
@@ -79,25 +79,24 @@ class AddRecipeToShoppingSessionViewModel(
     override fun removeExtraIngredient(key: Long) = updateForm { it.withExtraIngredientRemoved(key) }
 
     override fun save() {
-        val saving = currentEditor()?.saveRequested() ?: return
-        _uiState.value = AddRecipeToShoppingSessionUiState.Editing(saving)
-        val multiplier = saving.multiplierToApply
-        val multiplied = multiplier?.let { saving.form.multipliedBy(it) }
-        if (multiplier == null || multiplied == null) {
+        val saving = currentEditing()?.saveRequested() ?: return
+        _uiState.value = saving
+        val multiplied = saving.editor.form.multipliedBy(saving.multiplierToApply)
+        if (multiplied == null) {
             logger.e { "倍率を掛けられないほど大きな分量になった" }
             updateEditor { it.saveFailed() }
             return
         }
         viewModelScope.launch {
-            val addition = RecipeAdditionInput(recipeId, multiplier, multiplied.toInputs())
+            val addition = RecipeAdditionInput(recipeId, saving.multiplierToApply, multiplied.toInputs())
             when (val result = addRecipesToShoppingSession(listOf(addition))) {
                 is AddRecipesToShoppingSessionResult.Added -> {
                     undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(recipeId, result.sessionRecipeIds.single()))
-                    applyOutcome(transform = { it.saved() }, finished = AddRecipeToShoppingSessionUiState.Closed)
+                    updateEditing { it.saved() }
                 }
                 is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 is AddRecipesToShoppingSessionResult.RecipeNoLongerExists ->
-                    if (currentEditor()?.saveStatus == SaveStatus.Saving) _uiState.value = AddRecipeToShoppingSessionUiState.NoLongerExists
+                    if (currentEditing()?.editor?.saveStatus == SaveStatus.Saving) _uiState.value = AddRecipeToShoppingSessionUiState.NoLongerExists
                 // TODO: Recipe を下書きに戻す手段や Item の削除ができて、これらが起きるようになったら、専用の文言にする。今は保存の失敗として伝える。
                 is AddRecipesToShoppingSessionResult.RecipeIsDraft, is AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists ->
                     updateEditor { it.saveFailed() }
@@ -110,15 +109,11 @@ class AddRecipeToShoppingSessionViewModel(
     }
 
     override fun requestClose() {
-        if (_uiState.value is AddRecipeToShoppingSessionUiState.Editing) {
-            applyOutcome(transform = { it.closeRequested() }, finished = AddRecipeToShoppingSessionUiState.Closed)
-        } else {
-            _uiState.value = AddRecipeToShoppingSessionUiState.Closed
-        }
+        _uiState.value = currentEditing()?.closeRequested() ?: AddRecipeToShoppingSessionUiState.Closed
     }
 
     override fun discard() {
-        if (currentEditor() != null) _uiState.value = AddRecipeToShoppingSessionUiState.Closed
+        if (currentEditing() != null) _uiState.value = AddRecipeToShoppingSessionUiState.Closed
     }
 
     override fun keepEditing() = updateEditor { it.copy(isConfirmingDiscard = false) }
@@ -126,7 +121,7 @@ class AddRecipeToShoppingSessionViewModel(
     private suspend fun load() {
         _uiState.value = AddRecipeToShoppingSessionUiState.Loading
         val next = when (val result = observeRecipe(recipeId).first()) {
-            is ObserveRecipeResult.Found -> AddRecipeToShoppingSessionUiState.Editing(SessionRecipeEditorUiState.startingWith(SessionRecipeForm.of(result)))
+            is ObserveRecipeResult.Found -> AddRecipeToShoppingSessionUiState.Editing.startingWith(SessionRecipeForm.of(result))
             ObserveRecipeResult.RecipeNoLongerExists -> AddRecipeToShoppingSessionUiState.NoLongerExists
             is ObserveRecipeResult.Unexpected -> AddRecipeToShoppingSessionUiState.LoadFailed
                 .also { logger.e(result.cause) { "Session に追加する Recipe を読み込めなかった" } }
@@ -134,24 +129,20 @@ class AddRecipeToShoppingSessionViewModel(
         if (_uiState.value == AddRecipeToShoppingSessionUiState.Loading) _uiState.value = next
     }
 
-    private fun currentEditor(): SessionRecipeEditorUiState? = (_uiState.value as? AddRecipeToShoppingSessionUiState.Editing)?.editor
+    private fun currentEditing(): AddRecipeToShoppingSessionUiState.Editing? =
+        _uiState.value as? AddRecipeToShoppingSessionUiState.Editing
 
     private fun updateRecipeIngredient(key: Long, transform: (RecipeIngredientForm) -> RecipeIngredientForm) =
         updateForm { it.withRecipeIngredientChanged(key, transform) }
 
     private fun updateForm(transform: (SessionRecipeForm) -> SessionRecipeForm) = updateEditor { it.withFormChanged(transform) }
 
-    private fun updateEditor(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState) {
-        val editor = currentEditor() ?: return
-        _uiState.value = AddRecipeToShoppingSessionUiState.Editing(transform(editor))
-    }
+    private fun updateEditor(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState) =
+        updateEditing { it.withEditorChanged(transform) }
 
-    private fun applyOutcome(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorOutcome, finished: AddRecipeToShoppingSessionUiState) {
-        val editor = currentEditor() ?: return
-        _uiState.value = when (val outcome = transform(editor)) {
-            is SessionRecipeEditorOutcome.Continue -> AddRecipeToShoppingSessionUiState.Editing(outcome.editor)
-            SessionRecipeEditorOutcome.Finish -> finished
-        }
+    private fun updateEditing(transform: (AddRecipeToShoppingSessionUiState.Editing) -> AddRecipeToShoppingSessionUiState) {
+        val editing = currentEditing() ?: return
+        _uiState.value = transform(editing)
     }
 
     private companion object {
@@ -167,6 +158,39 @@ sealed interface AddRecipeToShoppingSessionUiState {
     data object Loading : AddRecipeToShoppingSessionUiState
     data object LoadFailed : AddRecipeToShoppingSessionUiState
     data object NoLongerExists : AddRecipeToShoppingSessionUiState
-    data class Editing(val editor: SessionRecipeEditorUiState) : AddRecipeToShoppingSessionUiState
+    data class Editing(
+        val editor: SessionRecipeEditorUiState,
+        val multiplierToApply: Multiplier,
+        private val initialMultiplierToApply: Multiplier,
+    ) : AddRecipeToShoppingSessionUiState {
+        val hasUnsavedChanges: Boolean get() = multiplierToApply != initialMultiplierToApply || editor.hasUnsavedChanges
+
+        fun withMultiplierSelected(multiplier: Multiplier): Editing =
+            if (editor.saveStatus == SaveStatus.Saving) this else copy(multiplierToApply = multiplier)
+
+        fun withEditorChanged(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState): Editing =
+            copy(editor = transform(editor))
+
+        fun saveRequested(): Editing? = editor.saveRequested()?.let { copy(editor = it) }
+
+        fun closeRequested(): AddRecipeToShoppingSessionUiState =
+            when (val outcome = editor.closeRequested(hasOtherUnsavedChanges = multiplierToApply != initialMultiplierToApply)) {
+                is SessionRecipeEditorOutcome.Continue -> copy(editor = outcome.editor)
+                SessionRecipeEditorOutcome.Finish -> Closed
+            }
+
+        fun saved(): AddRecipeToShoppingSessionUiState = when (val outcome = editor.saved()) {
+            is SessionRecipeEditorOutcome.Continue -> copy(editor = outcome.editor)
+            SessionRecipeEditorOutcome.Finish -> Closed
+        }
+
+        companion object {
+            fun startingWith(form: SessionRecipeForm, multiplierToApply: Multiplier = MultiplierChoices.DEFAULT) = Editing(
+                editor = SessionRecipeEditorUiState.startingWith(form),
+                multiplierToApply = multiplierToApply,
+                initialMultiplierToApply = multiplierToApply,
+            )
+        }
+    }
     data object Closed : AddRecipeToShoppingSessionUiState
 }

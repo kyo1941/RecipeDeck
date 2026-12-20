@@ -147,19 +147,37 @@ private fun EditingPage(
             AddRecipesInBulkEditorLoad.RecipeNoLongerExists -> EditingFrame(editorActions, modifier) { contentModifier ->
                 CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
             }
-            is AddRecipesInBulkEditorLoad.Loaded -> EditorContent(load.editor, stringResource(Res.string.recipe_cart_place), editorActions, modifier)
+            is AddRecipesInBulkEditorLoad.Loaded -> EditorContent(
+                editor = load.editor,
+                multiplierSelection = MultiplierSelection(load.multiplierToApply, actions::selectEditorMultiplier),
+                confirmLabel = stringResource(Res.string.recipe_cart_place),
+                actions = editorActions,
+                modifier = modifier,
+            )
         }
-        is AddRecipesInBulkPage.Editing.CartEntry -> EditorContent(editingPage.editor, stringResource(Res.string.recipe_cart_update), editorActions, modifier)
+        is AddRecipesInBulkPage.Editing.CartEntry -> EditorContent(
+            editor = editingPage.editor,
+            multiplierSelection = null,
+            confirmLabel = stringResource(Res.string.recipe_cart_update),
+            actions = editorActions,
+            modifier = modifier,
+        )
     }
 }
 
 @Composable
-private fun EditorContent(editor: SessionRecipeEditorUiState, confirmLabel: String, actions: SessionRecipeEditorActions, modifier: Modifier) {
+private fun EditorContent(
+    editor: SessionRecipeEditorUiState,
+    multiplierSelection: MultiplierSelection?,
+    confirmLabel: String,
+    actions: SessionRecipeEditorActions,
+    modifier: Modifier,
+) {
     EditingFrame(
         actions = actions,
         modifier = modifier,
         topBarActions = { TextButton(onClick = actions::save) { Text(confirmLabel) } },
-    ) { contentModifier -> SessionRecipeEditorForm(editor, actions, contentModifier) }
+    ) { contentModifier -> SessionRecipeEditorForm(editor, multiplierSelection, actions, contentModifier) }
 
     if (editor.isConfirmingDiscard) SessionRecipeDiscardDialog(actions)
 }
@@ -567,6 +585,22 @@ private fun AddRecipesInBulkScreenConfirmingAdditionPreview() {
 
 @Preview
 @Composable
+private fun AddRecipesInBulkScreenEditingChoosableRecipePreview() {
+    val recipeId = RecipeId("recipe-1")
+    val editing = checkNotNull(AddRecipesInBulkState().withMultiplierIncreased(recipeId).choosableRecipeEditingStarted(recipeId)) {
+        "選ぶ一覧からは調整を始められるはず"
+    }.editorLoadFinished(recipeId, previewRecipeFound())
+    ScreenPreview {
+        AddRecipesInBulkScreen(
+            AddRecipesInBulkUiState.Open(previewChoosableRecipes, editing, RecipeCartPreview.Empty),
+            PreviewAddRecipesInBulkActions,
+            PreviewEditorActions,
+        )
+    }
+}
+
+@Preview
+@Composable
 private fun AddRecipesInBulkScreenEditingEntryPreview() {
     val recipeId = previewState.contents.entries.single().recipeId
     ScreenPreview {
@@ -596,6 +630,7 @@ private object PreviewAddRecipesInBulkActions : AddRecipesInBulkActions {
     override fun editChoosableRecipe(recipeId: RecipeId) = Unit
     override fun editCartEntry(recipeId: RecipeId) = Unit
     override fun retryEditor() = Unit
+    override fun selectEditorMultiplier(multiplier: Multiplier) = Unit
     override fun openCart() = Unit
     override fun backToChoosing() = Unit
     override fun selectView(view: RecipeCartView) = Unit
@@ -612,7 +647,6 @@ private object PreviewAddRecipesInBulkActions : AddRecipesInBulkActions {
 }
 
 private object PreviewEditorActions : SessionRecipeEditorActions {
-    override fun selectMultiplier(multiplier: Multiplier) = Unit
     override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) = Unit
     override fun insertRecipeIngredientFractionSlash(key: Long) = Unit
     override fun changeRecipeIngredientUnit(key: Long, unit: AmountUnit?) = Unit

@@ -170,6 +170,9 @@ class AddRecipesInBulkViewModelTest {
     private val AddRecipesInBulkViewModel.editor: SessionRecipeEditorUiState
         get() = assertNotNull(assertIs<AddRecipesInBulkPage.Editing>(state.page).editor)
 
+    private val AddRecipesInBulkViewModel.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
+        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(state.page).load)
+
     private fun AddRecipesInBulkViewModel.entryOf(recipe: ObserveRecipeResult.Found): RecipeCartEntry =
         state.contents.entries.find { it.recipeId == recipe.recipe.id } ?: fail("カートに ${recipe.recipe.name.value} がない")
 
@@ -230,7 +233,9 @@ class AddRecipesInBulkViewModelTest {
         viewModel.increaseMultiplier(mapoTofu.recipe.id)
 
         viewModel.editChoosableRecipe(mapoTofu.recipe.id)
-        assertEquals(multiplier(2), viewModel.editor.multiplierToApply)
+        assertEquals(multiplier(2), viewModel.loadedChoosableEditor.multiplierToApply)
+        viewModel.selectEditorMultiplier(multiplier(3))
+        assertEquals(multiplier(3), viewModel.loadedChoosableEditor.multiplierToApply)
         val actions = viewModel.editorActions
         actions.changeExcluded(viewModel.editor.form.recipeIngredients.last().key, isExcluded = true)
         actions.addExtraIngredient()
@@ -240,15 +245,30 @@ class AddRecipesInBulkViewModelTest {
         actions.save()
 
         assertIs<AddRecipesInBulkPage.Choosing>(viewModel.state.page)
+        assertEquals(multiplier(3), viewModel.entryOf(mapoTofu).appliedMultiplier)
         assertEquals(
             listOf(
-                tofuInput(quantity(2)),
-                porkInput(quantity(1), isExcluded = true),
+                tofuInput(quantity(3)),
+                porkInput(quantity(3, 2), isExcluded = true),
                 SessionIngredientInput(IngredientInput(ItemInput.Typed("長ねぎ"), quantity(1), QuantityNotation.DECIMAL, unit = null), isExcluded = false),
             ),
             viewModel.entryOf(mapoTofu).inputs(),
         )
         assertEquals(listOf("豆腐", "長ねぎ"), viewModel.entryOf(mapoTofu).ingredientsToBuy.map { it.name })
+    }
+
+    @Test
+    fun 選ぶ一覧からの調整で倍率だけ変えて閉じようとすると破棄を確かめ破棄すると選ぶ一覧に戻る() = runTest {
+        val viewModel = viewModel()
+        viewModel.editChoosableRecipe(mapoTofu.recipe.id)
+        viewModel.selectEditorMultiplier(multiplier(2))
+
+        viewModel.editorActions.requestClose()
+        assertTrue(viewModel.editor.isConfirmingDiscard)
+        viewModel.editorActions.discard()
+
+        assertIs<AddRecipesInBulkPage.Choosing>(viewModel.state.page)
+        assertTrue(viewModel.state.contents.isEmpty)
     }
 
     @Test
@@ -273,7 +293,7 @@ class AddRecipesInBulkViewModelTest {
         viewModel.openCart()
 
         viewModel.editCartEntry(mapoTofu.recipe.id)
-        assertNull(viewModel.editor.multiplierToApply)
+        assertIs<AddRecipesInBulkPage.Editing.CartEntry>(viewModel.state.page)
         assertEquals(listOf("1", "1/2"), viewModel.editor.form.recipeIngredients.map { it.ingredient.quantity.text })
         viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("3"))
         viewModel.editorActions.save()
