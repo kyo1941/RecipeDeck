@@ -2,6 +2,7 @@ package com.example.recipedeck.ui.shopping
 
 import androidx.compose.ui.text.input.TextFieldValue
 import com.example.recipedeck.domain.amount.AmountUnit
+import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.ItemQuery
@@ -25,10 +26,10 @@ interface SessionRecipeEditorActions {
     fun keepEditing()
 }
 
-sealed interface SessionRecipeEditorOutcome {
-    data class Continue(val editor: SessionRecipeEditorUiState) : SessionRecipeEditorOutcome
+sealed interface SessionRecipeEditorOutcome<out T> {
+    data class Continue<out T>(val editor: T) : SessionRecipeEditorOutcome<T>
 
-    data object Finish : SessionRecipeEditorOutcome
+    data object Finish : SessionRecipeEditorOutcome<Nothing>
 }
 
 data class SessionRecipeEditorUiState(
@@ -77,7 +78,7 @@ data class SessionRecipeEditorUiState(
         if (saveStatus == SaveStatus.Saving) null else copy(isSaveRequested = true, saveStatus = SaveStatus.Saving)
 
     /** 保存しないので、名前がなく分量がある材料は、保存の結果を待たずにここで弾き、その欄を示す。 */
-    fun completed(): SessionRecipeEditorOutcome = when {
+    fun completed(): SessionRecipeEditorOutcome<SessionRecipeEditorUiState> = when {
         saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
         form.toInputs().any { it.ingredient.requiresDisplayName } -> SessionRecipeEditorOutcome.Continue(copy(isSaveRequested = true))
         else -> SessionRecipeEditorOutcome.Finish
@@ -87,16 +88,42 @@ data class SessionRecipeEditorUiState(
 
     fun saveFailed(): SessionRecipeEditorUiState = if (saveStatus == SaveStatus.Saving) copy(saveStatus = SaveStatus.Failed) else this
 
-    fun closeRequested(hasOtherUnsavedChanges: Boolean = false): SessionRecipeEditorOutcome = when {
-        saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
-        hasUnsavedChanges || hasOtherUnsavedChanges -> SessionRecipeEditorOutcome.Continue(copy(isConfirmingDiscard = true))
-        else -> SessionRecipeEditorOutcome.Finish
-    }
+    fun discardConfirmationRequested(): SessionRecipeEditorUiState =
+        if (saveStatus == SaveStatus.Saving) this else copy(isConfirmingDiscard = true)
 
-    fun saved(): SessionRecipeEditorOutcome =
+    fun saved(): SessionRecipeEditorOutcome<SessionRecipeEditorUiState> =
         if (saveStatus == SaveStatus.Saving) SessionRecipeEditorOutcome.Finish else SessionRecipeEditorOutcome.Continue(this)
 
     companion object {
         fun startingWith(form: SessionRecipeForm) = SessionRecipeEditorUiState(form = form, initialForm = form)
+    }
+}
+
+data class SessionRecipeEditorWithMultiplier(
+    val editor: SessionRecipeEditorUiState,
+    val multiplierToApply: Multiplier,
+    private val initialMultiplierToApply: Multiplier,
+) {
+    val hasUnsavedChanges: Boolean get() = multiplierToApply != initialMultiplierToApply || editor.hasUnsavedChanges
+
+    fun withMultiplierSelected(multiplier: Multiplier): SessionRecipeEditorWithMultiplier =
+        if (editor.saveStatus == SaveStatus.Saving) this else copy(multiplierToApply = multiplier)
+
+    fun withEditorChanged(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState): SessionRecipeEditorWithMultiplier =
+        copy(editor = transform(editor))
+
+    fun closeRequested(): SessionRecipeEditorOutcome<SessionRecipeEditorWithMultiplier> = when {
+        editor.saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
+        hasUnsavedChanges -> SessionRecipeEditorOutcome.Continue(copy(editor = editor.discardConfirmationRequested()))
+        else -> SessionRecipeEditorOutcome.Finish
+    }
+
+    companion object {
+        fun startingWith(form: SessionRecipeForm, multiplierToApply: Multiplier = MultiplierChoices.DEFAULT) =
+            SessionRecipeEditorWithMultiplier(
+                editor = SessionRecipeEditorUiState.startingWith(form),
+                multiplierToApply = multiplierToApply,
+                initialMultiplierToApply = multiplierToApply,
+            )
     }
 }

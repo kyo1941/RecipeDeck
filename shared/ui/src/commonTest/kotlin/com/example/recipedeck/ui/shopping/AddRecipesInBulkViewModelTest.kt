@@ -170,8 +170,8 @@ class AddRecipesInBulkViewModelTest {
     private val AddRecipesInBulkViewModel.editor: SessionRecipeEditorUiState
         get() = assertNotNull(assertIs<AddRecipesInBulkPage.Editing>(state.page).editor)
 
-    private val AddRecipesInBulkViewModel.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
-        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(state.page).load)
+    private val AddRecipesInBulkViewModel.loadedChoosableEditor: SessionRecipeEditorWithMultiplier
+        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(state.page).load).editorWithMultiplier
 
     private fun AddRecipesInBulkViewModel.entryOf(recipe: ObserveRecipeResult.Found): RecipeCartEntry =
         state.contents.entries.find { it.recipeId == recipe.recipe.id } ?: fail("カートに ${recipe.recipe.name.value} がない")

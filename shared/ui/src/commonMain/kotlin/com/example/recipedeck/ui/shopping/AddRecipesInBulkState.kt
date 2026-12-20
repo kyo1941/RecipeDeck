@@ -86,8 +86,9 @@ data class AddRecipesInBulkState(
         val editingPage = page as? AddRecipesInBulkPage.Editing.ChoosableRecipe ?: return this
         if (editingPage.recipeId != recipeId || editingPage.load != AddRecipesInBulkEditorLoad.Loading) return this
         val load = when (result) {
-            is ObserveRecipeResult.Found ->
-                AddRecipesInBulkEditorLoad.Loaded.startingWith(SessionRecipeForm.of(result), multiplierToApplyOf(recipeId))
+            is ObserveRecipeResult.Found -> AddRecipesInBulkEditorLoad.Loaded(
+                SessionRecipeEditorWithMultiplier.startingWith(SessionRecipeForm.of(result), multiplierToApplyOf(recipeId)),
+            )
             ObserveRecipeResult.RecipeNoLongerExists -> AddRecipesInBulkEditorLoad.RecipeNoLongerExists
             is ObserveRecipeResult.Unexpected -> AddRecipesInBulkEditorLoad.LoadFailed
         }
@@ -103,14 +104,20 @@ data class AddRecipesInBulkState(
     fun withEditorMultiplierSelected(multiplier: Multiplier): AddRecipesInBulkState {
         val editingPage = page as? AddRecipesInBulkPage.Editing.ChoosableRecipe ?: return this
         val load = editingPage.load as? AddRecipesInBulkEditorLoad.Loaded ?: return this
-        return copy(page = editingPage.copy(load = load.withMultiplierSelected(multiplier)))
+        val updated = load.editorWithMultiplier.withMultiplierSelected(multiplier)
+        return copy(page = editingPage.copy(load = AddRecipesInBulkEditorLoad.Loaded(updated)))
     }
 
     fun withEditorChanged(transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorUiState): AddRecipesInBulkState =
         when (val editingPage = page) {
             is AddRecipesInBulkPage.Editing.ChoosableRecipe -> {
                 val load = editingPage.load
-                if (load is AddRecipesInBulkEditorLoad.Loaded) copy(page = editingPage.copy(load = load.copy(editor = transform(load.editor)))) else this
+                if (load is AddRecipesInBulkEditorLoad.Loaded) {
+                    val updated = load.editorWithMultiplier.withEditorChanged(transform)
+                    copy(page = editingPage.copy(load = AddRecipesInBulkEditorLoad.Loaded(updated)))
+                } else {
+                    this
+                }
             }
             is AddRecipesInBulkPage.Editing.CartEntry -> copy(page = editingPage.copy(editor = transform(editingPage.editor)))
             is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Cart -> this
@@ -119,10 +126,15 @@ data class AddRecipesInBulkState(
     fun editingFinished(): AddRecipesInBulkState? = when (val editingPage = page) {
         is AddRecipesInBulkPage.Editing.ChoosableRecipe -> {
             val loaded = editingPage.load as? AddRecipesInBulkEditorLoad.Loaded ?: return this
-            when (val outcome = loaded.editor.completed()) {
-                is SessionRecipeEditorOutcome.Continue -> copy(page = editingPage.copy(load = loaded.copy(editor = outcome.editor)))
+            val editorWithMultiplier = loaded.editorWithMultiplier
+            when (val outcome = editorWithMultiplier.editor.completed()) {
+                is SessionRecipeEditorOutcome.Continue -> {
+                    val updated = editorWithMultiplier.copy(editor = outcome.editor)
+                    copy(page = editingPage.copy(load = AddRecipesInBulkEditorLoad.Loaded(updated)))
+                }
                 SessionRecipeEditorOutcome.Finish -> {
-                    val placed = contentsWithPlaced(editingPage.recipeId, loaded.editor.form, loaded.multiplierToApply) ?: return null
+                    val placed = contentsWithPlaced(editingPage.recipeId, editorWithMultiplier.editor.form, editorWithMultiplier.multiplierToApply)
+                        ?: return null
                     copy(contents = placed, page = AddRecipesInBulkPage.Choosing())
                 }
             }
@@ -139,8 +151,8 @@ data class AddRecipesInBulkState(
 
     fun editingCloseRequested(): AddRecipesInBulkState = when (val editingPage = page) {
         is AddRecipesInBulkPage.Editing.ChoosableRecipe -> when (val load = editingPage.load) {
-            is AddRecipesInBulkEditorLoad.Loaded -> when (val outcome = load.closeRequested()) {
-                is SessionRecipeEditorOutcome.Continue -> copy(page = editingPage.copy(load = load.copy(editor = outcome.editor)))
+            is AddRecipesInBulkEditorLoad.Loaded -> when (val outcome = load.editorWithMultiplier.closeRequested()) {
+                is SessionRecipeEditorOutcome.Continue -> copy(page = editingPage.copy(load = AddRecipesInBulkEditorLoad.Loaded(outcome.editor)))
                 SessionRecipeEditorOutcome.Finish -> copy(page = AddRecipesInBulkPage.Choosing())
             }
             AddRecipesInBulkEditorLoad.Loading,
@@ -148,9 +160,10 @@ data class AddRecipesInBulkState(
             AddRecipesInBulkEditorLoad.RecipeNoLongerExists,
             -> copy(page = AddRecipesInBulkPage.Choosing())
         }
-        is AddRecipesInBulkPage.Editing.CartEntry -> when (val outcome = editingPage.editor.closeRequested()) {
-            is SessionRecipeEditorOutcome.Continue -> copy(page = editingPage.copy(editor = outcome.editor))
-            SessionRecipeEditorOutcome.Finish -> copy(page = AddRecipesInBulkPage.Cart())
+        is AddRecipesInBulkPage.Editing.CartEntry -> if (editingPage.editor.hasUnsavedChanges) {
+            copy(page = editingPage.copy(editor = editingPage.editor.discardConfirmationRequested()))
+        } else {
+            copy(page = AddRecipesInBulkPage.Cart())
         }
         is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Cart -> this
     }
@@ -223,27 +236,7 @@ sealed interface AddRecipesInBulkEditorLoad {
     data object Loading : AddRecipesInBulkEditorLoad
     data object LoadFailed : AddRecipesInBulkEditorLoad
     data object RecipeNoLongerExists : AddRecipesInBulkEditorLoad
-    data class Loaded(
-        val editor: SessionRecipeEditorUiState,
-        val multiplierToApply: Multiplier,
-        private val initialMultiplierToApply: Multiplier,
-    ) : AddRecipesInBulkEditorLoad {
-        val hasUnsavedChanges: Boolean get() = multiplierToApply != initialMultiplierToApply || editor.hasUnsavedChanges
-
-        fun withMultiplierSelected(multiplier: Multiplier): Loaded =
-            if (editor.saveStatus == SaveStatus.Saving) this else copy(multiplierToApply = multiplier)
-
-        fun closeRequested(): SessionRecipeEditorOutcome =
-            editor.closeRequested(hasOtherUnsavedChanges = multiplierToApply != initialMultiplierToApply)
-
-        companion object {
-            fun startingWith(form: SessionRecipeForm, multiplierToApply: Multiplier) = Loaded(
-                editor = SessionRecipeEditorUiState.startingWith(form),
-                multiplierToApply = multiplierToApply,
-                initialMultiplierToApply = multiplierToApply,
-            )
-        }
-    }
+    data class Loaded(val editorWithMultiplier: SessionRecipeEditorWithMultiplier) : AddRecipesInBulkEditorLoad
 }
 
 sealed interface AddRecipesInBulkPage {
@@ -260,7 +253,7 @@ sealed interface AddRecipesInBulkPage {
         val editor: SessionRecipeEditorUiState?
 
         data class ChoosableRecipe(override val recipeId: RecipeId, val load: AddRecipesInBulkEditorLoad) : Editing {
-            override val editor: SessionRecipeEditorUiState? get() = (load as? AddRecipesInBulkEditorLoad.Loaded)?.editor
+            override val editor: SessionRecipeEditorUiState? get() = (load as? AddRecipesInBulkEditorLoad.Loaded)?.editorWithMultiplier?.editor
         }
 
         data class CartEntry(override val recipeId: RecipeId, override val editor: SessionRecipeEditorUiState) : Editing

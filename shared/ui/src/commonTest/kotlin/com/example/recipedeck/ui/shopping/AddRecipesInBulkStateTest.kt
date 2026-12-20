@@ -28,8 +28,8 @@ class AddRecipesInBulkStateTest {
         return ObserveRecipeResult.Found(recipe, persistentListOf())
     }
 
-    private val AddRecipesInBulkState.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
-        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(page).load)
+    private val AddRecipesInBulkState.loadedChoosableEditor: SessionRecipeEditorWithMultiplier
+        get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(page).load).editorWithMultiplier
 
     private fun AddRecipesInBulkState.withPlaced(recipeIds: List<RecipeId>): AddRecipesInBulkState =
         recipeIds.fold(this) { state, recipeId -> assertNotNull(state.placementStarted(recipeId)).placementFinished(recipeId, foundOf(recipeId)) }
