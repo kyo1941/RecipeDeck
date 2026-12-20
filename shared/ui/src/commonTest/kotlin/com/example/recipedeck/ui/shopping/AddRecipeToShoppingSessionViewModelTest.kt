@@ -104,8 +104,11 @@ class AddRecipeToShoppingSessionViewModelTest {
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
 
+    private val AddRecipeToShoppingSessionViewModel.editing: AddRecipeToShoppingSessionUiState.Editing
+        get() = assertIs<AddRecipeToShoppingSessionUiState.Editing>(uiState.value)
+
     private val AddRecipeToShoppingSessionViewModel.editor: SessionRecipeEditorUiState
-        get() = assertIs<AddRecipeToShoppingSessionUiState.Editing>(uiState.value).editor
+        get() = editing.editor
 
     private val AddRecipeToShoppingSessionViewModel.quantityTexts: List<String>
         get() = editor.form.recipeIngredients.map { it.ingredient.quantity.text }
@@ -121,7 +124,7 @@ class AddRecipeToShoppingSessionViewModelTest {
 
         val form = viewModel.editor.form
         assertEquals("麻婆豆腐", form.recipeName)
-        assertEquals(multiplier(1), viewModel.editor.multiplierToApply)
+        assertEquals(multiplier(1), viewModel.editing.multiplier.multiplierToApply)
         assertEquals(listOf("豆腐", "豚ひき肉"), form.recipeIngredients.map { it.ingredient.name })
         assertEquals(listOf("1", "1/2"), viewModel.quantityTexts)
         assertTrue(form.extraIngredients.rows.isEmpty())
@@ -211,12 +214,14 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 保存中にもう一度保存しても追加は1回だけ() = runTest {
+    fun 保存中にもう一度保存しても追加は1回だけで保存中は倍率を変えられない() = runTest {
         val pending = CompletableDeferred<AddRecipesToShoppingSessionResult>()
         val viewModel = viewModel(result = { pending.await() })
 
         viewModel.save()
+        viewModel.selectMultiplier(multiplier(2))
         viewModel.save()
+        assertEquals(multiplier(1), viewModel.editing.multiplier.multiplierToApply)
         pending.complete(AddRecipesToShoppingSessionResult.Added(persistentListOf(addedSessionRecipeId), persistentListOf()))
 
         assertEquals(1, addCount)
@@ -230,7 +235,7 @@ class AddRecipeToShoppingSessionViewModelTest {
         viewModel.save()
 
         assertEquals(SaveStatus.Failed, viewModel.editor.saveStatus)
-        assertEquals(multiplier(2), viewModel.editor.multiplierToApply)
+        assertEquals(multiplier(2), viewModel.editing.multiplier.multiplierToApply)
     }
 
     @Test
