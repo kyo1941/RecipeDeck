@@ -48,13 +48,7 @@ class AddRecipeToShoppingSessionViewModel(
         viewModelScope.launch { load() }
     }
 
-    fun selectMultiplier(multiplier: Multiplier) = updateEditing { editing ->
-        if (editing.editor.saveStatus == SaveStatus.Saving) {
-            editing
-        } else {
-            editing.copy(multiplier = editing.multiplier.withSelected(multiplier))
-        }
-    }
+    fun selectMultiplier(multiplier: Multiplier) = updateEditing { it.withMultiplierSelected(multiplier) }
 
     override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) =
         updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withQuantity(quantity) } }
@@ -119,14 +113,7 @@ class AddRecipeToShoppingSessionViewModel(
     }
 
     override fun requestClose() {
-        val editing = currentEditing()
-        _uiState.value = when {
-            editing == null -> AddRecipeToShoppingSessionUiState.Closed
-            editing.editor.saveStatus == SaveStatus.Saving -> editing
-            editing.editor.hasUnsavedChanges || editing.multiplier.hasUnsavedChanges ->
-                editing.copy(editor = editing.editor.discardConfirmationRequested())
-            else -> AddRecipeToShoppingSessionUiState.Closed
-        }
+        _uiState.value = currentEditing()?.closeRequested() ?: AddRecipeToShoppingSessionUiState.Closed
     }
 
     override fun discard() {
@@ -192,6 +179,15 @@ sealed interface AddRecipeToShoppingSessionUiState {
     data class Editing(
         val editor: SessionRecipeEditorUiState,
         val multiplier: MultiplierSelectionState,
-    ) : AddRecipeToShoppingSessionUiState
+    ) : AddRecipeToShoppingSessionUiState {
+        fun withMultiplierSelected(multiplier: Multiplier): Editing =
+            if (editor.saveStatus == SaveStatus.Saving) this else copy(multiplier = this.multiplier.withSelected(multiplier))
+
+        fun closeRequested(): AddRecipeToShoppingSessionUiState = when {
+            editor.saveStatus == SaveStatus.Saving -> this
+            editor.hasUnsavedChanges || multiplier.hasUnsavedChanges -> copy(editor = editor.discardConfirmationRequested())
+            else -> Closed
+        }
+    }
     data object Closed : AddRecipeToShoppingSessionUiState
 }

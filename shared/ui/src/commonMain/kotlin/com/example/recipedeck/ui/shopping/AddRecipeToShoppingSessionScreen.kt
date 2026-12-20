@@ -383,10 +383,8 @@ private fun AddRecipeToShoppingSessionScreenEditingPreview() {
     val twice = checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }
     val editor = SessionRecipeEditorUiState.startingWith(previewForm)
         .withFormChanged { it.withRecipeIngredientChanged(0) { row -> row.withExcluded(true) }.withExtraIngredientAdded() }
-    val editing = AddRecipeToShoppingSessionUiState.Editing(
-        editor = editor,
-        multiplier = MultiplierSelectionState.startingWith().withSelected(twice),
-    )
+    val editing = AddRecipeToShoppingSessionUiState.Editing(editor, MultiplierSelectionState.startingWith())
+        .withMultiplierSelected(twice)
     ScreenPreview {
         AddRecipeToShoppingSessionScreen(editing, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
     }
@@ -419,10 +417,11 @@ private fun AddRecipeToShoppingSessionScreenFailedPreview() {
 @Composable
 private fun AddRecipeToShoppingSessionScreenConfirmingDiscardPreview() {
     val twice = checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }
-    val confirming = AddRecipeToShoppingSessionUiState.Editing(
-        editor = SessionRecipeEditorUiState.startingWith(previewForm).discardConfirmationRequested(),
-        multiplier = MultiplierSelectionState.startingWith().withSelected(twice),
-    )
+    val changed = AddRecipeToShoppingSessionUiState.Editing(
+        editor = SessionRecipeEditorUiState.startingWith(previewForm),
+        multiplier = MultiplierSelectionState.startingWith(),
+    ).withMultiplierSelected(twice)
+    val confirming = checkNotNull(changed.closeRequested() as? AddRecipeToShoppingSessionUiState.Editing) { "変更があるときは、閉じる前に確認するはず" }
     ScreenPreview {
         AddRecipeToShoppingSessionScreen(confirming, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
     }
