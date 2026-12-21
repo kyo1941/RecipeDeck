@@ -86,20 +86,11 @@ function formatIssuePrefix(issueNumbers) {
   return `[${issueNumbers.map((number) => `issue#${number}`).join(', ')}]`;
 }
 
-function extractIssueNumbersFromTitlePrefix(title) {
-  const match = title.match(ISSUE_PREFIX_PATTERN);
-  if (!match) {
-    return [];
-  }
-  return Array.from(match[0].matchAll(/issue#(\d+)/gi), (m) => Number.parseInt(m[1], 10));
-}
-
-function buildTitleWithIssuePrefix(currentTitle, issueNumbers, options = {}) {
-  const { removeWhenEmpty = false } = options;
+function buildTitleWithIssuePrefix(currentTitle, issueNumbers) {
   const titleWithoutPrefix = currentTitle.replace(ISSUE_PREFIX_PATTERN, '');
 
   if (issueNumbers.length === 0) {
-    if (!removeWhenEmpty || titleWithoutPrefix.trim().length === 0) {
+    if (titleWithoutPrefix.trim().length === 0) {
       return currentTitle;
     }
     return titleWithoutPrefix;
@@ -135,38 +126,45 @@ async function filterExistingIssueNumbers(github, repository, candidateNumbers) 
 }
 
 async function syncPullRequestTitle({ github, context }) {
-  const pullRequest = context.payload.pull_request;
-  if (!pullRequest) {
+  const eventPullRequest = context.payload.pull_request;
+  if (!eventPullRequest) {
     return;
   }
 
   const repository = context.repo;
-  const candidateNumbers = extractReferencedIssueNumbers(pullRequest.body, repository);
-  const verifiedNumbers = await filterExistingIssueNumbers(github, repository, candidateNumbers);
-
-  const previousBody = context.payload.changes?.body?.from;
-  const previousCandidateNumbers =
-    context.payload.action === 'edited'
-      ? extractReferencedIssueNumbers(previousBody, repository)
-      : [];
-  const titlePrefixNumbers = extractIssueNumbersFromTitlePrefix(pullRequest.title);
-  const titleMatchesPreviousBody =
-    previousCandidateNumbers.length > 0 &&
-    titlePrefixNumbers.length > 0 &&
-    titlePrefixNumbers.every((number) => previousCandidateNumbers.includes(number));
-
-  const updatedTitle = buildTitleWithIssuePrefix(pullRequest.title, verifiedNumbers, {
-    removeWhenEmpty: titleMatchesPreviousBody,
+  const pullNumber = eventPullRequest.number;
+  const { data: initialPr } = await github.rest.pulls.get({
+    owner: repository.owner,
+    repo: repository.repo,
+    pull_number: pullNumber,
   });
 
-  if (updatedTitle === pullRequest.title) {
+  const candidateNumbers = extractReferencedIssueNumbers(initialPr.body, repository);
+  const verifiedNumbers = await filterExistingIssueNumbers(github, repository, candidateNumbers);
+
+  let targetPr = initialPr;
+  if (candidateNumbers.length > 0) {
+    const { data: refreshedPr } = await github.rest.pulls.get({
+      owner: repository.owner,
+      repo: repository.repo,
+      pull_number: pullNumber,
+    });
+    if (refreshedPr.body !== initialPr.body) {
+      return;
+    }
+    targetPr = refreshedPr;
+  }
+
+  const updatedTitle = buildTitleWithIssuePrefix(targetPr.title, verifiedNumbers);
+
+  if (updatedTitle === targetPr.title) {
     return;
   }
 
   await github.rest.pulls.update({
     owner: repository.owner,
     repo: repository.repo,
-    pull_number: pullRequest.number,
+    pull_number: pullNumber,
     title: updatedTitle,
   });
 }

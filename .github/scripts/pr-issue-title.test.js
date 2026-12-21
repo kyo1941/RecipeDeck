@@ -114,21 +114,17 @@ describe('buildTitleWithIssuePrefix', () => {
     );
   });
 
-  it('keeps title when empty unless removeWhenEmpty is true', () => {
+  it('removes prefix when issue list is empty unless the remainder would be blank', () => {
     assert.equal(
       buildTitleWithIssuePrefix('docs: typo を直す', []),
       'docs: typo を直す',
     );
     assert.equal(
-      buildTitleWithIssuePrefix('[issue#110] docs: 手動入力', [], { removeWhenEmpty: false }),
-      '[issue#110] docs: 手動入力',
-    );
-    assert.equal(
-      buildTitleWithIssuePrefix('[issue#110] docs: 自動付与済み', [], { removeWhenEmpty: true }),
+      buildTitleWithIssuePrefix('[issue#110] docs: 自動付与済み', []),
       'docs: 自動付与済み',
     );
     assert.equal(
-      buildTitleWithIssuePrefix('[issue#110]', [], { removeWhenEmpty: true }),
+      buildTitleWithIssuePrefix('[issue#110]', []),
       '[issue#110]',
     );
   });
@@ -172,8 +168,9 @@ describe('filterExistingIssueNumbers', () => {
 });
 
 describe('syncPullRequestTitle', () => {
-  function createFakeGithub(issuesByNumber) {
+  function createFakeGithub({ issuesByNumber = {}, pullRequests }) {
     const updates = [];
+    let getPullCallCount = 0;
     const github = {
       rest: {
         issues: {
@@ -187,6 +184,11 @@ describe('syncPullRequestTitle', () => {
           },
         },
         pulls: {
+          async get() {
+            const index = Math.min(getPullCallCount, pullRequests.length - 1);
+            getPullCallCount += 1;
+            return { data: pullRequests[index] };
+          },
           async update(params) {
             updates.push(params);
           },
@@ -197,7 +199,16 @@ describe('syncPullRequestTitle', () => {
   }
 
   it('adds prefix when PR is opened with Close #110', async () => {
-    const { github, updates } = createFakeGithub({ 110: { number: 110 } });
+    const { github, updates } = createFakeGithub({
+      issuesByNumber: { 110: { number: 110 } },
+      pullRequests: [
+        {
+          number: 111,
+          title: 'chore: PR タイトルを自動更新する',
+          body: '## 関連 Issue\n\nClose #110',
+        },
+      ],
+    });
 
     await syncPullRequestTitle({
       github,
@@ -225,7 +236,16 @@ describe('syncPullRequestTitle', () => {
   });
 
   it('does not call update when title already matches', async () => {
-    const { github, updates } = createFakeGithub({ 110: { number: 110 } });
+    const { github, updates } = createFakeGithub({
+      issuesByNumber: { 110: { number: 110 } },
+      pullRequests: [
+        {
+          number: 111,
+          title: '[issue#110] chore: PR タイトルを自動更新する',
+          body: 'Close #110',
+        },
+      ],
+    });
 
     await syncPullRequestTitle({
       github,
@@ -245,8 +265,17 @@ describe('syncPullRequestTitle', () => {
     assert.deepEqual(updates, []);
   });
 
-  it('removes prefix when body edit deletes a previously referenced issue', async () => {
-    const { github, updates } = createFakeGithub({ 110: { number: 110 } });
+  it('removes prefix when current body has no issue reference even after skipped intermediate edits', async () => {
+    const { github, updates } = createFakeGithub({
+      issuesByNumber: { 110: { number: 110 } },
+      pullRequests: [
+        {
+          number: 111,
+          title: '[issue#110] chore: PR タイトルを自動更新する',
+          body: '## 変更内容\n\n単独の変更',
+        },
+      ],
+    });
 
     await syncPullRequestTitle({
       github,
@@ -254,7 +283,7 @@ describe('syncPullRequestTitle', () => {
         repo: REPOSITORY,
         payload: {
           action: 'edited',
-          changes: { body: { from: 'Close #110' } },
+          changes: { body: { from: 'Close #111' } },
           pull_request: {
             number: 111,
             title: '[issue#110] chore: PR タイトルを自動更新する',
@@ -274,20 +303,75 @@ describe('syncPullRequestTitle', () => {
     ]);
   });
 
-  it('preserves manually prefixed title when body edit never contained that issue reference', async () => {
-    const { github, updates } = createFakeGithub({});
+  it('uses latest PR title fetched before update so newer manual title edits are preserved', async () => {
+    const { github, updates } = createFakeGithub({
+      issuesByNumber: { 110: { number: 110 } },
+      pullRequests: [
+        {
+          number: 111,
+          title: 'chore: 1回目の手動修正タイトル',
+          body: 'Close #110',
+        },
+        {
+          number: 111,
+          title: 'chore: 実行中に手動修正された最新タイトル',
+          body: 'Close #110',
+        },
+      ],
+    });
 
     await syncPullRequestTitle({
       github,
       context: {
         repo: REPOSITORY,
         payload: {
-          action: 'edited',
-          changes: { body: { from: 'Close #109' } },
+          action: 'opened',
           pull_request: {
             number: 111,
-            title: '[issue#110] chore: 手動で付けたタイトル',
-            body: 'typo fixed',
+            title: 'chore: イベント時点の古いタイトル',
+            body: 'Close #110',
+          },
+        },
+      },
+    });
+
+    assert.deepEqual(updates, [
+      {
+        owner: 'kyo1941',
+        repo: 'RecipeDeck',
+        pull_number: 111,
+        title: '[issue#110] chore: 実行中に手動修正された最新タイトル',
+      },
+    ]);
+  });
+
+  it('skips update when PR body changes while verifying issues', async () => {
+    const { github, updates } = createFakeGithub({
+      issuesByNumber: { 110: { number: 110 } },
+      pullRequests: [
+        {
+          number: 111,
+          title: 'chore: タイトル',
+          body: 'Close #110',
+        },
+        {
+          number: 111,
+          title: 'chore: タイトル',
+          body: 'Close #112',
+        },
+      ],
+    });
+
+    await syncPullRequestTitle({
+      github,
+      context: {
+        repo: REPOSITORY,
+        payload: {
+          action: 'opened',
+          pull_request: {
+            number: 111,
+            title: 'chore: タイトル',
+            body: 'Close #110',
           },
         },
       },
