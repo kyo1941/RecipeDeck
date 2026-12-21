@@ -2,6 +2,7 @@ package com.example.recipedeck.ui.amount
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 
@@ -21,6 +22,9 @@ internal fun Quantity.editableText(notation: QuantityNotation): String = when (n
         listOf(decimal, "$numerator/$denominator").find(::isAcceptableQuantityText) ?: decimal
     }
 }
+
+internal fun Amount?.editableQuantityText(): String =
+    this?.let { it.quantity.editableText(it.notation) }.orEmpty()
 
 private const val QUANTITY_CHARACTERS = "0123456789./"
 

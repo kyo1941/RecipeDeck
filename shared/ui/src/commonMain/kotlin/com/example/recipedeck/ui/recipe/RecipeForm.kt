@@ -6,7 +6,7 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeStatus
-import com.example.recipedeck.ui.amount.editableText
+import com.example.recipedeck.ui.amount.editableQuantityText
 import com.example.recipedeck.ui.amount.notationOf
 import com.example.recipedeck.ui.amount.quantityOrNull
 import com.example.recipedeck.ui.amount.withFractionSlashInserted
@@ -130,7 +130,7 @@ data class IngredientForm(
         fun of(item: Item, amount: Amount?) = IngredientForm(
             name = item.displayName.value,
             selectedItemId = item.id,
-            quantity = TextFieldValue(amount?.let { it.quantity.editableText(it.notation) }.orEmpty()),
+            quantity = TextFieldValue(amount.editableQuantityText()),
             unit = amount?.unit,
         )
 

@@ -7,7 +7,7 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
-import com.example.recipedeck.ui.amount.editableText
+import com.example.recipedeck.ui.amount.editableQuantityText
 import com.example.recipedeck.ui.amount.notationOf
 import com.example.recipedeck.ui.amount.quantityOrNull
 import com.example.recipedeck.ui.amount.withFractionSlashInserted
@@ -127,13 +127,13 @@ data class RecipeIngredientForm private constructor(
         item == other.item && quantity.text == other.quantity.text && unit == other.unit && isExcluded == other.isExcluded
 
     private fun isQuantityUntouched(amount: Amount): Boolean =
-        quantity.text == amount.quantity.editableText(amount.notation)
+        quantity.text == amount.editableQuantityText()
 
     companion object {
         fun of(key: Long, item: Item, amount: Amount?, isExcluded: Boolean) = RecipeIngredientForm(
             key = key,
             item = item,
-            quantity = TextFieldValue(amount?.let { it.quantity.editableText(it.notation) }.orEmpty()),
+            quantity = TextFieldValue(amount.editableQuantityText()),
             unit = amount?.unit,
             isExcluded = isExcluded,
             filledAmount = amount,
@@ -153,7 +153,7 @@ private fun ingredientFormOf(extra: RecipeCartEntry.ExtraIngredient): Ingredient
     is RecipeCartEntry.ExtraItem.Typed -> IngredientForm(
         name = item.displayName.value,
         selectedItemId = null,
-        quantity = TextFieldValue(extra.amount?.let { it.quantity.editableText(it.notation) }.orEmpty()),
+        quantity = TextFieldValue(extra.amount.editableQuantityText()),
         unit = extra.amount?.unit,
     )
 }
