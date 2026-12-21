@@ -6,11 +6,7 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeStatus
-import com.example.recipedeck.ui.amount.editableQuantityText
-import com.example.recipedeck.ui.amount.notationOf
-import com.example.recipedeck.ui.amount.quantityOrNull
-import com.example.recipedeck.ui.amount.withFractionSlashInserted
-import com.example.recipedeck.ui.amount.withQuantityInput
+import com.example.recipedeck.ui.amount.AmountForm
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -94,23 +90,25 @@ data class IngredientListForm private constructor(
 data class IngredientForm(
     val name: String,
     val selectedItemId: ItemId?,
-    val quantity: TextFieldValue,
-    val unit: AmountUnit?,
+    private val amount: AmountForm,
 ) {
+    val quantity: TextFieldValue get() = amount.quantity
+    val unit: AmountUnit? get() = amount.unit
+
     fun withName(name: String): IngredientForm = if (name == this.name) this else copy(name = name, selectedItemId = null)
 
     fun withItemSelected(item: Item): IngredientForm = copy(name = item.displayName.value, selectedItemId = item.id)
 
-    fun withQuantity(quantity: TextFieldValue): IngredientForm = copy(quantity = this.quantity.withQuantityInput(quantity))
+    fun withQuantity(quantity: TextFieldValue): IngredientForm = copy(amount = amount.withQuantity(quantity))
 
-    fun withFractionSlash(): IngredientForm = copy(quantity = quantity.withFractionSlashInserted())
+    fun withFractionSlash(): IngredientForm = copy(amount = amount.withFractionSlash())
 
-    fun withUnit(unit: AmountUnit?): IngredientForm = copy(unit = unit)
+    fun withUnit(unit: AmountUnit?): IngredientForm = copy(amount = amount.withUnit(unit))
 
     fun toInput() = IngredientInput(
         item = selectedItemId?.let(ItemInput::Selected) ?: ItemInput.Typed(name),
-        quantity = quantityOrNull(quantity.text),
-        notation = notationOf(quantity.text),
+        quantity = amount.confirmedAmount()?.quantity,
+        notation = amount.notation,
         unit = unit,
     )
 
@@ -119,19 +117,19 @@ data class IngredientForm(
         selectedItemId = selectedItemId?.value,
         quantity = quantity.text,
         unit = unit,
+        filledAmount = amount.filledAmount?.let(LeftoverRecipeEdit.FilledAmount::of),
     )
 
     fun hasSameContentAs(other: IngredientForm): Boolean =
-        name == other.name && selectedItemId == other.selectedItemId && quantity.text == other.quantity.text && unit == other.unit
+        name == other.name && selectedItemId == other.selectedItemId && amount.hasSameContentAs(other.amount)
 
     companion object {
-        fun empty() = IngredientForm(name = "", selectedItemId = null, quantity = TextFieldValue(""), unit = null)
+        fun empty() = IngredientForm(name = "", selectedItemId = null, amount = AmountForm.of(null))
 
         fun of(item: Item, amount: Amount?) = IngredientForm(
             name = item.displayName.value,
             selectedItemId = item.id,
-            quantity = TextFieldValue(amount.editableQuantityText()),
-            unit = amount?.unit,
+            amount = AmountForm.of(amount),
         )
 
         fun of(found: ObserveRecipeResult.Found.Ingredient) = of(found.item, found.amount)
@@ -139,8 +137,7 @@ data class IngredientForm(
         fun of(leftover: LeftoverRecipeEdit.Ingredient) = IngredientForm(
             name = leftover.name,
             selectedItemId = leftover.selectedItemId?.let(::ItemId),
-            quantity = TextFieldValue(leftover.quantity),
-            unit = leftover.unit,
+            amount = AmountForm.ofLeftover(leftover.quantity, leftover.unit, leftover.filledAmount?.toAmountOrNull()),
         )
     }
 }

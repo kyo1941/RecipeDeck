@@ -454,7 +454,7 @@ private fun CreateRecipeScreenEmptyPreview() {
 @Composable
 private fun CreateRecipeScreenRequiredPreview() {
     val form = RecipeForm.empty().copy(
-        ingredients = IngredientListForm.of(listOf(IngredientForm.empty().copy(quantity = TextFieldValue("1/2")))),
+        ingredients = IngredientListForm.of(listOf(IngredientForm.empty().withQuantity(TextFieldValue("1/2")))),
     )
     val rejected = checkNotNull(RecipeEditorUiState.startingWith(form).saveRequested()?.saveRejected()) { "保存中でなければ、保存を始められるはず" }
     ScreenPreview {
@@ -531,25 +531,25 @@ private fun SaveFailedMessagePreview() {
 @Preview
 @Composable
 private fun IngredientRowFilledPreview() {
-    IngredientRowPreview(IngredientForm(name = "玉ねぎ", selectedItemId = null, quantity = TextFieldValue("1/2"), unit = AmountUnit.PIECE))
+    IngredientRowPreview(IngredientForm.empty().withName("玉ねぎ").withQuantity(TextFieldValue("1/2")).withUnit(AmountUnit.PIECE))
 }
 
 @Preview
 @Composable
 private fun IngredientRowNameRequiredPreview() {
-    IngredientRowPreview(IngredientForm.empty().copy(quantity = TextFieldValue("200"), unit = AmountUnit.GRAM), isNameRequired = true)
+    IngredientRowPreview(IngredientForm.empty().withQuantity(TextFieldValue("200")).withUnit(AmountUnit.GRAM), isNameRequired = true)
 }
 
 @Preview
 @Composable
 private fun IngredientRowQuantityFocusedPreview() {
-    IngredientRowPreview(IngredientForm.empty().copy(name = "玉ねぎ", quantity = TextFieldValue("1")), isQuantityFocused = true)
+    IngredientRowPreview(IngredientForm.empty().withName("玉ねぎ").withQuantity(TextFieldValue("1")), isQuantityFocused = true)
 }
 
 @Preview
 @Composable
 private fun IngredientRowNotEditablePreview() {
-    IngredientRowPreview(IngredientForm(name = "玉ねぎ", selectedItemId = null, quantity = TextFieldValue("1/2"), unit = AmountUnit.PIECE), isEditable = false)
+    IngredientRowPreview(IngredientForm.empty().withName("玉ねぎ").withQuantity(TextFieldValue("1/2")).withUnit(AmountUnit.PIECE), isEditable = false)
 }
 
 @Preview

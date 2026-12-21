@@ -7,11 +7,7 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
-import com.example.recipedeck.ui.amount.editableQuantityText
-import com.example.recipedeck.ui.amount.notationOf
-import com.example.recipedeck.ui.amount.quantityOrNull
-import com.example.recipedeck.ui.amount.withFractionSlashInserted
-import com.example.recipedeck.ui.amount.withQuantityInput
+import com.example.recipedeck.ui.amount.AmountForm
 import com.example.recipedeck.ui.recipe.IngredientForm
 import com.example.recipedeck.ui.recipe.IngredientListForm
 import com.example.recipedeck.usecase.ingredient.ItemInput
@@ -97,51 +93,34 @@ data class SessionRecipeForm(
 data class RecipeIngredientForm private constructor(
     val key: Long,
     val item: Item,
-    val quantity: TextFieldValue,
-    val unit: AmountUnit?,
+    private val amount: AmountForm,
     val isExcluded: Boolean,
-    private val filledAmount: Amount?,
 ) {
-    fun withQuantity(quantity: TextFieldValue): RecipeIngredientForm =
-        copy(quantity = this.quantity.withQuantityInput(quantity, initialQuantityText))
+    val quantity: TextFieldValue get() = amount.quantity
+    val unit: AmountUnit? get() = amount.unit
 
-    fun withFractionSlash(): RecipeIngredientForm = copy(quantity = quantity.withFractionSlashInserted(initialQuantityText))
+    fun withQuantity(quantity: TextFieldValue): RecipeIngredientForm = copy(amount = amount.withQuantity(quantity))
 
-    fun withUnit(unit: AmountUnit?): RecipeIngredientForm = copy(unit = unit)
+    fun withFractionSlash(): RecipeIngredientForm = copy(amount = amount.withFractionSlash())
+
+    fun withUnit(unit: AmountUnit?): RecipeIngredientForm = copy(amount = amount.withUnit(unit))
 
     fun withExcluded(isExcluded: Boolean): RecipeIngredientForm = copy(isExcluded = isExcluded)
 
-    /**
-     * 掛けたり足したりした分量は欄の文字では誤差なく表せないことがあるので、欄の文字が埋めたときのままなら埋めた分量を使い、
-     * 書き換えたときは開いたときの文字の桁数を上限として丸めずに読む。
-     */
-    fun confirmedAmount(): Amount? {
-        val initialText = initialQuantityText
-        val preserved = filledAmount?.takeIf { quantity.text == initialText }
-        return if (preserved == null) {
-            Amount.ofOrNull(quantityOrNull(quantity.text, initialText), notationOf(quantity.text), unit)
-        } else {
-            preserved.copy(unit = unit)
-        }
-    }
+    fun confirmedAmount(): Amount? = amount.confirmedAmount()
 
     fun toCartIngredient(): RecipeCartEntry.RecipeIngredient =
         RecipeCartEntry.RecipeIngredient(item, confirmedAmount(), isExcluded)
 
     fun hasSameContentAs(other: RecipeIngredientForm): Boolean =
-        item == other.item && quantity.text == other.quantity.text && unit == other.unit && isExcluded == other.isExcluded
-
-    private val initialQuantityText: String
-        get() = filledAmount.editableQuantityText()
+        item == other.item && amount.hasSameContentAs(other.amount) && isExcluded == other.isExcluded
 
     companion object {
         fun of(key: Long, item: Item, amount: Amount?, isExcluded: Boolean) = RecipeIngredientForm(
             key = key,
             item = item,
-            quantity = TextFieldValue(amount.editableQuantityText()),
-            unit = amount?.unit,
+            amount = AmountForm.of(amount),
             isExcluded = isExcluded,
-            filledAmount = amount,
         )
     }
 }
@@ -158,7 +137,6 @@ private fun ingredientFormOf(extra: RecipeCartEntry.ExtraIngredient): Ingredient
     is RecipeCartEntry.ExtraItem.Typed -> IngredientForm(
         name = item.displayName.value,
         selectedItemId = null,
-        quantity = TextFieldValue(extra.amount.editableQuantityText()),
-        unit = extra.amount?.unit,
+        amount = AmountForm.of(extra.amount),
     )
 }
