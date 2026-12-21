@@ -19,9 +19,9 @@ import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 class AddRecipeToShoppingSessionViewModel(
@@ -34,7 +34,7 @@ class AddRecipeToShoppingSessionViewModel(
     private val _uiState = MutableStateFlow<AddRecipeToShoppingSessionUiState>(AddRecipeToShoppingSessionUiState.Loading)
     val uiState: StateFlow<AddRecipeToShoppingSessionUiState> = _uiState.asStateFlow()
 
-    private val editors = _uiState.mapNotNull { (it as? AddRecipeToShoppingSessionUiState.Editing)?.editor }
+    private val editors = _uiState.filterIsInstance<AddRecipeToShoppingSessionUiState.Editing>().map { it.editor }
 
     init {
         viewModelScope.launch { load() }
@@ -79,7 +79,14 @@ class AddRecipeToShoppingSessionViewModel(
     override fun removeExtraIngredient(key: Long) = updateForm { it.withExtraIngredientRemoved(key) }
 
     override fun save() {
-        val editing = currentEditing() ?: return
+        val editing = when (val state = _uiState.value) {
+            is AddRecipeToShoppingSessionUiState.Editing -> state
+            AddRecipeToShoppingSessionUiState.Loading,
+            AddRecipeToShoppingSessionUiState.LoadFailed,
+            AddRecipeToShoppingSessionUiState.NoLongerExists,
+            AddRecipeToShoppingSessionUiState.Closed,
+            -> return
+        }
         val savingEditor = editing.editor.saveRequested() ?: return
         _uiState.value = editing.copy(editor = savingEditor)
         val multiplier = editing.multiplier.multiplierToApply
@@ -97,10 +104,15 @@ class AddRecipeToShoppingSessionViewModel(
                     applyEditorOutcome(transform = { it.saved() }, finished = AddRecipeToShoppingSessionUiState.Closed)
                 }
                 is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
-                is AddRecipesToShoppingSessionResult.RecipeNoLongerExists ->
-                    if (currentEditing()?.editor?.saveStatus == SaveStatus.Saving) {
-                        _uiState.value = AddRecipeToShoppingSessionUiState.NoLongerExists
-                    }
+                is AddRecipesToShoppingSessionResult.RecipeNoLongerExists -> when (val state = _uiState.value) {
+                    is AddRecipeToShoppingSessionUiState.Editing ->
+                        if (state.editor.saveStatus == SaveStatus.Saving) _uiState.value = AddRecipeToShoppingSessionUiState.NoLongerExists
+                    AddRecipeToShoppingSessionUiState.Loading,
+                    AddRecipeToShoppingSessionUiState.LoadFailed,
+                    AddRecipeToShoppingSessionUiState.NoLongerExists,
+                    AddRecipeToShoppingSessionUiState.Closed,
+                    -> Unit
+                }
                 // TODO: Recipe を下書きに戻す手段や Item の削除ができて、これらが起きるようになったら、専用の文言にする。今は保存の失敗として伝える。
                 is AddRecipesToShoppingSessionResult.RecipeIsDraft, is AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists ->
                     updateEditor { it.saveFailed() }
@@ -113,11 +125,25 @@ class AddRecipeToShoppingSessionViewModel(
     }
 
     override fun requestClose() {
-        _uiState.value = currentEditing()?.closeRequested() ?: AddRecipeToShoppingSessionUiState.Closed
+        when (val state = _uiState.value) {
+            is AddRecipeToShoppingSessionUiState.Editing -> _uiState.value = state.closeRequested()
+            AddRecipeToShoppingSessionUiState.Loading,
+            AddRecipeToShoppingSessionUiState.LoadFailed,
+            AddRecipeToShoppingSessionUiState.NoLongerExists,
+            -> _uiState.value = AddRecipeToShoppingSessionUiState.Closed
+            AddRecipeToShoppingSessionUiState.Closed -> Unit
+        }
     }
 
     override fun discard() {
-        if (currentEditing() != null) _uiState.value = AddRecipeToShoppingSessionUiState.Closed
+        when (_uiState.value) {
+            is AddRecipeToShoppingSessionUiState.Editing -> _uiState.value = AddRecipeToShoppingSessionUiState.Closed
+            AddRecipeToShoppingSessionUiState.Loading,
+            AddRecipeToShoppingSessionUiState.LoadFailed,
+            AddRecipeToShoppingSessionUiState.NoLongerExists,
+            AddRecipeToShoppingSessionUiState.Closed,
+            -> Unit
+        }
     }
 
     override fun keepEditing() = updateEditor { it.copy(isConfirmingDiscard = false) }
@@ -136,9 +162,6 @@ class AddRecipeToShoppingSessionViewModel(
         if (_uiState.value == AddRecipeToShoppingSessionUiState.Loading) _uiState.value = next
     }
 
-    private fun currentEditing(): AddRecipeToShoppingSessionUiState.Editing? =
-        _uiState.value as? AddRecipeToShoppingSessionUiState.Editing
-
     private fun updateRecipeIngredient(key: Long, transform: (RecipeIngredientForm) -> RecipeIngredientForm) =
         updateForm { it.withRecipeIngredientChanged(key, transform) }
 
@@ -148,18 +171,25 @@ class AddRecipeToShoppingSessionViewModel(
         updateEditing { it.copy(editor = transform(it.editor)) }
 
     private fun updateEditing(transform: (AddRecipeToShoppingSessionUiState.Editing) -> AddRecipeToShoppingSessionUiState) {
-        val editing = currentEditing() ?: return
-        _uiState.value = transform(editing)
+        when (val state = _uiState.value) {
+            is AddRecipeToShoppingSessionUiState.Editing -> _uiState.value = transform(state)
+            AddRecipeToShoppingSessionUiState.Loading,
+            AddRecipeToShoppingSessionUiState.LoadFailed,
+            AddRecipeToShoppingSessionUiState.NoLongerExists,
+            AddRecipeToShoppingSessionUiState.Closed,
+            -> Unit
+        }
     }
 
     private fun applyEditorOutcome(
         transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorOutcome,
         finished: AddRecipeToShoppingSessionUiState,
     ) {
-        val editing = currentEditing() ?: return
-        _uiState.value = when (val outcome = transform(editing.editor)) {
-            is SessionRecipeEditorOutcome.Continue -> editing.copy(editor = outcome.editor)
-            SessionRecipeEditorOutcome.Finish -> finished
+        updateEditing { editing ->
+            when (val outcome = transform(editing.editor)) {
+                is SessionRecipeEditorOutcome.Continue -> editing.copy(editor = outcome.editor)
+                SessionRecipeEditorOutcome.Finish -> finished
+            }
         }
     }
 
