@@ -188,11 +188,12 @@ data class ShoppingListItemUiModel(
     val combinedAmount: CombinedAmount,
     val sources: ImmutableList<ShoppingListItemSource>,
     val isPurchased: Boolean,
-    val canMarkPurchased: Boolean,
 )
 
 private fun ObserveShoppingListResult.toUiState(purchases: Map<ShoppingListItemSourceId, Boolean>): ShoppingListUiState = when (this) {
-    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(items.map { it.withPurchases(purchases).toUiModel() }.toImmutableList())
+    is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(
+        items.mapNotNull { it.withPurchases(purchases).toUiModelOrNull() }.toImmutableList(),
+    )
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
 }
@@ -206,11 +207,15 @@ private fun ShoppingListItem.withPurchases(purchases: Map<ShoppingListItemSource
         }
     }.toImmutableList())
 
-private fun ShoppingListItem.toUiModel() = ShoppingListItemUiModel(
-    sessionItemId = sessionItemId,
-    displayName = displayName.value,
-    combinedAmount = CombinedAmount.of(sourcesToBuy),
-    sources = sources,
-    isPurchased = isPurchased,
-    canMarkPurchased = sourcesToBuy.isNotEmpty(),
-)
+private fun ShoppingListItem.toUiModelOrNull(): ShoppingListItemUiModel? {
+    val sources = sourcesToBuy
+    if (sources.isEmpty()) return null
+
+    return ShoppingListItemUiModel(
+        sessionItemId = sessionItemId,
+        displayName = displayName.value,
+        combinedAmount = CombinedAmount.of(sources),
+        sources = sources.toImmutableList(),
+        isPurchased = isPurchased,
+    )
+}
