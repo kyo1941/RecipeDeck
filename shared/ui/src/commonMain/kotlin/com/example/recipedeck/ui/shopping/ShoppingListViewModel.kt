@@ -208,14 +208,14 @@ private fun ShoppingListItem.withPurchases(purchases: Map<ShoppingListItemSource
     }.toImmutableList())
 
 private fun ShoppingListItem.toUiModelOrNull(): ShoppingListItemUiModel? {
-    val sourcesToBuy = sourcesToBuy
-    if (sourcesToBuy.isEmpty()) return null
+    val sources = sourcesToBuy
+    if (sources.isEmpty()) return null
 
     return ShoppingListItemUiModel(
         sessionItemId = sessionItemId,
         displayName = displayName.value,
-        combinedAmount = CombinedAmount.of(sourcesToBuy),
-        sources = sourcesToBuy.toImmutableList(),
+        combinedAmount = CombinedAmount.of(sources),
+        sources = sources.toImmutableList(),
         isPurchased = isPurchased,
     )
 }
