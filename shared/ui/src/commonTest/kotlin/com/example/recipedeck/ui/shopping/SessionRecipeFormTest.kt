@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
@@ -210,4 +211,119 @@ class SessionRecipeFormTest {
         assertEquals(listOf("", "1/2"), reopened.extraIngredients.rows.map { it.ingredient.quantity.text })
         assertEquals(listOf(null, AmountUnit.PIECE), reopened.extraIngredients.rows.map { it.ingredient.unit })
     }
+
+    @Test
+    fun 通常の桁を超えた整数や小数や分数は開いたときの文字の桁まで編集して確定できる() {
+        val largeInteger = formFromCart(Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM))
+        val integerRow = largeInteger.recipeIngredients.single()
+        assertEquals("120000", integerRow.quantity.text)
+        assertEquals("12000", integerRow.withQuantity(TextFieldValue("12000")).quantity.text)
+        assertEquals("120001", integerRow.withQuantity(TextFieldValue("120001")).quantity.text)
+        assertEquals("999999", integerRow.withQuantity(TextFieldValue("999999")).quantity.text)
+        assertEquals("120000", integerRow.withQuantity(TextFieldValue("1000000")).quantity.text)
+        assertEquals(
+            Amount(quantity(999999), QuantityNotation.DECIMAL, AmountUnit.GRAM),
+            integerRow.withQuantity(TextFieldValue("999999")).confirmedAmount(),
+        )
+
+        val largeDecimal = formFromCart(Amount(quantity(1234567, 2000), QuantityNotation.DECIMAL, AmountUnit.GRAM))
+        val decimalRow = largeDecimal.recipeIngredients.single()
+        assertEquals("617.2835", decimalRow.quantity.text)
+        assertEquals(
+            Amount(quantity(700), QuantityNotation.DECIMAL, AmountUnit.GRAM),
+            decimalRow.withQuantity(TextFieldValue("700")).confirmedAmount(),
+        )
+
+        val largeFraction = formFromCart(Amount(quantity(15000, 7), QuantityNotation.FRACTION, AmountUnit.GRAM))
+        val fractionRow = largeFraction.recipeIngredients.single()
+        assertEquals("15000/7", fractionRow.quantity.text)
+        val erasedDenominator = fractionRow.withQuantity(TextFieldValue("15000/"))
+        assertEquals("15000/", erasedDenominator.quantity.text)
+        assertEquals("15000/", erasedDenominator.withQuantity(TextFieldValue("15000/10000")).quantity.text)
+        assertEquals(
+            Amount(quantity(15000, 8), QuantityNotation.FRACTION, AmountUnit.GRAM),
+            erasedDenominator.withQuantity(TextFieldValue("15000/8")).confirmedAmount(),
+        )
+    }
+
+    @Test
+    fun 通常の桁で開いた欄は元の値より増やせるが通常の上限を超える桁は受け付けない() {
+        val row = formFromCart(Amount(quantity(250), QuantityNotation.DECIMAL, AmountUnit.GRAM)).recipeIngredients.single()
+
+        assertEquals("9999", row.withQuantity(TextFieldValue("9999")).quantity.text)
+        assertEquals("250", row.withQuantity(TextFieldValue("10000")).quantity.text)
+    }
+
+    @Test
+    fun 通常の桁を超えた整数にスラッシュを足した形はそのまま確定すると整数になり分母を打つと分数になる() {
+        val initial = formFromCart(Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM))
+        val key = initial.recipeIngredients.single().key
+        val withTrailingSlash = initial.withRecipeIngredientChanged(key) {
+            it.withQuantity(TextFieldValue("120000", TextRange(6))).withFractionSlash()
+        }
+        assertEquals("120000/", withTrailingSlash.recipeIngredients.single().quantity.text)
+        assertEquals(
+            Amount(quantity(60000), QuantityNotation.FRACTION, AmountUnit.GRAM),
+            withTrailingSlash.recipeIngredients.single().withQuantity(TextFieldValue("120000/2")).confirmedAmount(),
+        )
+
+        val confirmed = withTrailingSlash.toCartEntry(recipeId, multiplier(1))
+        assertEquals(Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM), confirmed.recipeIngredients.single().amount)
+        assertEquals("120000", SessionRecipeForm.of(confirmed).recipeIngredients.single().quantity.text)
+    }
+
+    @Test
+    fun 通常の桁を超えた打ちかけの分数を確定すると分量なしになり開き直すと空欄から通常桁で再入力できる() {
+        val cases = listOf(
+            Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM) to "120000/0",
+            Amount(quantity(1, 120000), QuantityNotation.FRACTION, AmountUnit.GRAM) to "/120000",
+        )
+        for ((initialAmount, unfinishedText) in cases) {
+            val initial = formFromCart(initialAmount)
+            val key = initial.recipeIngredients.single().key
+            val draft = initial.withRecipeIngredientChanged(key) { it.withQuantity(TextFieldValue(unfinishedText)) }
+            assertEquals(unfinishedText, draft.recipeIngredients.single().quantity.text, unfinishedText)
+
+            val confirmed = draft.toCartEntry(recipeId, multiplier(1))
+            assertNull(confirmed.recipeIngredients.single().amount, unfinishedText)
+
+            val reopened = SessionRecipeForm.of(confirmed)
+            val reopenedRow = reopened.recipeIngredients.single()
+            assertEquals("", reopenedRow.quantity.text, unfinishedText)
+            assertNull(reopenedRow.unit, unfinishedText)
+            assertEquals("", reopenedRow.withQuantity(TextFieldValue("10000")).quantity.text, unfinishedText)
+            assertEquals(
+                Amount(quantity(250), QuantityNotation.DECIMAL, AmountUnit.GRAM),
+                reopenedRow.withQuantity(TextFieldValue("250")).withUnit(AmountUnit.GRAM).confirmedAmount(),
+                unfinishedText,
+            )
+        }
+    }
+
+    @Test
+    fun 通常の桁を超えた欄でも数量として持てない入力は拒否し直前の値を残す() {
+        val maxText = Long.MAX_VALUE.toString()
+        val initial = formFromCart(Amount(quantity(Long.MAX_VALUE), QuantityNotation.DECIMAL, AmountUnit.GRAM))
+        val row = initial.recipeIngredients.single()
+        val restored = row
+            .withQuantity(TextFieldValue("${Long.MAX_VALUE - 1}"))
+            .withQuantity(TextFieldValue(maxText))
+
+        assertEquals(maxText, restored.quantity.text)
+        assertEquals(maxText, restored.withQuantity(TextFieldValue("9223372036854775808")).quantity.text)
+        assertEquals(maxText, restored.withQuantity(TextFieldValue("9999999999999999999/")).quantity.text)
+        assertEquals(
+            Amount(quantity(Long.MAX_VALUE), QuantityNotation.DECIMAL, AmountUnit.GRAM),
+            restored.withQuantity(TextFieldValue("9223372036854775808")).confirmedAmount(),
+        )
+    }
+
+    private fun formFromCart(amount: Amount?): SessionRecipeForm = SessionRecipeForm.of(
+        RecipeCartEntry(
+            recipeId = recipeId,
+            recipeName = notBlank("麻婆豆腐"),
+            appliedMultiplier = multiplier(1),
+            recipeIngredients = persistentListOf(RecipeCartEntry.RecipeIngredient(pork, amount, isExcluded = false)),
+        ),
+    )
 }

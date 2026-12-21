@@ -102,19 +102,24 @@ data class RecipeIngredientForm private constructor(
     val isExcluded: Boolean,
     private val filledAmount: Amount?,
 ) {
-    fun withQuantity(quantity: TextFieldValue): RecipeIngredientForm = copy(quantity = this.quantity.withQuantityInput(quantity))
+    fun withQuantity(quantity: TextFieldValue): RecipeIngredientForm =
+        copy(quantity = this.quantity.withQuantityInput(quantity, initialQuantityText))
 
-    fun withFractionSlash(): RecipeIngredientForm = copy(quantity = quantity.withFractionSlashInserted())
+    fun withFractionSlash(): RecipeIngredientForm = copy(quantity = quantity.withFractionSlashInserted(initialQuantityText))
 
     fun withUnit(unit: AmountUnit?): RecipeIngredientForm = copy(unit = unit)
 
     fun withExcluded(isExcluded: Boolean): RecipeIngredientForm = copy(isExcluded = isExcluded)
 
-    /** 掛けたり足したりした分量は欄の文字では誤差なく表せないことがあるので、欄の文字が埋めたときのままなら、埋めた分量を使う。 */
+    /**
+     * 掛けたり足したりした分量は欄の文字では誤差なく表せないことがあるので、欄の文字が埋めたときのままなら埋めた分量を使い、
+     * 書き換えたときは開いたときの文字の桁数を上限として丸めずに読む。
+     */
     fun confirmedAmount(): Amount? {
-        val preserved = filledAmount?.takeIf { isQuantityUntouched(it) }
+        val initialText = initialQuantityText
+        val preserved = filledAmount?.takeIf { quantity.text == initialText }
         return if (preserved == null) {
-            Amount.ofOrNull(quantityOrNull(quantity.text), notationOf(quantity.text), unit)
+            Amount.ofOrNull(quantityOrNull(quantity.text, initialText), notationOf(quantity.text), unit)
         } else {
             preserved.copy(unit = unit)
         }
@@ -126,8 +131,8 @@ data class RecipeIngredientForm private constructor(
     fun hasSameContentAs(other: RecipeIngredientForm): Boolean =
         item == other.item && quantity.text == other.quantity.text && unit == other.unit && isExcluded == other.isExcluded
 
-    private fun isQuantityUntouched(amount: Amount): Boolean =
-        quantity.text == amount.editableQuantityText()
+    private val initialQuantityText: String
+        get() = filledAmount.editableQuantityText()
 
     companion object {
         fun of(key: Long, item: Item, amount: Amount?, isExcluded: Boolean) = RecipeIngredientForm(
