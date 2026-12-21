@@ -412,13 +412,13 @@ class ShoppingListViewModelTest {
         val viewModel = observedViewModel(results) { _, _ -> MarkShoppingListItemPurchasedResult.Marked }
 
         results.value = listed(shoppingListItem("長ネギ", purchased.copy(isPurchased = false), manual.copy(isPurchased = true), excluded))
-        assertEquals(listOf(true, false, false), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(listOf(true, false), viewModel.shown.items.single().sources.map { it.isPurchased })
 
         viewModel.togglePurchased(negiId)
         results.value = listed(shoppingListItem("長ネギ", purchased, manual.copy(isPurchased = true), excluded))
         results.value = listed(shoppingListItem("長ネギ", purchased.copy(isPurchased = false), manual, excluded))
 
-        assertEquals(listOf(true, true, false), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(listOf(true, true), viewModel.shown.items.single().sources.map { it.isPurchased })
         assertEquals(true, viewModel.isNegiPurchased)
     }
 
@@ -435,11 +435,11 @@ class ShoppingListViewModelTest {
 
         val added = recipeSource("3", fraction(1, 4))
         results.value = listed(shoppingListItem("長ネギ", original, excluded, added))
-        assertEquals(listOf(true, false, false), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(listOf(true, false), viewModel.shown.items.single().sources.map { it.isPurchased })
         assertEquals(false, viewModel.isNegiPurchased)
 
         viewModel.togglePurchased(negiId)
-        assertEquals(listOf(true, false, true), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(listOf(true, true), viewModel.shown.items.single().sources.map { it.isPurchased })
         assertEquals(true, viewModel.isNegiPurchased)
     }
 
