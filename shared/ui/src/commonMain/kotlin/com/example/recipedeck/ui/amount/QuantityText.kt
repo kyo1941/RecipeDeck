@@ -11,16 +11,9 @@ internal fun Quantity.text(notation: QuantityNotation): String = when (notation)
     QuantityNotation.DECIMAL -> decimalTextOrNull() ?: fractionText()
 }
 
-/**
- * 分数で入力した数量は、分母が 1 でも「2/1」のまま返す。
- * 「2」にすると入力文字から入力形式を決め直したときに小数になり、触っていない材料の入力形式が保存で変わるため。
- */
-internal fun Quantity.editableText(notation: QuantityNotation): String = when (notation) {
-    QuantityNotation.FRACTION -> "$numerator/$denominator"
-    QuantityNotation.DECIMAL -> {
-        val decimal = text(notation)
-        listOf(decimal, "$numerator/$denominator").find(::isAcceptableQuantityText) ?: decimal
-    }
+internal fun Quantity.editableText(notation: QuantityNotation): String {
+    val text = text(notation)
+    return listOf(text, fractionText()).find(::isAcceptableQuantityText) ?: text
 }
 
 internal fun Amount?.editableQuantityText(): String =

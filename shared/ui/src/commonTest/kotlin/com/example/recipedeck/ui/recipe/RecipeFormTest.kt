@@ -80,6 +80,28 @@ class RecipeFormTest {
     }
 
     @Test
+    fun 整数になった分数は残った編集から読み戻しても書き換えるまで分数のまま渡す() {
+        val form = RecipeForm.of(found(RecipeStatus.READY, pork to Amount(quantity(2), QuantityNotation.FRACTION, AmountUnit.PIECE)))
+
+        val restored = RecipeForm.of(form.toLeftoverEdit()).ingredients.rows.single().ingredient
+
+        assertEquals("2", restored.quantity.text)
+        assertEquals(QuantityNotation.FRACTION, restored.toInput().notation)
+        assertEquals(QuantityNotation.DECIMAL, restored.typingQuantity("3").toInput().notation)
+        assertEquals(QuantityNotation.FRACTION, restored.typingQuantity("3").typingQuantity("2").toInput().notation)
+    }
+
+    @Test
+    fun 欄の文字が同じでも入力形式が違えば中身が違う() {
+        val form = RecipeForm.of(found(RecipeStatus.READY, pork to Amount(quantity(2), QuantityNotation.FRACTION, null)))
+        val retyped = form.withIngredientChanged(form.ingredients.rows.single().key) {
+            IngredientForm.empty().withItemSelected(pork).typingQuantity("2")
+        }
+
+        assertFalse(retyped.hasSameContentAs(form))
+    }
+
+    @Test
     fun 材料の行を変えてもほかの行は変えない() {
         val form = RecipeForm.of(found(RecipeStatus.READY, pork to null, ginger to null))
         val (first, second) = form.ingredients.rows

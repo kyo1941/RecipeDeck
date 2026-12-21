@@ -94,7 +94,7 @@ class SessionRecipeFormTest {
             ".5" to "0.5",
             "1." to "1",
             "2/4" to "1/2",
-            "4/2" to "2/1",
+            "4/2" to "2",
             "120/" to "120",
             "0" to "",
             "3/0" to "",
@@ -121,6 +121,36 @@ class SessionRecipeFormTest {
 
         assertEquals("1/32", reopened.recipeIngredients.single().quantity.text)
         assertEquals(listOf(porkInput(quantity(1, 32))), confirmed.toShoppingListAdditionInput().ingredients)
+    }
+
+    @Test
+    fun 掛けて整数になった分数は整数で開き直し欄を触らなければ分数のまま確定する() {
+        val half = Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.PIECE)
+        val entry = assertNotNull(formWith(half).toMultipliedCartEntry(recipeId, multiplier(2)))
+
+        val reopened = SessionRecipeForm.of(entry)
+
+        assertEquals("1", reopened.recipeIngredients.single().quantity.text)
+        assertEquals(
+            Amount(quantity(1), QuantityNotation.FRACTION, AmountUnit.PIECE),
+            reopened.toCartEntry(recipeId, entry.appliedMultiplier).recipeIngredients.single().amount,
+        )
+    }
+
+    @Test
+    fun 今回だけ足す材料の整数になった分数も開き直して欄を触らなければ分数のまま確定する() {
+        val form = formWith(amount = null).withExtraIngredientAdded()
+        val edited = form.withExtraIngredientChanged(form.extraIngredients.rows.single().key) {
+            it.withName("長ねぎ").withQuantity(TextFieldValue("4/2"))
+        }
+
+        val reopened = SessionRecipeForm.of(edited.toCartEntry(recipeId, multiplier(1)))
+
+        assertEquals("2", reopened.extraIngredients.rows.single().ingredient.quantity.text)
+        assertEquals(
+            Amount(quantity(2), QuantityNotation.FRACTION, unit = null),
+            reopened.toCartEntry(recipeId, multiplier(1)).extraIngredients.single().amount,
+        )
     }
 
     @Test
