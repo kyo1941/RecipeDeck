@@ -13,6 +13,7 @@ import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
+import com.example.recipedeck.ui.recipe.ItemQuery
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -35,7 +36,6 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -87,11 +87,29 @@ class AddRecipesInBulkViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val plannedShoppingList = status
-        .mapNotNull { (it as? AddRecipesInBulkStatus.InProgress)?.state?.contents?.toShoppingListAdditionInputs() }
+        .filterIsInstance<AddRecipesInBulkStatus.InProgress>()
+        .map { it.state.contents.toShoppingListAdditionInputs() }
         .distinctUntilChanged()
         .combine(previewRetryRequests.onStart { emit(Unit) }) { additions, _ -> additions }
         .mapLatest { additions -> if (additions.isEmpty()) null else getPlannedShoppingList(additions) }
         .onEach { if (it is GetPlannedShoppingListResult.Unexpected) logger.e(it.cause) { "カートを足した後の買い物リストを求められなかった" } }
+
+    private val itemQueries: Flow<ItemQuery?> = status.map { status ->
+        when (status) {
+            is AddRecipesInBulkStatus.InProgress -> when (val page = status.state.page) {
+                is AddRecipesInBulkPage.Editing.ChoosableRecipe -> when (val load = page.load) {
+                    is AddRecipesInBulkEditorLoad.Loaded -> load.editor.itemQuery
+                    AddRecipesInBulkEditorLoad.Loading,
+                    AddRecipesInBulkEditorLoad.LoadFailed,
+                    AddRecipesInBulkEditorLoad.RecipeNoLongerExists,
+                    -> null
+                }
+                is AddRecipesInBulkPage.Editing.CartEntry -> page.editor.itemQuery
+                is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Cart -> null
+            }
+            AddRecipesInBulkStatus.Finished -> null
+        }
+    }
 
     private val uiStateOfList: Flow<AddRecipesInBulkUiState> = combine(recipeList, status, plannedShoppingList) { result, status, planned ->
         when (status) {
@@ -108,7 +126,7 @@ class AddRecipesInBulkViewModel(
 
     init {
         viewModelScope.launch {
-            itemCandidateSearcher.searchWhenQueried(status.map { (it as? AddRecipesInBulkStatus.InProgress)?.state?.editingEditor()?.itemQuery }) { found ->
+            itemCandidateSearcher.searchWhenQueried(itemQueries) { found ->
                 updateEditor { it.copy(foundItems = found) }
             }
         }
@@ -123,7 +141,11 @@ class AddRecipesInBulkViewModel(
     override fun decreaseMultiplier(recipeId: RecipeId) = updateState { it.withMultiplierDecreased(recipeId) }
 
     override fun place(recipeId: RecipeId) {
-        val placing = stateInProgress?.placementStarted(recipeId) ?: return
+        val current = when (val currentStatus = status.value) {
+            is AddRecipesInBulkStatus.InProgress -> currentStatus.state
+            AddRecipesInBulkStatus.Finished -> return
+        }
+        val placing = current.placementStarted(recipeId) ?: return
         status.value = AddRecipesInBulkStatus.InProgress(placing)
         viewModelScope.launch {
             val result = observeRecipe(recipeId).first()
@@ -137,7 +159,11 @@ class AddRecipesInBulkViewModel(
     }
 
     override fun editChoosableRecipe(recipeId: RecipeId) {
-        val started = stateInProgress?.choosableRecipeEditingStarted(recipeId) ?: return
+        val current = when (val currentStatus = status.value) {
+            is AddRecipesInBulkStatus.InProgress -> currentStatus.state
+            AddRecipesInBulkStatus.Finished -> return
+        }
+        val started = current.choosableRecipeEditingStarted(recipeId) ?: return
         status.value = AddRecipesInBulkStatus.InProgress(started)
         viewModelScope.launch { loadEditor(recipeId) }
     }
@@ -145,7 +171,11 @@ class AddRecipesInBulkViewModel(
     override fun editCartEntry(recipeId: RecipeId) = updateState { it.cartEntryEditingStarted(recipeId) }
 
     override fun retryEditor() {
-        val retrying = stateInProgress?.editorLoadRetried() ?: return
+        val current = when (val currentStatus = status.value) {
+            is AddRecipesInBulkStatus.InProgress -> currentStatus.state
+            AddRecipesInBulkStatus.Finished -> return
+        }
+        val retrying = current.editorLoadRetried() ?: return
         val recipeId = (retrying.page as? AddRecipesInBulkPage.Editing)?.recipeId ?: return
         status.value = AddRecipesInBulkStatus.InProgress(retrying)
         viewModelScope.launch { loadEditor(recipeId) }
@@ -180,7 +210,11 @@ class AddRecipesInBulkViewModel(
     override fun cancelShoppingListAddition() = updateState { it.shoppingListAdditionCancelled() }
 
     override fun confirmShoppingListAddition() {
-        val saving = stateInProgress?.shoppingListAdditionConfirmed() ?: return
+        val current = when (val currentStatus = status.value) {
+            is AddRecipesInBulkStatus.InProgress -> currentStatus.state
+            AddRecipesInBulkStatus.Finished -> return
+        }
+        val saving = current.shoppingListAdditionConfirmed() ?: return
         status.value = AddRecipesInBulkStatus.InProgress(saving)
         viewModelScope.launch {
             when (val result = addRecipesToShoppingSession(saving.contents.toShoppingListAdditionInputs())) {
@@ -219,8 +253,6 @@ class AddRecipesInBulkViewModel(
     private fun finishEditing() = updateState { current ->
         current.editingFinished() ?: current.also { logger.e { "カートの Recipe に足し込めないほど大きな分量になった" } }
     }
-
-    private val stateInProgress: AddRecipesInBulkState? get() = (status.value as? AddRecipesInBulkStatus.InProgress)?.state
 
     private fun updateState(transform: (AddRecipesInBulkState) -> AddRecipesInBulkState) =
         updateStatus { AddRecipesInBulkStatus.InProgress(transform(it)) }
@@ -308,8 +340,6 @@ sealed interface RecipeCartPreview {
 
     data class ItemAfterShoppingListAddition(val displayName: String, val combinedAmount: CombinedAmount, val isPurchased: Boolean)
 }
-
-private fun AddRecipesInBulkState.editingEditor(): SessionRecipeEditorUiState? = (page as? AddRecipesInBulkPage.Editing)?.editor
 
 private fun GetPlannedShoppingListResult?.toPreview(): RecipeCartPreview = when (this) {
     null -> RecipeCartPreview.Empty

@@ -34,6 +34,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -50,7 +51,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -123,6 +123,7 @@ class AddRecipesInBulkViewModelTest {
         observeRecipe: (RecipeId) -> ObserveRecipeResult = { recipesById[it] ?: ObserveRecipeResult.RecipeNoLongerExists },
         addResult: AddRecipesToShoppingSessionResult = AddRecipesToShoppingSessionResult.Added(addedSessionRecipeIds, persistentListOf()),
         previewResult: () -> GetPlannedShoppingListResult = { listedPreview },
+        searchItems: SearchItemsUseCase = SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) },
     ): AddRecipesInBulkViewModel {
         val viewModel = AddRecipesInBulkViewModel(
             observeRecipeList = { recipeList },
@@ -135,7 +136,7 @@ class AddRecipesInBulkViewModelTest {
                 previewedInputs = inputs
                 previewResult()
             },
-            itemCandidateSearcher = ItemCandidateSearcher(SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) }),
+            itemCandidateSearcher = ItemCandidateSearcher(searchItems),
             undoableRecipeAdditions = undoableRecipeAdditions,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -168,7 +169,10 @@ class AddRecipesInBulkViewModelTest {
         get() = assertIs<AddRecipesInBulkPage.Cart>(state.page).lastRemoved
 
     private val AddRecipesInBulkViewModel.editor: SessionRecipeEditorUiState
-        get() = assertNotNull(assertIs<AddRecipesInBulkPage.Editing>(state.page).editor)
+        get() = when (val page = assertIs<AddRecipesInBulkPage.Editing>(state.page)) {
+            is AddRecipesInBulkPage.Editing.ChoosableRecipe -> assertIs<AddRecipesInBulkEditorLoad.Loaded>(page.load).editor
+            is AddRecipesInBulkPage.Editing.CartEntry -> page.editor
+        }
 
     private val AddRecipesInBulkViewModel.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
         get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(state.page).load)
@@ -284,6 +288,52 @@ class AddRecipesInBulkViewModelTest {
 
         assertEquals(setOf(extraKey), viewModel.editor.extraIngredientKeysRequiringName)
         assertTrue(viewModel.state.contents.entries.isEmpty())
+    }
+
+    @Test
+    fun 材料の候補を探している間に調整をやめると検索を取り消す() = runTest {
+        var isSearching = false
+        val viewModel = viewModel(searchItems = {
+            isSearching = true
+            try {
+                awaitCancellation()
+            } finally {
+                isSearching = false
+            }
+        })
+        viewModel.editChoosableRecipe(mapoTofu.recipe.id)
+        viewModel.editorActions.addExtraIngredient()
+        viewModel.editorActions.changeExtraIngredientName(viewModel.editor.form.extraIngredients.rows.single().key, "長ねぎ")
+        assertTrue(isSearching)
+
+        viewModel.editorActions.discard()
+
+        assertIs<AddRecipesInBulkPage.Choosing>(viewModel.state.page)
+        assertFalse(isSearching)
+    }
+
+    @Test
+    fun カートの1件の材料の候補を探している間に編集をやめると検索を取り消す() = runTest {
+        var isSearching = false
+        val viewModel = viewModel(searchItems = {
+            isSearching = true
+            try {
+                awaitCancellation()
+            } finally {
+                isSearching = false
+            }
+        })
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+        viewModel.editCartEntry(mapoTofu.recipe.id)
+        viewModel.editorActions.addExtraIngredient()
+        viewModel.editorActions.changeExtraIngredientName(viewModel.editor.form.extraIngredients.rows.single().key, "長ねぎ")
+        assertTrue(isSearching)
+
+        viewModel.editorActions.discard()
+
+        assertIs<AddRecipesInBulkPage.Cart>(viewModel.state.page)
+        assertFalse(isSearching)
     }
 
     @Test
