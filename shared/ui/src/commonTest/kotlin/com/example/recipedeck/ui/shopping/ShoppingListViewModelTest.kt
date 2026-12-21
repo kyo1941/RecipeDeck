@@ -309,7 +309,7 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 全品目の内訳がすべて除外されていれば進行中のSessionの空リストを表示する() = runTest {
+    fun 全内訳が除外されていれば進行中のSessionの買い物リストを空で表示し購入の記録を要求しない() = runTest {
         val viewModel = shownViewModel(
             shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isExcluded = true)),
             markShoppingListItemPurchased = { _, _ -> fail("買う内訳がない品目の書き込みが要求された") },
