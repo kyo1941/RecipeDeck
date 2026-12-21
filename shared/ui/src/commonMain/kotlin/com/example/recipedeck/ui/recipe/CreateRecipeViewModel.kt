@@ -11,8 +11,8 @@ import com.example.recipedeck.usecase.recipe.CreateRecipeUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 class CreateRecipeViewModel(
@@ -24,7 +24,7 @@ class CreateRecipeViewModel(
     private val _uiState = MutableStateFlow<CreateRecipeUiState>(CreateRecipeUiState.Loading)
     val uiState: StateFlow<CreateRecipeUiState> = _uiState.asStateFlow()
 
-    private val editors = _uiState.mapNotNull { (it as? CreateRecipeUiState.Editing)?.editor }
+    private val editors = _uiState.filterIsInstance<CreateRecipeUiState.Editing>().map { it.editor }
 
     init {
         viewModelScope.launch { load() }
@@ -61,7 +61,10 @@ class CreateRecipeViewModel(
     override fun discardLeftover() = updateEditor { it.copy(offeredLeftover = null) }
 
     override fun save() {
-        val saving = currentEditor()?.saveRequested() ?: return
+        val saving = when (val state = _uiState.value) {
+            is CreateRecipeUiState.Editing -> state.editor.saveRequested() ?: return
+            CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> return
+        }
         _uiState.value = CreateRecipeUiState.Editing(saving)
         viewModelScope.launch {
             val form = saving.form
@@ -82,7 +85,11 @@ class CreateRecipeViewModel(
     }
 
     override fun requestClose() {
-        if (_uiState.value is CreateRecipeUiState.Editing) applyOutcome { it.closeRequested() } else _uiState.value = CreateRecipeUiState.Closed
+        when (val state = _uiState.value) {
+            is CreateRecipeUiState.Editing -> applyOutcome(state.editor.closeRequested())
+            CreateRecipeUiState.Loading -> _uiState.value = CreateRecipeUiState.Closed
+            CreateRecipeUiState.Closed -> Unit
+        }
     }
 
     override fun discard() = applyOutcome { it.discarded() }
@@ -101,18 +108,24 @@ class CreateRecipeViewModel(
         if (_uiState.value == CreateRecipeUiState.Loading) _uiState.value = CreateRecipeUiState.Editing(editor)
     }
 
-    private fun currentEditor(): RecipeEditorUiState? = (_uiState.value as? CreateRecipeUiState.Editing)?.editor
-
     private fun updateForm(transform: (RecipeForm) -> RecipeForm) = updateEditor { it.withFormChanged(transform) }
 
     private fun updateEditor(transform: (RecipeEditorUiState) -> RecipeEditorUiState) {
-        val editor = currentEditor() ?: return
-        _uiState.value = CreateRecipeUiState.Editing(transform(editor))
+        when (val state = _uiState.value) {
+            is CreateRecipeUiState.Editing -> _uiState.value = CreateRecipeUiState.Editing(transform(state.editor))
+            CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> Unit
+        }
     }
 
     private fun applyOutcome(transform: (RecipeEditorUiState) -> RecipeEditorOutcome) {
-        val editor = currentEditor() ?: return
-        when (val outcome = transform(editor)) {
+        when (val state = _uiState.value) {
+            is CreateRecipeUiState.Editing -> applyOutcome(transform(state.editor))
+            CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> Unit
+        }
+    }
+
+    private fun applyOutcome(outcome: RecipeEditorOutcome) {
+        when (outcome) {
             is RecipeEditorOutcome.Continue -> _uiState.value = CreateRecipeUiState.Editing(outcome.editor)
             is RecipeEditorOutcome.Finish -> {
                 _uiState.value = CreateRecipeUiState.Closed

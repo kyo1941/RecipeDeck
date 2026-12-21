@@ -14,9 +14,9 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 class EditRecipeViewModel(
@@ -29,7 +29,7 @@ class EditRecipeViewModel(
     private val _uiState = MutableStateFlow<EditRecipeUiState>(EditRecipeUiState.Loading)
     val uiState: StateFlow<EditRecipeUiState> = _uiState.asStateFlow()
 
-    private val editors = _uiState.mapNotNull { (it as? EditRecipeUiState.Editing)?.editor }
+    private val editors = _uiState.filterIsInstance<EditRecipeUiState.Editing>().map { it.editor }
 
     init {
         viewModelScope.launch { load() }
@@ -72,7 +72,14 @@ class EditRecipeViewModel(
     override fun discardLeftover() = updateEditor { it.copy(offeredLeftover = null) }
 
     override fun save() {
-        val saving = currentEditor()?.saveRequested() ?: return
+        val saving = when (val state = _uiState.value) {
+            is EditRecipeUiState.Editing -> state.editor.saveRequested() ?: return
+            EditRecipeUiState.Loading,
+            EditRecipeUiState.LoadFailed,
+            EditRecipeUiState.NoLongerExists,
+            EditRecipeUiState.Closed,
+            -> return
+        }
         _uiState.value = EditRecipeUiState.Editing(saving)
         viewModelScope.launch {
             val form = saving.form
@@ -86,7 +93,14 @@ class EditRecipeViewModel(
                 is EditRecipeResult.Saved -> applyOutcome { it.saved() }
                 EditRecipeResult.NameRequired, is EditRecipeResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 // TODO: Recipe の削除を作るときに、入力を新しいレシピとして保存するかを尋ねる動線を足す（spec の未確定事項）。今は入力が失われる。
-                EditRecipeResult.RecipeNoLongerExists -> if (currentEditor()?.saveStatus == SaveStatus.Saving) showNoLongerExists()
+                EditRecipeResult.RecipeNoLongerExists -> when (val state = _uiState.value) {
+                    is EditRecipeUiState.Editing -> if (state.editor.saveStatus == SaveStatus.Saving) showNoLongerExists()
+                    EditRecipeUiState.Loading,
+                    EditRecipeUiState.LoadFailed,
+                    EditRecipeUiState.NoLongerExists,
+                    EditRecipeUiState.Closed,
+                    -> Unit
+                }
                 is EditRecipeResult.Unexpected -> {
                     logger.e(result.cause) { "Recipe を保存できなかった" }
                     updateEditor { it.saveFailed() }
@@ -96,7 +110,14 @@ class EditRecipeViewModel(
     }
 
     override fun requestClose() {
-        if (_uiState.value is EditRecipeUiState.Editing) applyOutcome { it.closeRequested() } else _uiState.value = EditRecipeUiState.Closed
+        when (val state = _uiState.value) {
+            is EditRecipeUiState.Editing -> applyOutcome(state.editor.closeRequested())
+            EditRecipeUiState.Loading,
+            EditRecipeUiState.LoadFailed,
+            EditRecipeUiState.NoLongerExists,
+            -> _uiState.value = EditRecipeUiState.Closed
+            EditRecipeUiState.Closed -> Unit
+        }
     }
 
     override fun discard() = applyOutcome { it.discarded() }
@@ -120,18 +141,32 @@ class EditRecipeViewModel(
         leftoverEditKeeper.finish(viewModelScope, leftoverToKeep = null)
     }
 
-    private fun currentEditor(): RecipeEditorUiState? = (_uiState.value as? EditRecipeUiState.Editing)?.editor
-
     private fun updateForm(transform: (RecipeForm) -> RecipeForm) = updateEditor { it.withFormChanged(transform) }
 
     private fun updateEditor(transform: (RecipeEditorUiState) -> RecipeEditorUiState) {
-        val editor = currentEditor() ?: return
-        _uiState.value = EditRecipeUiState.Editing(transform(editor))
+        when (val state = _uiState.value) {
+            is EditRecipeUiState.Editing -> _uiState.value = EditRecipeUiState.Editing(transform(state.editor))
+            EditRecipeUiState.Loading,
+            EditRecipeUiState.LoadFailed,
+            EditRecipeUiState.NoLongerExists,
+            EditRecipeUiState.Closed,
+            -> Unit
+        }
     }
 
     private fun applyOutcome(transform: (RecipeEditorUiState) -> RecipeEditorOutcome) {
-        val editor = currentEditor() ?: return
-        when (val outcome = transform(editor)) {
+        when (val state = _uiState.value) {
+            is EditRecipeUiState.Editing -> applyOutcome(transform(state.editor))
+            EditRecipeUiState.Loading,
+            EditRecipeUiState.LoadFailed,
+            EditRecipeUiState.NoLongerExists,
+            EditRecipeUiState.Closed,
+            -> Unit
+        }
+    }
+
+    private fun applyOutcome(outcome: RecipeEditorOutcome) {
+        when (outcome) {
             is RecipeEditorOutcome.Continue -> _uiState.value = EditRecipeUiState.Editing(outcome.editor)
             is RecipeEditorOutcome.Finish -> {
                 _uiState.value = EditRecipeUiState.Closed
