@@ -178,8 +178,20 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    fun 末尾がスラッシュの整数は整数として渡す() = runTest {
+        val viewModel = viewModel()
+        viewModel.typeQuantity("120/")
+
+        viewModel.save()
+
+        val ingredient = created?.ingredients?.single() ?: fail("保存されていない")
+        assertEquals(quantity(120), ingredient.quantity)
+        assertEquals(QuantityNotation.DECIMAL, ingredient.notation)
+    }
+
+    @Test
     fun 数として読めない入力は数量なしとして渡す() = runTest {
-        listOf("0", "0/3", "3/0", "1/", "/12", ".").forEach { text ->
+        listOf("0", "0/", "0/3", "3/0", "/12", ".").forEach { text ->
             val viewModel = viewModel()
             viewModel.typeQuantity(text)
 

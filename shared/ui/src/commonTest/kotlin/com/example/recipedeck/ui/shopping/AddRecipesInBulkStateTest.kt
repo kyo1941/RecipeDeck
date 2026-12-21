@@ -317,7 +317,7 @@ class AddRecipesInBulkStateTest {
         val tofuKey = assertIs<AddRecipesInBulkPage.Editing.CartEntry>(editing.page).editor.form.recipeIngredients.single().key
         val finished = assertNotNull(
             editing.withEditorChanged { editor ->
-                editor.withFormChanged { form -> form.withRecipeIngredientChanged(tofuKey) { it.withQuantity(TextFieldValue("120/")) } }
+                editor.withFormChanged { form -> form.withRecipeIngredientChanged(tofuKey) { it.withQuantity(TextFieldValue("/120")) } }
             }.editingFinished(),
         )
 
@@ -351,7 +351,7 @@ class AddRecipesInBulkStateTest {
                 editor.withFormChanged { form ->
                     val added = form.withExtraIngredientAdded()
                     val key = added.extraIngredients.rows.single().key
-                    added.withExtraIngredientChanged(key) { it.withQuantity(TextFieldValue("120/")).withUnit(AmountUnit.GRAM) }
+                    added.withExtraIngredientChanged(key) { it.withQuantity(TextFieldValue("/120")).withUnit(AmountUnit.GRAM) }
                 }
             }.editingFinished(),
         )
@@ -359,5 +359,20 @@ class AddRecipesInBulkStateTest {
         val reopened = finished.cartEntryEditingStarted(mapoTofu)
         assertTrue(finished.contents.entries.first { it.recipeId == mapoTofu }.extraIngredients.isEmpty())
         assertTrue(assertIs<AddRecipesInBulkPage.Editing.CartEntry>(reopened.page).editor.form.extraIngredients.rows.isEmpty())
+    }
+
+    @Test
+    fun カートの編集で名前が空の今回だけの材料に末尾がスラッシュの整数を打つと確定せず名前が必要な行として示す() {
+        val editing = cartPage.cartEntryEditingStarted(mapoTofu).withEditorChanged { editor ->
+            editor.withFormChanged { form ->
+                val added = form.withExtraIngredientAdded()
+                added.withExtraIngredientChanged(added.extraIngredients.rows.single().key) { it.withQuantity(TextFieldValue("120/")) }
+            }
+        }
+
+        val rejected = assertNotNull(editing.editingFinished())
+
+        val editor = assertIs<AddRecipesInBulkPage.Editing.CartEntry>(rejected.page).editor
+        assertEquals(setOf(editor.form.extraIngredients.rows.single().key), editor.extraIngredientKeysRequiringName)
     }
 }

@@ -47,23 +47,26 @@ internal fun TextFieldValue.withFractionSlashInserted(): TextFieldValue {
 }
 
 internal fun notationOf(text: String): QuantityNotation =
-    if ('/' in text) QuantityNotation.FRACTION else QuantityNotation.DECIMAL
+    if ('/' in text.withoutUnusedFractionSlash()) QuantityNotation.FRACTION else QuantityNotation.DECIMAL
 
 internal fun quantityOrNull(text: String): Quantity? {
     if (!isAcceptableQuantityText(text)) return null
-    return if ('/' in text) {
-        val (numerator, denominator) = text.split('/')
-        if (numerator.isEmpty() || denominator.isEmpty()) return null
+    val confirmed = text.withoutUnusedFractionSlash()
+    return if ('/' in confirmed) {
+        val (numerator, denominator) = confirmed.split('/')
+        if (numerator.isEmpty()) return null
         Quantity.of(numerator.toLong(), denominator.toLong())
     } else {
-        val integerPart = text.substringBefore('.')
-        val fractionPart = text.substringAfter('.', missingDelimiterValue = "")
+        val integerPart = confirmed.substringBefore('.')
+        val fractionPart = confirmed.substringAfter('.', missingDelimiterValue = "")
         if (integerPart.isEmpty() && fractionPart.isEmpty()) return null
         var denominator = 1L
         repeat(fractionPart.length) { denominator *= 10 }
         Quantity.of((integerPart.ifEmpty { "0" } + fractionPart).toLong(), denominator)
     }
 }
+
+private fun String.withoutUnusedFractionSlash(): String = removeSuffix("/")
 
 private fun Quantity.fractionText(): String = if (denominator == 1L) "$numerator" else "$numerator/$denominator"
 
