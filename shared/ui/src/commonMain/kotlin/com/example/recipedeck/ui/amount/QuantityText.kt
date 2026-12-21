@@ -21,10 +21,11 @@ internal fun formatDisplayRational(numerator: Long, denominator: Long, notation:
         formatDisplayDecimal(numerator, denominator)
     }
 
-private fun shouldDisplayAsFraction(numerator: Long, denominator: Long, notation: QuantityNotation): Boolean =
-    denominator > 1L &&
-        (notation == QuantityNotation.FRACTION || !isTerminatingDecimal(denominator)) &&
-        isWithinFractionDisplayDigits(numerator, denominator)
+private fun shouldDisplayAsFraction(numerator: Long, denominator: Long, notation: QuantityNotation): Boolean {
+    if (denominator == 1L) return false
+    if (!isWithinFractionDisplayDigits(numerator, denominator)) return false
+    return notation == QuantityNotation.FRACTION || !isTerminatingDecimal(denominator)
+}
 
 internal fun Amount?.editableQuantityText(): String =
     this?.let { it.quantity.editableText(it.notation) }.orEmpty()
