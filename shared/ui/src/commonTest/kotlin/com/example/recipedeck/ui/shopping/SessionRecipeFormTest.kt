@@ -247,6 +247,14 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    fun 通常の桁で開いた欄は元の値より増やせるが通常の上限を超える桁は受け付けない() {
+        val row = formFromCart(Amount(quantity(250), QuantityNotation.DECIMAL, AmountUnit.GRAM)).recipeIngredients.single()
+
+        assertEquals("9999", row.withQuantity(TextFieldValue("9999")).quantity.text)
+        assertEquals("250", row.withQuantity(TextFieldValue("10000")).quantity.text)
+    }
+
+    @Test
     fun 通常の桁を超えた整数にスラッシュを足した形はそのまま確定すると整数になり分母を打つと分数になる() {
         val initial = formFromCart(Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM))
         val key = initial.recipeIngredients.single().key
