@@ -44,7 +44,7 @@ data class AmountForm private constructor(
             filledAmount = amount,
         )
 
-        fun ofLeftover(quantityText: String, unit: AmountUnit?, filledAmount: Amount?) =
+        fun of(quantityText: String, unit: AmountUnit?, filledAmount: Amount?) =
             AmountForm(TextFieldValue(quantityText), unit, filledAmount)
     }
 }

@@ -137,7 +137,7 @@ data class IngredientForm(
         fun of(leftover: LeftoverRecipeEdit.Ingredient) = IngredientForm(
             name = leftover.name,
             selectedItemId = leftover.selectedItemId?.let(::ItemId),
-            amount = AmountForm.ofLeftover(leftover.quantity, leftover.unit, leftover.filledAmount?.toAmountOrNull()),
+            amount = AmountForm.of(leftover.quantity, leftover.unit, leftover.filledAmount?.toAmountOrNull()),
         )
     }
 }
