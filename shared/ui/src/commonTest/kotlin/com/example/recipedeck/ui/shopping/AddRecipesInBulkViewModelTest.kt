@@ -313,6 +313,30 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    fun カートの1件の材料の候補を探している間に編集をやめると検索を取り消す() = runTest {
+        var isSearching = false
+        val viewModel = viewModel(searchItems = {
+            isSearching = true
+            try {
+                awaitCancellation()
+            } finally {
+                isSearching = false
+            }
+        })
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+        viewModel.editCartEntry(mapoTofu.recipe.id)
+        viewModel.editorActions.addExtraIngredient()
+        viewModel.editorActions.changeExtraIngredientName(viewModel.editor.form.extraIngredients.rows.single().key, "長ねぎ")
+        assertTrue(isSearching)
+
+        viewModel.editorActions.discard()
+
+        assertIs<AddRecipesInBulkPage.Cart>(viewModel.state.page)
+        assertFalse(isSearching)
+    }
+
+    @Test
     fun カートの1件を編集すると倍率を選ばずに足し込んだ分量を直しその1件を置き換えてカートに戻る() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
