@@ -321,6 +321,24 @@ class ShoppingListViewModelTest {
     }
 
     @Test
+    fun 買う内訳が追加されると非表示だった品目を未購入で表示する() = runTest {
+        val excluded = recipeSource("1", fraction(1, 2), isExcluded = true)
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(shoppingListItem("長ネギ", excluded)))
+        val viewModel = shoppingListViewModel(observeShoppingList = { results })
+        subscribe(viewModel)
+
+        assertEquals(ShoppingListUiState.Shown(persistentListOf()), viewModel.uiState.value)
+
+        val added = recipeSource("2", fraction(1, 3)).copy(sessionRecipeId = SessionRecipeId("mapo-tofu-second-addition"))
+        results.value = listed(shoppingListItem("長ネギ", excluded, added))
+
+        val item = viewModel.shown.items.single()
+        assertEquals(negiId, item.sessionItemId)
+        assertEquals(added, item.sources.single())
+        assertEquals(false, item.isPurchased)
+    }
+
+    @Test
     fun 切り替えると今の値の反対を品目と一緒に渡す() = runTest {
         val requests = mutableListOf<Pair<SessionItemId, Boolean>>()
         val viewModel = shownViewModel(
