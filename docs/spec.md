@@ -321,7 +321,7 @@ Item の同一性には、複数の表記（surface）を関連付けられる�
 候補が複数存在する場合は「酒／鮭のどちらですか」のようにユーザーへ選択を促す。
 既知の別名（alias）で解決できるケースが増えるほど、AI 推論を呼び出す必要性は低減する。
 
-別名（alias）の具体的な Entity 構造、データソースの種別、永続化形式は現時点では未確定とし、必要性が生じた段階で最小限の構造を設計する。
+別名（alias）の具体的な Entity 構造、データソースの種別、永続化形式は今は設けておらず、必要性が生じた段階で最小限の構造を設計する。
 
 ## SAME / NOT_SAME / AI 判定の整理
 
@@ -366,7 +366,7 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
   - 新しく作っている途中の Recipe の残った編集は、Recipe の一覧の上に示し、破棄するか、残った編集を反映した編集の状態に進むかを選ばせる
   - それ以外の開き方では、編集の状態をいつもどおり開き、残った編集があることを示して、反映するか破棄するかを選ばせる
   - 反映は、残った編集の全体をまとめて編集の状態に入れる。材料だけ、メモだけのような部分的な反映はしない
-  - 閉じるときは確かめる（上の項）ので、残った編集が残るのは、途中でアプリが終わった場合だけになる
+  - 閉じるときは確かめる（上の項）ので、残った編集が残るのは、途中でアプリが終わった場合だけになる（新規作成の保存直後にアプリが終わった場合の扱いは [architecture.md](architecture.md#ui-の方針) を参照）
 - 戻る操作は、各 OS の慣習に従う
   - Android：タブの中で積んだ画面を1つずつ戻る。開始のタブ以外のタブの最初の画面で戻ると、開始のタブへ移り、開始のタブで積んだ画面をそのまま見せる。開始のタブの最初の画面で戻ると、アプリを閉じる（開始の画面を通って閉じる。[Principles of navigation](https://developer.android.com/guide/navigation/principles) の Fixed start destination、[Multiple back stacks recipe](https://developer.android.com/guide/navigation/navigation-3/recipes/multiple-backstacks)）。フルスクリーンダイアログは、戻る操作と上部の「×」で閉じる
   - iOS：左端のスワイプは、タブの中で積んだ画面を戻るだけで、タブは移らない（[interactivePopGestureRecognizer](https://developer.apple.com/documentation/uikit/uinavigationcontroller/interactivepopgesturerecognizer) はナビゲーションの積み重ねを戻す。[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) では、タブはアプリの最上位の区分で、それぞれの状態を保つ）。iOS では戻る操作でアプリを閉じることはなく、アプリが自分を終わらせる API もない（[QA1561](https://developer.apple.com/library/archive/qa/qa1561/_index.html)）。フルスクリーンダイアログは、左端のスワイプでは閉じず、上部の「キャンセル」で閉じる
