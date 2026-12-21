@@ -22,8 +22,10 @@ class QuantityTextTest {
     }
 
     @Test
-    fun 分数で入れた分量は分母が1でも分数で出す() {
-        assertEquals("2/1", editableText(2, 1, QuantityNotation.FRACTION))
+    fun 分数で入れた分量は分母が1なら整数で出しそれ以外は分数で出す() {
+        assertEquals("2", editableText(2, 1, QuantityNotation.FRACTION))
+        assertEquals("12000", editableText(12000, 1, QuantityNotation.FRACTION))
+        assertEquals("3/2", editableText(3, 2, QuantityNotation.FRACTION))
     }
 
     @Test

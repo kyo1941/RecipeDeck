@@ -286,7 +286,7 @@ class EditRecipeViewModelTest {
             ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(pork, twoWhole)),
         )
         val viewModel = viewModel(observeRecipe = { flowOf(found) })
-        assertEquals("2/1", viewModel.editor.form.ingredients.rows.single().ingredient.quantity.text)
+        assertEquals("2", viewModel.editor.form.ingredients.rows.single().ingredient.quantity.text)
 
         viewModel.changeMemo("弱火で焼く")
         viewModel.save()

@@ -1,6 +1,9 @@
 package com.example.recipedeck.ui.recipe
 
+import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
+import com.example.recipedeck.domain.amount.Quantity
+import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.recipe.RecipeId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -29,7 +32,27 @@ data class LeftoverRecipeEdit(
         val selectedItemId: String?,
         val quantity: String,
         val unit: AmountUnit?,
+        val filledAmount: FilledAmount? = null,
     )
+
+    @Serializable
+    data class FilledAmount(
+        val numerator: Long,
+        val denominator: Long,
+        val notation: QuantityNotation,
+        val unit: AmountUnit?,
+    ) {
+        fun toAmountOrNull(): Amount? = Amount.ofOrNull(Quantity.of(numerator, denominator), notation, unit)
+
+        companion object {
+            fun of(amount: Amount) = FilledAmount(
+                numerator = amount.quantity.numerator,
+                denominator = amount.quantity.denominator,
+                notation = amount.notation,
+                unit = amount.unit,
+            )
+        }
+    }
 }
 
 sealed interface LeftoverRecipeEditKey {
