@@ -3,13 +3,10 @@ package com.example.recipedeck.usecase.shopping
 import com.example.recipedeck.domain.Outcome
 import com.example.recipedeck.domain.TransactionRunner
 import com.example.recipedeck.domain.TransactionRunnerFailure
-import com.example.recipedeck.domain.TransactionScope
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepository
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.SessionRecipeId
-import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.domain.shopping.ShoppingSession
-import com.example.recipedeck.domain.shopping.ShoppingSessionId
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepository
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
 
@@ -30,40 +27,31 @@ fun UndoAddingRecipesToShoppingSessionUseCase(
                 is Outcome.Success -> found.value ?: return@run UndoAddingRecipesToShoppingSessionResult.NoActiveSession
                 is Outcome.Failure -> rollback(found.error.toUndoResult())
             }
-            when (val removed = session.withoutRecipes(sessionRecipeIds.toSet())) {
-                ShoppingSession.RecipesRemoved.NotFound -> UndoAddingRecipesToShoppingSessionResult.SessionRecipeNoLongerExists
-                is ShoppingSession.RecipesRemoved.Remaining -> {
-                    clearPurchaseRecords(session.id, removed.removedSourceIds)
-                    updateSession { shoppingSessionRepository.save(removed.session) }
+            val removed = session.withoutRecipes(sessionRecipeIds.toSet())
+            val removedSourceIds = when (removed) {
+                ShoppingSession.RecipesRemoved.NotFound -> return@run UndoAddingRecipesToShoppingSessionResult.SessionRecipeNoLongerExists
+                is ShoppingSession.RecipesRemoved.Remaining -> removed.removedSourceIds
+                is ShoppingSession.RecipesRemoved.BecameEmpty -> removed.removedSourceIds
+            }
+            if (removedSourceIds.isNotEmpty()) {
+                when (val recorded = purchaseRecordRepository.record(session.id, removedSourceIds, isPurchased = false)) {
+                    is Outcome.Success -> Unit
+                    is Outcome.Failure -> rollback(recorded.error.toUndoResult())
                 }
-                is ShoppingSession.RecipesRemoved.BecameEmpty -> {
-                    clearPurchaseRecords(session.id, removed.removedSourceIds)
-                    updateSession { shoppingSessionRepository.delete(session.id) }
-                }
+            }
+            val updated = when (removed) {
+                is ShoppingSession.RecipesRemoved.Remaining -> shoppingSessionRepository.save(removed.session)
+                is ShoppingSession.RecipesRemoved.BecameEmpty -> shoppingSessionRepository.delete(session.id)
+            }
+            when (updated) {
+                is Outcome.Success -> UndoAddingRecipesToShoppingSessionResult.Undone
+                is Outcome.Failure -> rollback(updated.error.toUndoResult())
             }
         }
         return when (outcome) {
             is Outcome.Success -> outcome.value
             is Outcome.Failure -> outcome.error.toUndoResult()
         }
-    }
-
-    private suspend fun TransactionScope<UndoAddingRecipesToShoppingSessionResult>.clearPurchaseRecords(
-        sessionId: ShoppingSessionId,
-        sourceIds: Set<ShoppingListItemSourceId>,
-    ) {
-        if (sourceIds.isEmpty()) return
-        when (val recorded = purchaseRecordRepository.record(sessionId, sourceIds, isPurchased = false)) {
-            is Outcome.Success -> Unit
-            is Outcome.Failure -> rollback(recorded.error.toUndoResult())
-        }
-    }
-
-    private suspend fun TransactionScope<UndoAddingRecipesToShoppingSessionResult>.updateSession(
-        write: suspend () -> Outcome<Unit, ShoppingSessionRepositoryFailure>,
-    ): UndoAddingRecipesToShoppingSessionResult = when (val updated = write()) {
-        is Outcome.Success -> UndoAddingRecipesToShoppingSessionResult.Undone
-        is Outcome.Failure -> rollback(updated.error.toUndoResult())
     }
 
     private fun ShoppingSessionRepositoryFailure.toUndoResult(): UndoAddingRecipesToShoppingSessionResult = when (this) {
