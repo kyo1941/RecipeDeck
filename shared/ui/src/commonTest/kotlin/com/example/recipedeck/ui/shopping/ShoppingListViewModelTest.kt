@@ -16,6 +16,8 @@ import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedResu
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionResult
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -51,22 +53,30 @@ class ShoppingListViewModelTest {
     }
 
     private val undoableRecipeAdditions = UndoableRecipeAdditions()
-    private val undoneSessionRecipeIds = mutableListOf<SessionRecipeId>()
+    private val undoRequests = mutableListOf<List<SessionRecipeId>>()
 
     private fun shoppingListViewModel(
         observeShoppingList: ObserveShoppingListUseCase,
         markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase = MarkShoppingListItemPurchasedUseCase { _, _ ->
             MarkShoppingListItemPurchasedResult.Marked
         },
+        undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase = UndoAddingRecipesToShoppingSessionUseCase {
+            undoRequests += it
+            UndoAddingRecipesToShoppingSessionResult.Undone
+        },
     ) = ShoppingListViewModel(
         observeShoppingList = observeShoppingList,
         markShoppingListItemPurchased = markShoppingListItemPurchased,
-        undoAddingRecipe = { undoneSessionRecipeIds += it },
+        undoAddingRecipes = undoAddingRecipes,
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
 
     private fun TestScope.shownViewModel(
         vararg items: ShoppingListItem,
+        undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase = UndoAddingRecipesToShoppingSessionUseCase {
+            undoRequests += it
+            UndoAddingRecipesToShoppingSessionResult.Undone
+        },
         markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase = MarkShoppingListItemPurchasedUseCase { _, _ ->
             MarkShoppingListItemPurchasedResult.Marked
         },
@@ -74,6 +84,7 @@ class ShoppingListViewModelTest {
         val viewModel = shoppingListViewModel(
             observeShoppingList = { flowOf(ObserveShoppingListResult.Listed(persistentListOf(*items))) },
             markShoppingListItemPurchased = markShoppingListItemPurchased,
+            undoAddingRecipes = undoAddingRecipes,
         )
         subscribe(viewModel)
         return viewModel
@@ -573,7 +584,7 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 買い物リストから追加したら元に戻す対象にし元に戻すと追加した分を新しい方から外す() = runTest {
+    fun 買い物リストから追加したら元に戻す対象にし元に戻すと追加した分をまとめて渡す() = runTest {
         val viewModel = shownViewModel()
         val addition = UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-1"), SessionRecipeId("session-recipe-2")))
 
@@ -582,8 +593,34 @@ class ShoppingListViewModelTest {
 
         viewModel.undoAddition()
 
-        assertEquals(listOf(SessionRecipeId("session-recipe-2"), SessionRecipeId("session-recipe-1")), undoneSessionRecipeIds)
+        assertEquals(listOf(listOf(SessionRecipeId("session-recipe-1"), SessionRecipeId("session-recipe-2"))), undoRequests)
         assertNull(viewModel.undoTarget.value)
+    }
+
+    @Test
+    fun チェックの保存が終わってから元に戻すを実行する() = runTest {
+        val mark = HeldMarkShoppingListItemPurchased()
+        val viewModel = shownViewModel(negi(isPurchased = false), markShoppingListItemPurchased = mark)
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-1"))))
+
+        viewModel.togglePurchased(negiId)
+        viewModel.undoAddition()
+
+        assertEquals(emptyList(), undoRequests)
+        mark.finish(0)
+        assertEquals(listOf(listOf(SessionRecipeId("session-recipe-1"))), undoRequests)
+    }
+
+    @Test
+    fun 元に戻すのに失敗しても保存失敗の知らせは出さない() = runTest {
+        val viewModel = shownViewModel(
+            undoAddingRecipes = { UndoAddingRecipesToShoppingSessionResult.Unexpected(IllegalStateException()) },
+        )
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-1"))))
+
+        viewModel.undoAddition()
+
+        assertEquals(false, viewModel.showsPurchaseSaveFailure.value)
     }
 
     @Test
@@ -619,6 +656,6 @@ class ShoppingListViewModelTest {
         viewModel.undoAddition()
 
         assertNull(viewModel.undoTarget.value)
-        assertEquals(emptyList(), undoneSessionRecipeIds)
+        assertEquals(emptyList(), undoRequests)
     }
 }

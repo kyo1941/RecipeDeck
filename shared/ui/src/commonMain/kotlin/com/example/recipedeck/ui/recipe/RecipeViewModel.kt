@@ -11,7 +11,8 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.ui.shopping.UndoableRecipeAddition
 import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
-import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionResult
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,7 +33,7 @@ import kotlinx.coroutines.launch
 class RecipeViewModel(
     recipeId: RecipeId,
     observeRecipe: ObserveRecipeUseCase,
-    private val undoAddingRecipe: UndoAddingRecipeToShoppingSessionUseCase,
+    private val undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -69,7 +70,16 @@ class RecipeViewModel(
 
     fun undoAddition() {
         val sessionRecipeId = undoTarget.getAndUpdate { null } ?: return
-        viewModelScope.launch { undoAddingRecipe(sessionRecipeId) }
+        viewModelScope.launch {
+            when (val result = undoAddingRecipes(listOf(sessionRecipeId))) {
+                UndoAddingRecipesToShoppingSessionResult.Undone,
+                UndoAddingRecipesToShoppingSessionResult.NoActiveSession,
+                UndoAddingRecipesToShoppingSessionResult.SessionRecipeNoLongerExists,
+                -> Unit
+                is UndoAddingRecipesToShoppingSessionResult.Unexpected ->
+                    logger.e(result.cause) { "Session への Recipe の追加を元に戻せなかった" }
+            }
+        }
     }
 
     private companion object {

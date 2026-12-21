@@ -211,6 +211,61 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    fun Sessionを消すと進行中のSessionがなくなり監視もnullを流す() = runTestWithRecipeDeckDatabase { database ->
+        val repository = RoomShoppingSessionRepository(database)
+        val session = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        repository.save(session)
+        val values = observedValues(repository.observeActive())
+        assertEquals(Outcome.Success(session), values.receive())
+
+        assertEquals(Outcome.Success(Unit), repository.delete(session.id))
+
+        assertEquals(Outcome.Success(null), repository.findActive())
+        assertEquals(Outcome.Success(null), values.receive())
+        assertEquals(emptyList(), database.shoppingSessionDao().findRecipes(session.id.value))
+        assertEquals(emptyList(), database.shoppingSessionDao().findItems(session.id.value))
+        assertEquals(emptyList(), database.shoppingSessionDao().findIngredients(session.id.value))
+    }
+
+    @Test
+    fun Sessionを消しても別のSessionは残る() = runTestWithRecipeDeckDatabase { database ->
+        val repository = RoomShoppingSessionRepository(database)
+        val dao = database.shoppingSessionDao()
+        val completed = ShoppingSession.create(createdAt).withAddedMapoTofu().completedCopy("session-completed")
+        repository.save(completed)
+        val recipesBefore = dao.findRecipes("session-completed")
+        val itemsBefore = dao.findItems("session-completed")
+        val ingredientsBefore = dao.findIngredients("session-completed")
+        val active = ShoppingSession.create(createdAt).withAddedFriedRice()
+        repository.save(active)
+
+        assertEquals(Outcome.Success(Unit), repository.delete(active.id))
+
+        assertEquals(recipesBefore, dao.findRecipes("session-completed"))
+        assertEquals(itemsBefore, dao.findItems("session-completed"))
+        assertEquals(ingredientsBefore, dao.findIngredients("session-completed"))
+    }
+
+    @Test
+    fun 無いSessionを消しても失敗しない() = runTestWithRecipeDeckDatabase { database ->
+        assertEquals(Outcome.Success(Unit), RoomShoppingSessionRepository(database).delete(ShoppingSessionId("missing")))
+    }
+
+    @Test
+    fun 購入の記録が残っているSessionを消すと失敗しSessionの中身も残る() = runTestWithRecipeDeckDatabase { database ->
+        val repository = RoomShoppingSessionRepository(database)
+        val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
+        val session = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        repository.save(session)
+        val purchased = session.recipes.single().ingredients.map { it.id }.toSet()
+        purchaseRecordRepository.record(session.id, purchased, isPurchased = true)
+
+        assertIs<Outcome.Failure<ShoppingSessionRepositoryFailure.Unexpected>>(repository.delete(session.id))
+        assertEquals(Outcome.Success(session), repository.findActive())
+        assertEquals(Outcome.Success(purchased), purchaseRecordRepository.findPurchasedSourceIds(session.id))
+    }
+
+    @Test
     fun 正しい行を直接入れたSessionは読める() = runTestWithRecipeDeckDatabase { database ->
         saveStoredSession(database)
 

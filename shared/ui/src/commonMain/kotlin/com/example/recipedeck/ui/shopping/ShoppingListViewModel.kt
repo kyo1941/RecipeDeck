@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.shopping.SessionItemId
+import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
@@ -11,7 +12,8 @@ import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedResu
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
-import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionResult
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +39,7 @@ import kotlinx.coroutines.launch
 class ShoppingListViewModel(
     observeShoppingList: ObserveShoppingListUseCase,
     private val markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase,
-    private val undoAddingRecipe: UndoAddingRecipeToShoppingSessionUseCase,
+    private val undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -46,7 +48,8 @@ class ShoppingListViewModel(
         get() = purchasedBySourceId.value != null
 
     // CONFLATED にすると、別の品目を続けて押したときに前の品目の書き込みが捨てられるため。
-    private val purchaseRequests = Channel<PurchaseRequest>(Channel.UNLIMITED)
+    // チェックの保存と元に戻すを同じ列に並べ、新規 Session の削除とチェック保存が競合しないようにする。
+    private val sessionOperations = Channel<QueuedSessionOperation>(Channel.UNLIMITED)
     private val purchaseSaveFailureNotice = MutableStateFlow(PurchaseSaveFailureNotice.NOT_NEEDED)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,7 +79,12 @@ class ShoppingListViewModel(
 
     init {
         viewModelScope.launch {
-            for (request in purchaseRequests) record(request)
+            for (operation in sessionOperations) {
+                when (operation) {
+                    is QueuedSessionOperation.MarkItemPurchased -> record(operation)
+                    is QueuedSessionOperation.UndoRecipeAddition -> undo(operation.sessionRecipeIds)
+                }
+            }
         }
         viewModelScope.launch {
             undoableRecipeAdditions.added
@@ -95,7 +103,7 @@ class ShoppingListViewModel(
 
     fun undoAddition() {
         val target = _undoTarget.getAndUpdate { null } ?: return
-        viewModelScope.launch { target.sessionRecipeIds.asReversed().forEach { undoAddingRecipe(it) } }
+        sessionOperations.trySend(QueuedSessionOperation.UndoRecipeAddition(target.sessionRecipeIds))
     }
 
     fun retry() {
@@ -111,7 +119,7 @@ class ShoppingListViewModel(
 
     private fun markPurchased(item: ShoppingListItem, isPurchased: Boolean) {
         purchasedBySourceId.update { it.orEmpty() + item.sourcesToBuy.associate { source -> source.id to isPurchased } }
-        purchaseRequests.trySend(PurchaseRequest(item.sessionItemId, isPurchased))
+        sessionOperations.trySend(QueuedSessionOperation.MarkItemPurchased(item.sessionItemId, isPurchased))
     }
 
     private fun addPurchasesOfNewSources(items: ImmutableList<ShoppingListItem>) {
@@ -121,7 +129,7 @@ class ShoppingListViewModel(
         }
     }
 
-    private suspend fun record(request: PurchaseRequest) {
+    private suspend fun record(request: QueuedSessionOperation.MarkItemPurchased) {
         when (val result = markShoppingListItemPurchased(request.sessionItemId, request.isPurchased)) {
             MarkShoppingListItemPurchasedResult.Marked,
             MarkShoppingListItemPurchasedResult.NoActiveSession,
@@ -132,6 +140,17 @@ class ShoppingListViewModel(
                 logger.e(result.cause) { "購入済みを記録できなかった" }
                 purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.NOT_NEEDED) PurchaseSaveFailureNotice.SHOWING else it }
             }
+        }
+    }
+
+    private suspend fun undo(sessionRecipeIds: ImmutableList<SessionRecipeId>) {
+        when (val result = undoAddingRecipes(sessionRecipeIds)) {
+            UndoAddingRecipesToShoppingSessionResult.Undone,
+            UndoAddingRecipesToShoppingSessionResult.NoActiveSession,
+            UndoAddingRecipesToShoppingSessionResult.SessionRecipeNoLongerExists,
+            -> Unit
+            is UndoAddingRecipesToShoppingSessionResult.Unexpected ->
+                logger.e(result.cause) { "Session への Recipe の追加を元に戻せなかった" }
         }
     }
 
@@ -149,7 +168,10 @@ class ShoppingListViewModel(
     }
 }
 
-private data class PurchaseRequest(val sessionItemId: SessionItemId, val isPurchased: Boolean)
+private sealed interface QueuedSessionOperation {
+    data class MarkItemPurchased(val sessionItemId: SessionItemId, val isPurchased: Boolean) : QueuedSessionOperation
+    data class UndoRecipeAddition(val sessionRecipeIds: ImmutableList<SessionRecipeId>) : QueuedSessionOperation
+}
 
 private enum class PurchaseSaveFailureNotice { NOT_NEEDED, SHOWING, SHOWN }
 

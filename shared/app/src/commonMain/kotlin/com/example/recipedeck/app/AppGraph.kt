@@ -45,7 +45,7 @@ import com.example.recipedeck.usecase.shopping.GetPlannedShoppingListUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
 import com.example.recipedeck.usecase.shopping.PlanAddingRecipesToShoppingSessionUseCase
-import com.example.recipedeck.usecase.shopping.UndoAddingRecipeToShoppingSessionUseCase
+import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -165,8 +165,12 @@ interface AppGraph : ScreenViewModels {
         GetPlannedShoppingListUseCase(planAddingRecipesToShoppingSessionUseCase, purchaseRecordRepository)
 
     @Provides
-    fun provideUndoAddingRecipeToShoppingSessionUseCase(): UndoAddingRecipeToShoppingSessionUseCase =
-        UndoAddingRecipeToShoppingSessionUseCase()
+    fun provideUndoAddingRecipesToShoppingSessionUseCase(
+        shoppingSessionRepository: ShoppingSessionRepository,
+        purchaseRecordRepository: PurchaseRecordRepository,
+        transactionRunner: TransactionRunner,
+    ): UndoAddingRecipesToShoppingSessionUseCase =
+        UndoAddingRecipesToShoppingSessionUseCase(shoppingSessionRepository, purchaseRecordRepository, transactionRunner)
 
     @Provides
     fun provideFindSessionDuplicateCandidatesUseCase(
@@ -196,13 +200,13 @@ interface AppGraph : ScreenViewModels {
     @Provides
     fun provideRecipeViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
-        undoAddingRecipeToShoppingSessionUseCase: UndoAddingRecipeToShoppingSessionUseCase,
+        undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
         RecipeViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
-            undoAddingRecipe = undoAddingRecipeToShoppingSessionUseCase,
+            undoAddingRecipes = undoAddingRecipesToShoppingSessionUseCase,
             undoableRecipeAdditions = undoableRecipeAdditions,
         )
     }
@@ -270,12 +274,12 @@ interface AppGraph : ScreenViewModels {
     fun provideShoppingListViewModel(
         observeShoppingListUseCase: ObserveShoppingListUseCase,
         markShoppingListItemPurchasedUseCase: MarkShoppingListItemPurchasedUseCase,
-        undoAddingRecipeToShoppingSessionUseCase: UndoAddingRecipeToShoppingSessionUseCase,
+        undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): ShoppingListViewModel = ShoppingListViewModel(
         observeShoppingList = observeShoppingListUseCase,
         markShoppingListItemPurchased = markShoppingListItemPurchasedUseCase,
-        undoAddingRecipe = undoAddingRecipeToShoppingSessionUseCase,
+        undoAddingRecipes = undoAddingRecipesToShoppingSessionUseCase,
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
 

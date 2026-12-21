@@ -22,6 +22,9 @@ internal interface ShoppingSessionDao {
     @Query("DELETE FROM session_item WHERE session_id = :sessionId")
     suspend fun deleteItems(sessionId: String)
 
+    @Query("DELETE FROM shopping_session WHERE id = :sessionId")
+    suspend fun deleteSession(sessionId: String)
+
     @Insert
     suspend fun insertRecipes(recipes: List<SessionRecipeEntity>)
 
