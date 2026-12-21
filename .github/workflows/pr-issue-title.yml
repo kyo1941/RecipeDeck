@@ -1,0 +1,39 @@
+name: PR Issue Title
+
+on:
+  pull_request:
+    types: [opened, edited]
+
+jobs:
+  sync-title:
+    if: |
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'opened' || github.event.changes.body != null)
+
+    concurrency:
+      group: pr-issue-title-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout script
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+          fetch-depth: 1
+
+      - name: Sync issue prefix in PR title
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const path = require('node:path');
+            const { syncPullRequestTitle } = require(
+              path.join(process.env.GITHUB_WORKSPACE, '.github/scripts/pr-issue-title.js'),
+            );
+            await syncPullRequestTitle({ github, context });
