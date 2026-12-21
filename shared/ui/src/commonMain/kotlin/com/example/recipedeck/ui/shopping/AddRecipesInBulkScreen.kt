@@ -79,6 +79,7 @@ import com.example.recipedeck.ui.resources.recipe_cart_add_title
 import com.example.recipedeck.ui.resources.recipe_cart_edit
 import com.example.recipedeck.ui.resources.recipe_cart_empty
 import com.example.recipedeck.ui.resources.recipe_cart_includes_current_list
+import com.example.recipedeck.ui.resources.recipe_cart_ingredient
 import com.example.recipedeck.ui.resources.recipe_cart_place
 import com.example.recipedeck.ui.resources.recipe_cart_preview_failed
 import com.example.recipedeck.ui.resources.recipe_cart_remove
@@ -264,7 +265,7 @@ private fun ChoosableRecipeContent(choice: ChoosableRecipe, actions: AddRecipesI
     ListItem(
         headlineContent = { Text(choice.name) },
         supportingContent = {
-            TextButton(onClick = { actions.editChoosableRecipe(choice.id) }, enabled = !choice.isPlacing) {
+            TextButton(onClick = { actions.editChoosableRecipe(choice.id) }) {
                 Text(stringResource(Res.string.add_recipes_in_bulk_adjust))
             }
         },
@@ -432,9 +433,9 @@ private fun RecipeCartEntryContent(recipe: RecipeInCart, enabled: Boolean, actio
         supportingContent = {
             Column {
                 entry.ingredientsToBuy.forEach { ingredient ->
+                    val amount = ingredient.amount?.let { amountText(it) } ?: stringResource(Res.string.shopping_list_unspecified_amount)
                     Text(
-                        listOf(ingredient.name, ingredient.amount?.let { amountText(it) } ?: stringResource(Res.string.shopping_list_unspecified_amount))
-                            .joinToString(" "),
+                        stringResource(Res.string.recipe_cart_ingredient, ingredient.name, amount),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
