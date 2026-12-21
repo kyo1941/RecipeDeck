@@ -160,7 +160,11 @@ class ShoppingListViewModelTest {
     @Test
     fun 買い物項目を買い物リストの順に表示名と内訳を付けて状態にする() = runTest {
         val negiSource = recipeSource("negi-1", fraction(1, 2))
-        val items = persistentListOf(shoppingListItem("長ネギ", negiSource), shoppingListItem("豆腐"))
+        val items = persistentListOf(
+            shoppingListItem("長ネギ", negiSource, recipeSource("negi-excluded", fraction(1, 3), isExcluded = true)),
+            shoppingListItem("ごま油", recipeSource("oil-excluded", amount = null, isExcluded = true)),
+            shoppingListItem("豆腐", recipeSource("tofu-1", amount = null)),
+        )
         val viewModel = shoppingListViewModel(observeShoppingList = { flowOf(ObserveShoppingListResult.Listed(items)) })
         subscribe(viewModel)
 
@@ -268,7 +272,7 @@ class ShoppingListViewModelTest {
         viewModel.togglePurchased(negiId)
         assertEquals(false, viewModel.isNegiPurchased)
 
-        results.emit(listed(shoppingListItem("豆腐")))
+        results.emit(listed(shoppingListItem("豆腐", recipeSource("tofu-1", amount = null))))
         assertEquals(listOf("豆腐"), viewModel.uiState.value.itemNames)
     }
 
@@ -302,11 +306,10 @@ class ShoppingListViewModelTest {
         )
 
         assertEquals(listOf(true, false), viewModel.shown.items.map { it.isPurchased })
-        assertEquals(listOf(true, true), viewModel.shown.items.map { it.canMarkPurchased })
     }
 
     @Test
-    fun 内訳がすべて除外された買い物項目は購入済みで切り替えられない() = runTest {
+    fun 全品目の内訳がすべて除外されていれば進行中のSessionの空リストを表示する() = runTest {
         val viewModel = shownViewModel(
             shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isExcluded = true)),
             markShoppingListItemPurchased = { _, _ -> fail("買う内訳がない品目の書き込みが要求された") },
@@ -314,10 +317,7 @@ class ShoppingListViewModelTest {
 
         viewModel.togglePurchased(negiId)
 
-        val item = viewModel.shown.items.single()
-        assertEquals(true, item.isPurchased)
-        assertEquals(false, item.canMarkPurchased)
-        assertEquals(false, item.sources.single().isPurchased)
+        assertEquals(ShoppingListUiState.Shown(persistentListOf()), viewModel.uiState.value)
     }
 
     @Test
@@ -473,7 +473,7 @@ class ShoppingListViewModelTest {
 
         viewModel.togglePurchased(negiId)
         mark.finish(0, MarkShoppingListItemPurchasedResult.Unexpected(IllegalStateException()))
-        results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐"))
+        results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐", recipeSource("tofu-1", amount = null)))
 
         assertEquals(true, viewModel.isNegiPurchased)
     }
@@ -578,7 +578,7 @@ class ShoppingListViewModelTest {
 
         subscription.cancel()
         advanceTimeBy(5_001)
-        results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐"))
+        results.value = listed(negi(isPurchased = false), shoppingListItem("豆腐", recipeSource("tofu-1", amount = null)))
 
         assertEquals(listOf("長ネギ", "豆腐"), viewModel.uiState.value.itemNames)
     }

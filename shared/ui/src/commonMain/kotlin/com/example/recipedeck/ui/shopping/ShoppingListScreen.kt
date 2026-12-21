@@ -47,7 +47,6 @@ import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
 import com.example.recipedeck.ui.resources.navigation_shopping_list
 import com.example.recipedeck.ui.resources.shopping_list_add_recipe
 import com.example.recipedeck.ui.resources.shopping_list_amount_separator
-import com.example.recipedeck.ui.resources.shopping_list_excluded
 import com.example.recipedeck.ui.resources.shopping_list_load_failed
 import com.example.recipedeck.ui.resources.shopping_list_manual_addition
 import com.example.recipedeck.ui.resources.shopping_list_no_active_session
@@ -155,11 +154,10 @@ private fun ShoppingListItemContent(item: ShoppingListItemUiModel, onPurchasedTo
     ListItem(
         modifier = Modifier.toggleable(
             value = item.isPurchased,
-            enabled = item.canMarkPurchased,
             role = Role.Checkbox,
             onValueChange = { onPurchasedToggle() },
         ),
-        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null, enabled = item.canMarkPurchased) },
+        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null) },
         headlineContent = { Text(item.displayName) },
         supportingContent = {
             Column {
@@ -183,7 +181,6 @@ private fun sourceText(source: ShoppingListItemSource): String = when (source) {
         source.recipeName.value,
         stringResource(Res.string.shopping_list_times_multiplier, source.multiplier.text()),
         source.amount?.let { amountText(it) },
-        if (source.isExcluded) stringResource(Res.string.shopping_list_excluded) else null,
     ).joinToString(" ")
     is ShoppingListItemSource.Manual -> listOfNotNull(
         stringResource(Res.string.shopping_list_manual_addition),
@@ -191,14 +188,14 @@ private fun sourceText(source: ShoppingListItemSource): String = when (source) {
     ).joinToString(" ")
 }
 
-private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?, isExcluded: Boolean = false) =
+private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?) =
     ShoppingListItemSource.FromRecipe(
         id = ShoppingListItemSourceId(id),
         sessionRecipeId = SessionRecipeId("session-recipe-$recipeName"),
         recipeName = checkNotNull(NotBlankString.of(recipeName)) { "空白でない名前を渡している" },
         multiplier = checkNotNull(Multiplier.of(1)) { "1 は倍率になる" },
         amount = amount,
-        isExcluded = isExcluded,
+        isExcluded = false,
         isPurchased = false,
     )
 
@@ -221,15 +218,6 @@ private val previewItems = persistentListOf(
         combinedAmount = CombinedAmount.of(previewNegiSources),
         sources = previewNegiSources,
         isPurchased = false,
-        canMarkPurchased = true,
-    ),
-    ShoppingListItemUiModel(
-        sessionItemId = SessionItemId("tofu"),
-        displayName = "豆腐",
-        combinedAmount = CombinedAmount.of(emptyList()),
-        sources = persistentListOf(previewRecipeSource("tofu-1", "麻婆豆腐", previewAmount(1, 1, AmountUnit.PIECE), isExcluded = true)),
-        isPurchased = true,
-        canMarkPurchased = false,
     ),
     ShoppingListItemUiModel(
         sessionItemId = SessionItemId("salt"),
@@ -237,7 +225,6 @@ private val previewItems = persistentListOf(
         combinedAmount = CombinedAmount.of(previewSaltSources),
         sources = previewSaltSources,
         isPurchased = true,
-        canMarkPurchased = true,
     ),
 )
 
