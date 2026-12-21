@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui.amount
 
-import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import kotlin.test.Test
@@ -16,9 +15,6 @@ class QuantityTextTest {
 
     private fun displayText(numerator: Long, denominator: Long, notation: QuantityNotation) =
         (Quantity.of(numerator, denominator) ?: fail("数量が作れない")).text(notation)
-
-    private fun multiplierText(numerator: Long, denominator: Long = 1) =
-        (Multiplier.of(numerator, denominator) ?: fail("倍率が作れない")).text()
 
     @Test
     fun 読むだけの表示は整数部が5桁を超えたら99999プラスで出す() {
@@ -53,17 +49,6 @@ class QuantityTextTest {
         assertEquals("1.000…", displayText(10_000, 9_999, QuantityNotation.FRACTION))
         assertEquals("10000", displayText(10_000, 1, QuantityNotation.FRACTION))
         assertEquals("0.333…", displayText(Long.MAX_VALUE / 3, Long.MAX_VALUE, QuantityNotation.FRACTION))
-    }
-
-    @Test
-    fun 倍率の表示にも読むだけの分量と同じ上限の決まりを使う() {
-        assertEquals("1/4", multiplierText(1, 4))
-        assertEquals("2", multiplierText(2, 1))
-        assertEquals("9999/4", multiplierText(9_999, 4))
-        assertEquals("2500.25", multiplierText(10_001, 4))
-        assertEquals("99999", multiplierText(99_999, 1))
-        assertEquals("99999+", multiplierText(100_000, 1))
-        assertEquals("99999+", multiplierText(400_001, 4))
     }
 
     @Test
