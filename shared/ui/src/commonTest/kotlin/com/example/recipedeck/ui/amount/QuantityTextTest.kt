@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui.amount
 
+import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import kotlin.test.Test
@@ -12,6 +13,65 @@ import kotlin.test.fail
 class QuantityTextTest {
     private fun editableText(numerator: Long, denominator: Long, notation: QuantityNotation) =
         (Quantity.of(numerator, denominator) ?: fail("数量が作れない")).editableText(notation)
+
+    private fun displayText(numerator: Long, denominator: Long, notation: QuantityNotation) =
+        (Quantity.of(numerator, denominator) ?: fail("数量が作れない")).text(notation)
+
+    private fun multiplierText(numerator: Long, denominator: Long = 1) =
+        (Multiplier.of(numerator, denominator) ?: fail("倍率が作れない")).text()
+
+    @Test
+    fun 読むだけの表示は整数部が5桁を超えたら99999プラスで出す() {
+        assertEquals("99999", displayText(99_999, 1, QuantityNotation.DECIMAL))
+        assertEquals("99999", displayText(99_999, 1, QuantityNotation.FRACTION))
+        assertEquals("99999+", displayText(100_000, 1, QuantityNotation.DECIMAL))
+        assertEquals("99999+", displayText(100_000, 1, QuantityNotation.FRACTION))
+        assertEquals("99999.999", displayText(99_999_999, 1_000, QuantityNotation.DECIMAL))
+        assertEquals("99999.999…", displayText(999_999_999, 10_000, QuantityNotation.DECIMAL))
+        assertEquals("99999+", displayText(100_000_001, 1_000, QuantityNotation.DECIMAL))
+        assertEquals("99999+", displayText(Long.MAX_VALUE, 1, QuantityNotation.DECIMAL))
+    }
+
+    @Test
+    fun 読むだけの小数表示は小数点以下3桁で打ち切り続きがあれば末尾の0を残して三点リーダを付ける() {
+        assertEquals("0.5", displayText(1, 2, QuantityNotation.DECIMAL))
+        assertEquals("0.125", displayText(1, 8, QuantityNotation.DECIMAL))
+        assertEquals("0.062…", displayText(1, 16, QuantityNotation.DECIMAL))
+        assertEquals("1.200…", displayText(12_001, 10_000, QuantityNotation.DECIMAL))
+        assertEquals("1.000…", displayText(10_001, 10_000, QuantityNotation.DECIMAL))
+        assertEquals("0.000…", displayText(1, 10_000, QuantityNotation.DECIMAL))
+    }
+
+    @Test
+    fun 読むだけの表示は割り切れない小数や分数を4桁以内なら分数で出し超えたら10進で丸める() {
+        assertEquals("4/3", displayText(4, 3, QuantityNotation.DECIMAL))
+        assertEquals("9999/9998", displayText(9_999, 9_998, QuantityNotation.FRACTION))
+        assertEquals("9999/9997", displayText(9_999, 9_997, QuantityNotation.DECIMAL))
+        assertEquals("3333.333…", displayText(10_000, 3, QuantityNotation.DECIMAL))
+        assertEquals("3333.333…", displayText(10_000, 3, QuantityNotation.FRACTION))
+        assertEquals("0.000…", displayText(1, 10_000, QuantityNotation.FRACTION))
+        assertEquals("1.000…", displayText(10_000, 9_999, QuantityNotation.FRACTION))
+        assertEquals("10000", displayText(10_000, 1, QuantityNotation.FRACTION))
+        assertEquals("0.333…", displayText(Long.MAX_VALUE / 3, Long.MAX_VALUE, QuantityNotation.FRACTION))
+    }
+
+    @Test
+    fun 倍率の表示にも読むだけの分量と同じ上限の決まりを使う() {
+        assertEquals("1/4", multiplierText(1, 4))
+        assertEquals("2", multiplierText(2, 1))
+        assertEquals("9999/4", multiplierText(9_999, 4))
+        assertEquals("2500.25", multiplierText(10_001, 4))
+        assertEquals("99999", multiplierText(99_999, 1))
+        assertEquals("99999+", multiplierText(100_000, 1))
+        assertEquals("99999+", multiplierText(400_001, 4))
+    }
+
+    @Test
+    fun 欄に出す分量は読むだけの表示の丸めを受けず正確な文字を出す() {
+        assertEquals("100000", editableText(100_000, 1, QuantityNotation.DECIMAL))
+        assertEquals("1/10000", editableText(1, 10_000, QuantityNotation.FRACTION))
+        assertEquals("1/16", editableText(1, 16, QuantityNotation.DECIMAL))
+    }
 
     @Test
     fun 欄に出す分量は打てる桁に収まる形を小数から順に選びどちらも収まらなければ小数で出す() {
