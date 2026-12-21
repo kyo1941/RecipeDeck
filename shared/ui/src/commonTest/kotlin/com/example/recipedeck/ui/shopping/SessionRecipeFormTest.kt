@@ -70,7 +70,7 @@ class SessionRecipeFormTest {
     fun 打ちかけの分数や単位だけを確定すると分量なしになり開き直した欄は空で再入力できる() {
         val initial = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM))
         val key = initial.recipeIngredients.single().key
-        val unfinished = initial.withRecipeIngredientChanged(key) { it.withQuantity(TextFieldValue("120/")) }
+        val unfinished = initial.withRecipeIngredientChanged(key) { it.withQuantity(TextFieldValue("/120")) }
 
         val confirmed = unfinished.toCartEntry(recipeId, multiplier(1))
         val reopened = SessionRecipeForm.of(confirmed)
@@ -94,6 +94,7 @@ class SessionRecipeFormTest {
             "1." to "1",
             "2/4" to "1/2",
             "4/2" to "2/1",
+            "120/" to "120",
             "0" to "",
             "3/0" to "",
         )
@@ -185,9 +186,9 @@ class SessionRecipeFormTest {
             .withExtraIngredientAdded()
         val keys = form.extraIngredients.rows.map { it.key }
         val edited = form
-            .withExtraIngredientChanged(keys[0]) { it.withQuantity(TextFieldValue("120/")).withUnit(AmountUnit.GRAM) }
+            .withExtraIngredientChanged(keys[0]) { it.withQuantity(TextFieldValue("/120")).withUnit(AmountUnit.GRAM) }
             .withExtraIngredientChanged(keys[1]) { it.withName("   ").withUnit(AmountUnit.PIECE) }
-            .withExtraIngredientChanged(keys[2]) { it.withName(" 生姜 ").withQuantity(TextFieldValue("120/")).withUnit(AmountUnit.GRAM) }
+            .withExtraIngredientChanged(keys[2]) { it.withName(" 生姜 ").withQuantity(TextFieldValue("/120")).withUnit(AmountUnit.GRAM) }
             .withExtraIngredientChanged(keys[3]) { it.withItemSelected(greenOnion).withQuantity(TextFieldValue("1/2")).withUnit(AmountUnit.PIECE) }
             // keys[4] は空行のまま
 

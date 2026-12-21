@@ -310,7 +310,7 @@ class AddRecipesInBulkViewModelTest {
         viewModel.openCart()
 
         viewModel.editCartEntry(mapoTofu.recipe.id)
-        viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("120/"))
+        viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("/120"))
         viewModel.editorActions.save()
 
         val entry = viewModel.entryOf(mapoTofu)

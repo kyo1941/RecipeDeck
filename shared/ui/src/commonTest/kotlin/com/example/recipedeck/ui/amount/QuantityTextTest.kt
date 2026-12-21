@@ -4,6 +4,7 @@ import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.fail
 
 class QuantityTextTest {
@@ -21,5 +22,28 @@ class QuantityTextTest {
     @Test
     fun 分数で入れた分量は分母が1でも分数で出す() {
         assertEquals("2/1", editableText(2, 1, QuantityNotation.FRACTION))
+    }
+
+    @Test
+    fun 末尾がスラッシュの正の整数は整数を打ったときと同じ数量と入力形式で読む() {
+        for ((typed, integer) in listOf("120/" to "120", "1/" to "1", "012/" to "12", "9999/" to "9999")) {
+            assertEquals(Quantity.of(integer.toLong()), quantityOrNull(typed), typed)
+            assertEquals(notationOf(integer), notationOf(typed), typed)
+        }
+    }
+
+    @Test
+    fun 分母まで打った分数は分数のまま読む() {
+        assertEquals(Quantity.of(1, 3), quantityOrNull("1/3"))
+        assertEquals(QuantityNotation.FRACTION, notationOf("1/3"))
+        assertEquals(Quantity.of(120), quantityOrNull("120/1"))
+        assertEquals(QuantityNotation.FRACTION, notationOf("120/1"))
+    }
+
+    @Test
+    fun 値が決まらない形とゼロと打てない形は数量なしとして読む() {
+        for (typed in listOf("", ".", "/", "0/", "0000/", "/120", "120/0", "0/3", "1.5/", "1//", "12345/")) {
+            assertNull(quantityOrNull(typed), typed)
+        }
     }
 }
