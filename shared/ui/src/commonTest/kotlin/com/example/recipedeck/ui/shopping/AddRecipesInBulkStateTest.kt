@@ -213,17 +213,22 @@ class AddRecipesInBulkStateTest {
     }
 
     @Test
-    fun 入れている途中のRecipeは入れ終えるまで調整を始めない() {
+    fun 入れている途中のRecipeはカートの1件からは調整を始めないが選ぶ一覧の行からは始められる() {
         val choosing = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(mapoTofu, misoSoup)).placementStarted(mapoTofu))
         val cart = choosing.cartOpened()
 
-        assertNull(choosing.choosableRecipeEditingStarted(mapoTofu))
         assertFalse(cart.canEditCartEntry(mapoTofu))
         assertEquals(cart, cart.cartEntryEditingStarted(mapoTofu))
         assertTrue(cart.canEditCartEntry(misoSoup))
-        assertNotNull(choosing.choosableRecipeEditingStarted(misoSoup))
         assertIs<AddRecipesInBulkPage.Editing.CartEntry>(cart.cartEntryEditingStarted(misoSoup).page)
         assertIs<AddRecipesInBulkPage.Editing.CartEntry>(cart.placementFinished(mapoTofu, foundOf(mapoTofu)).cartEntryEditingStarted(mapoTofu).page)
+
+        val editingWhilePlacing = assertNotNull(choosing.choosableRecipeEditingStarted(mapoTofu))
+            .editorLoadFinished(mapoTofu, foundOf(mapoTofu))
+            .placementFinished(mapoTofu, foundOf(mapoTofu))
+        val finished = assertNotNull(editingWhilePlacing.editingFinished())
+
+        assertEquals(multiplier(3), finished.contents.entries.first { it.recipeId == mapoTofu }.appliedMultiplier)
     }
 
     @Test

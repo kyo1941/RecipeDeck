@@ -71,7 +71,7 @@ data class AddRecipesInBulkState(
     }
 
     fun choosableRecipeEditingStarted(recipeId: RecipeId): AddRecipesInBulkState? =
-        if (page is AddRecipesInBulkPage.Choosing && !isPlacing(recipeId)) {
+        if (page is AddRecipesInBulkPage.Choosing) {
             copy(page = AddRecipesInBulkPage.Editing.ChoosableRecipe(recipeId, AddRecipesInBulkEditorLoad.Loading))
         } else {
             null

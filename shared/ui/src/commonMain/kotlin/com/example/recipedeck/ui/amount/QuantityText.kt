@@ -6,14 +6,25 @@ import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 
-internal fun Quantity.text(notation: QuantityNotation): String = when (notation) {
-    QuantityNotation.FRACTION -> fractionText()
-    QuantityNotation.DECIMAL -> decimalTextOrNull() ?: fractionText()
-}
+internal fun Quantity.text(notation: QuantityNotation): String =
+    formatDisplayRational(numerator, denominator, notation)
 
 internal fun Quantity.editableText(notation: QuantityNotation): String {
-    val text = text(notation)
+    val text = exactText(notation)
     return listOf(text, fractionText()).find(::isAcceptableQuantityText) ?: text
+}
+
+internal fun formatDisplayRational(numerator: Long, denominator: Long, notation: QuantityNotation): String =
+    if (shouldDisplayAsFraction(numerator, denominator, notation)) {
+        "$numerator/$denominator"
+    } else {
+        formatDisplayDecimal(numerator, denominator)
+    }
+
+private fun shouldDisplayAsFraction(numerator: Long, denominator: Long, notation: QuantityNotation): Boolean {
+    if (denominator == 1L) return false
+    if (!isWithinFractionDisplayDigits(numerator, denominator)) return false
+    return notation == QuantityNotation.FRACTION || !isTerminatingDecimal(denominator)
 }
 
 internal fun Amount?.editableQuantityText(): String =
@@ -139,6 +150,60 @@ private fun powerOfTenOrNull(exponent: Int): Long? {
         result *= 10
     }
     return result
+}
+
+private const val MAX_DISPLAY_INTEGER = 99_999L
+private const val MAX_DISPLAY_FRACTION_PART = 9_999L
+private const val DISPLAY_DECIMAL_PLACES = 3
+
+private fun Quantity.exactText(notation: QuantityNotation): String = when (notation) {
+    QuantityNotation.FRACTION -> fractionText()
+    QuantityNotation.DECIMAL -> decimalTextOrNull() ?: fractionText()
+}
+
+private fun isWithinFractionDisplayDigits(numerator: Long, denominator: Long): Boolean =
+    numerator <= MAX_DISPLAY_FRACTION_PART && denominator <= MAX_DISPLAY_FRACTION_PART
+
+private fun isTerminatingDecimal(denominator: Long): Boolean {
+    var d = denominator
+    while (d % 2L == 0L) d /= 2L
+    while (d % 5L == 0L) d /= 5L
+    return d == 1L
+}
+
+private fun formatDisplayDecimal(numerator: Long, denominator: Long): String {
+    val integerPart = numerator / denominator
+    if (integerPart > MAX_DISPLAY_INTEGER) return "${MAX_DISPLAY_INTEGER}+"
+    var remainder = numerator % denominator
+    if (remainder == 0L) return "$integerPart"
+
+    val digits = StringBuilder(DISPLAY_DECIMAL_PLACES)
+    repeat(DISPLAY_DECIMAL_PLACES) {
+        val (digit, nextRemainder) = nextDecimalDigit(remainder, denominator)
+        digits.append(digit)
+        remainder = nextRemainder
+    }
+    return if (remainder != 0L) {
+        "$integerPart.$digits…"
+    } else {
+        "$integerPart.${digits.toString().trimEnd('0')}"
+    }
+}
+
+/** remainder * 10 は分母が大きいときに Long をあふれるため、10 回の加算と減算で商と余りを求める。 */
+private fun nextDecimalDigit(remainder: Long, denominator: Long): Pair<Int, Long> {
+    var digit = 0
+    var acc = 0L
+    repeat(10) {
+        val room = denominator - remainder
+        if (acc >= room) {
+            acc -= room
+            digit++
+        } else {
+            acc += remainder
+        }
+    }
+    return digit to acc
 }
 
 private fun String.withoutUnusedFractionSlash(): String = removeSuffix("/")
