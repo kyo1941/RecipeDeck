@@ -1,9 +1,17 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.ui.text.input.TextFieldValue
 import com.example.recipedeck.domain.NotBlankString
+import com.example.recipedeck.domain.amount.Amount
+import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
+import com.example.recipedeck.domain.amount.Quantity
+import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.item.Item
+import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -20,12 +28,21 @@ import kotlin.test.fail
 class AddRecipesInBulkStateTest {
     private val mapoTofu = RecipeId("recipe-mapo-tofu")
     private val misoSoup = RecipeId("recipe-miso-soup")
+    private val tofu = Item(ItemId("item-tofu"), NotBlankString.of("豆腐") ?: fail("空白になっている"))
 
+    private fun quantity(numerator: Long, denominator: Long = 1): Quantity = Quantity.of(numerator, denominator) ?: fail("数量が作れない")
     private fun multiplier(numerator: Long, denominator: Long = 1): Multiplier = Multiplier.of(numerator, denominator) ?: fail("倍率が作れない")
 
-    private fun foundOf(recipeId: RecipeId): ObserveRecipeResult.Found {
-        val recipe = Recipe(recipeId, NotBlankString.of(recipeId.value) ?: fail("空白になっている"), RecipeStatus.READY, photoRef = null, memo = null, persistentListOf())
-        return ObserveRecipeResult.Found(recipe, persistentListOf())
+    private fun foundOf(recipeId: RecipeId, vararg ingredients: ObserveRecipeResult.Found.Ingredient): ObserveRecipeResult.Found {
+        val recipe = Recipe(
+            recipeId,
+            NotBlankString.of(recipeId.value) ?: fail("空白になっている"),
+            RecipeStatus.READY,
+            photoRef = null,
+            memo = null,
+            persistentListOf(*ingredients.map { RecipeIngredient(it.item.id, it.amount) }.toTypedArray()),
+        )
+        return ObserveRecipeResult.Found(recipe, persistentListOf(*ingredients))
     }
 
     private val AddRecipesInBulkState.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
@@ -264,17 +281,83 @@ class AddRecipesInBulkStateTest {
     fun カートの1件の調整は入れた分量から始め終えるとその1件を差し替えてカートに戻る() {
         val editing = cartPage.cartEntryEditingStarted(mapoTofu)
         val cartEntryPage = assertIs<AddRecipesInBulkPage.Editing.CartEntry>(editing.page)
-        val editedForm = cartEntryPage.editor.form.withExtraIngredientAdded()
+        val addedForm = cartEntryPage.editor.form.withExtraIngredientAdded()
+        val extraKey = addedForm.extraIngredients.rows.single().key
+        val editedForm = addedForm.withExtraIngredientChanged(extraKey) { it.withName("長ねぎ").withQuantity(TextFieldValue("1")) }
         val edited = editing.withEditorChanged { it.withFormChanged { editedForm } }
 
         val finished = assertNotNull(edited.editingFinished())
 
-        assertEquals(cartPage.contents.entries.first().form, cartEntryPage.editor.form)
+        assertEquals(SessionRecipeForm.of(cartPage.contents.entries.first()), cartEntryPage.editor.form)
         assertEquals(editing, editing.withEditorMultiplierSelected(multiplier(2)))
         assertEquals(AddRecipesInBulkPage.Cart(), editing.editingCloseRequested().page)
         assertTrue(assertIs<AddRecipesInBulkPage.Editing.CartEntry>(edited.editingCloseRequested().page).editor.isConfirmingDiscard)
         assertEquals(AddRecipesInBulkPage.Cart(), finished.page)
-        assertEquals(editedForm, finished.contents.entries.first().form)
+        assertEquals(
+            listOf(
+                RecipeCartEntry.ExtraIngredient(
+                    RecipeCartEntry.ExtraItem.Typed(NotBlankString.of("長ねぎ") ?: fail("空白になっている")),
+                    Amount(quantity(1), QuantityNotation.DECIMAL, unit = null),
+                ),
+            ),
+            finished.contents.entries.first().extraIngredients,
+        )
         assertEquals(AddRecipesInBulkStatus.InProgress(editing), editing.closeRequested())
+    }
+
+    @Test
+    fun カートの編集で打ちかけの分数を確定すると分量なしになり開き直すと空欄で再入力できる() {
+        val found = foundOf(
+            mapoTofu,
+            ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
+        )
+        val cart = assertNotNull(AddRecipesInBulkState().placementStarted(mapoTofu)).placementFinished(mapoTofu, found).cartOpened()
+
+        val editing = cart.cartEntryEditingStarted(mapoTofu)
+        val tofuKey = assertIs<AddRecipesInBulkPage.Editing.CartEntry>(editing.page).editor.form.recipeIngredients.single().key
+        val finished = assertNotNull(
+            editing.withEditorChanged { editor ->
+                editor.withFormChanged { form -> form.withRecipeIngredientChanged(tofuKey) { it.withQuantity(TextFieldValue("120/")) } }
+            }.editingFinished(),
+        )
+
+        val entry = finished.contents.entries.single()
+        assertNull(entry.recipeIngredients.single().amount)
+        assertEquals(listOf(RecipeCartIngredient("豆腐", amount = null)), entry.ingredientsToBuy)
+
+        val reopened = finished.cartEntryEditingStarted(mapoTofu)
+        val reopenedRow = assertIs<AddRecipesInBulkPage.Editing.CartEntry>(reopened.page).editor.form.recipeIngredients.single()
+        assertEquals("", reopenedRow.quantity.text)
+        assertNull(reopenedRow.unit)
+
+        val reentered = assertNotNull(
+            reopened.withEditorChanged { editor ->
+                editor.withFormChanged { form ->
+                    form.withRecipeIngredientChanged(reopenedRow.key) { it.withQuantity(TextFieldValue("3")).withUnit(AmountUnit.PIECE) }
+                }
+            }.editingFinished(),
+        )
+        assertEquals(
+            Amount(quantity(3), QuantityNotation.DECIMAL, AmountUnit.PIECE),
+            reentered.contents.entries.single().recipeIngredients.single().amount,
+        )
+    }
+
+    @Test
+    fun カートの編集で名前が空の今回だけの材料を確定して開き直すとその行は残らない() {
+        val editing = cartPage.cartEntryEditingStarted(mapoTofu)
+        val finished = assertNotNull(
+            editing.withEditorChanged { editor ->
+                editor.withFormChanged { form ->
+                    val added = form.withExtraIngredientAdded()
+                    val key = added.extraIngredients.rows.single().key
+                    added.withExtraIngredientChanged(key) { it.withQuantity(TextFieldValue("120/")).withUnit(AmountUnit.GRAM) }
+                }
+            }.editingFinished(),
+        )
+
+        val reopened = finished.cartEntryEditingStarted(mapoTofu)
+        assertTrue(finished.contents.entries.first { it.recipeId == mapoTofu }.extraIngredients.isEmpty())
+        assertTrue(assertIs<AddRecipesInBulkPage.Editing.CartEntry>(reopened.page).editor.form.extraIngredients.rows.isEmpty())
     }
 }

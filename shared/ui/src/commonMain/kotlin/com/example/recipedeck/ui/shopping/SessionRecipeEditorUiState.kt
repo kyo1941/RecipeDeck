@@ -80,7 +80,7 @@ data class SessionRecipeEditorUiState(
     /** 保存しないので、名前がなく分量がある材料は、保存の結果を待たずにここで弾き、その欄を示す。 */
     fun completed(): SessionRecipeEditorOutcome = when {
         saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
-        form.toInputs().any { it.ingredient.requiresDisplayName } -> SessionRecipeEditorOutcome.Continue(copy(isSaveRequested = true))
+        form.extraIngredients.toInputs().any { it.requiresDisplayName } -> SessionRecipeEditorOutcome.Continue(copy(isSaveRequested = true))
         else -> SessionRecipeEditorOutcome.Finish
     }
 

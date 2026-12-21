@@ -230,13 +230,13 @@ class AddRecipesInBulkViewModel(
 
     private inner class EditorActions : SessionRecipeEditorActions {
         override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) =
-            updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withQuantity(quantity) } }
+            updateRecipeIngredient(key) { it.withQuantity(quantity) }
 
         override fun insertRecipeIngredientFractionSlash(key: Long) =
-            updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withFractionSlash() } }
+            updateRecipeIngredient(key) { it.withFractionSlash() }
 
         override fun changeRecipeIngredientUnit(key: Long, unit: AmountUnit?) =
-            updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withUnit(unit) } }
+            updateRecipeIngredient(key) { it.withUnit(unit) }
 
         override fun changeExcluded(key: Long, isExcluded: Boolean) = updateRecipeIngredient(key) { it.withExcluded(isExcluded) }
 

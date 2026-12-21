@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui.shopping
 
-import androidx.compose.ui.text.input.TextFieldValue
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
@@ -19,6 +18,7 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -34,116 +34,137 @@ class RecipeCartContentsTest {
     private val mapoTofuId = RecipeId("recipe-mapo-tofu")
     private val misoSoupId = RecipeId("recipe-miso-soup")
 
-    private fun mapoTofu() = mapoTofuOf(
+    private fun mapoTofu(appliedMultiplier: Multiplier = multiplier(1)) = mapoTofuOf(
+        appliedMultiplier,
         ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
         ObserveRecipeResult.Found.Ingredient(pork, Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM)),
     )
 
-    private fun tofuTwice() = mapoTofuOf(
+    private fun tofuTwice(appliedMultiplier: Multiplier = multiplier(1)) = mapoTofuOf(
+        appliedMultiplier,
         ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
         ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(3), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
     )
 
-    private fun mapoTofuOf(vararg ingredients: ObserveRecipeResult.Found.Ingredient): SessionRecipeForm {
-        val recipe = Recipe(mapoTofuId, notBlank("麻婆豆腐"), RecipeStatus.READY, photoRef = null, memo = null, persistentListOf(*ingredients.map { RecipeIngredient(it.item.id, it.amount) }.toTypedArray()))
-        return SessionRecipeForm.of(ObserveRecipeResult.Found(recipe, persistentListOf(*ingredients)))
+    private fun mapoTofuOf(appliedMultiplier: Multiplier, vararg ingredients: ObserveRecipeResult.Found.Ingredient): RecipeCartEntry {
+        val recipe = Recipe(
+            mapoTofuId,
+            notBlank("麻婆豆腐"),
+            RecipeStatus.READY,
+            photoRef = null,
+            memo = null,
+            persistentListOf(*ingredients.map { RecipeIngredient(it.item.id, it.amount) }.toTypedArray()),
+        )
+        return assertNotNull(RecipeCartEntry.of(ObserveRecipeResult.Found(recipe, persistentListOf(*ingredients)), appliedMultiplier))
     }
 
-    private fun misoSoup(): SessionRecipeForm {
+    private fun misoSoup(appliedMultiplier: Multiplier = multiplier(1)): RecipeCartEntry {
         val recipe = Recipe(misoSoupId, notBlank("味噌汁"), RecipeStatus.READY, photoRef = null, memo = null, persistentListOf())
-        return SessionRecipeForm.of(ObserveRecipeResult.Found(recipe, persistentListOf()))
+        return assertNotNull(RecipeCartEntry.of(ObserveRecipeResult.Found(recipe, persistentListOf()), appliedMultiplier))
     }
 
-    private fun SessionRecipeForm.withRow(index: Int, transform: (RecipeIngredientForm) -> RecipeIngredientForm) =
-        withRecipeIngredientChanged(recipeIngredients[index].key, transform)
+    private fun RecipeCartEntry.withRow(index: Int, transform: (RecipeCartEntry.RecipeIngredient) -> RecipeCartEntry.RecipeIngredient) =
+        copy(recipeIngredients = recipeIngredients.mapIndexed { current, row -> if (current == index) transform(row) else row }.toImmutableList())
 
-    private fun SessionRecipeForm.withExtra(name: String, quantity: String): SessionRecipeForm {
-        val added = withExtraIngredientAdded()
-        return added.withExtraIngredientChanged(added.extraIngredients.rows.last().key) { it.withName(name).withQuantity(TextFieldValue(quantity)) }
-    }
+    private fun RecipeCartEntry.withExtra(name: String, amount: Amount? = null): RecipeCartEntry =
+        copy(extraIngredients = (extraIngredients + RecipeCartEntry.ExtraIngredient(RecipeCartEntry.ExtraItem.Typed(notBlank(name)), amount)).toImmutableList())
 
-    private fun tofuInput(quantity: Quantity, unit: AmountUnit = AmountUnit.PIECE) =
+    private fun tofuInput(quantity: Quantity?, unit: AmountUnit? = AmountUnit.PIECE) =
         SessionIngredientInput(IngredientInput(ItemInput.Selected(tofu.id), quantity, QuantityNotation.DECIMAL, unit), isExcluded = false)
 
     private fun porkInput(quantity: Quantity, isExcluded: Boolean = false) =
         SessionIngredientInput(IngredientInput(ItemInput.Selected(pork.id), quantity, QuantityNotation.FRACTION, AmountUnit.GRAM), isExcluded)
 
-    private fun RecipeCartContents.placedAfterMultiplying(recipeId: RecipeId, form: SessionRecipeForm, multiplier: Multiplier) =
-        placed(RecipeCartEntry(recipeId, multiplier, assertNotNull(form.multipliedBy(multiplier))))
-
-    private fun RecipeCartContents.inputsOf(recipeId: RecipeId) = entries.single { it.recipeId == recipeId }.form.toInputs()
+    private fun RecipeCartContents.inputsOf(recipeId: RecipeId) = entries.single { it.recipeId == recipeId }.toShoppingListAdditionInput().ingredients
 
     @Test
     fun 初めて入れる1件は掛けた後の分量のまま末尾に持つ() {
-        val contents = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(2)))
+        val contents = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(2))))
 
         assertEquals(listOf(tofuInput(quantity(2)), porkInput(quantity(1))), contents.inputsOf(mapoTofuId))
     }
 
     @Test
     fun 同じRecipeを入れ直すと1件に足し込み倍率も足す() {
-        val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(1)))
+        val once = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(1))))
 
-        val twice = assertNotNull(once.placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(3)))
+        val twice = assertNotNull(once.placed(mapoTofu(multiplier(3))))
 
         val entry = twice.entries.single()
         assertEquals(multiplier(4), entry.appliedMultiplier)
-        assertEquals(listOf(tofuInput(quantity(4)), porkInput(quantity(2))), entry.form.toInputs())
+        assertEquals(listOf(tofuInput(quantity(4)), porkInput(quantity(2))), entry.toShoppingListAdditionInput().ingredients)
     }
 
     @Test
     fun 足し込むときは両方で不要にした材料だけを不要のままにし片方だけなら不要にしていない方の分量を使う() {
-        val excluded = mapoTofu().withRow(1) { it.withExcluded(true) }
-        val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, excluded, multiplier(1)))
+        val excluded = mapoTofu(multiplier(1)).withRow(1) { it.copy(isExcluded = true) }
+        val once = assertNotNull(RecipeCartContents().placed(excluded))
 
-        assertEquals(porkInput(quantity(1), isExcluded = true), once.placedAfterMultiplying(mapoTofuId, excluded, multiplier(1))?.inputsOf(mapoTofuId)?.last())
-        assertEquals(porkInput(quantity(3, 2)), once.placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(3))?.inputsOf(mapoTofuId)?.last())
+        assertEquals(porkInput(quantity(1), isExcluded = true), once.placed(excluded)?.inputsOf(mapoTofuId)?.last())
+        assertEquals(porkInput(quantity(3, 2)), once.placed(mapoTofu(multiplier(3)))?.inputsOf(mapoTofuId)?.last())
     }
 
     @Test
     fun 単位が違う材料は足し込まずに別の行として並べる() {
-        val inGrams = mapoTofu().withRow(0) { it.withIngredientChanged { ingredient -> ingredient.withUnit(AmountUnit.GRAM) } }
-        val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, inGrams, multiplier(1)))
+        val inGrams = mapoTofu(multiplier(1)).withRow(0) { it.copy(amount = it.amount?.copy(unit = AmountUnit.GRAM)) }
+        val once = assertNotNull(RecipeCartContents().placed(inGrams))
 
-        val twice = assertNotNull(once.placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(1)))
+        val twice = assertNotNull(once.placed(mapoTofu(multiplier(1))))
 
         assertEquals(listOf(tofuInput(quantity(1), AmountUnit.GRAM), porkInput(quantity(1)), tofuInput(quantity(1))), twice.inputsOf(mapoTofuId))
     }
 
     @Test
     fun 単位が違って別の行になった材料も次に同じ単位で入れたら足し込む() {
-        val inGrams = mapoTofu().withRow(0) { it.withIngredientChanged { ingredient -> ingredient.withUnit(AmountUnit.GRAM) } }
-        val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, inGrams, multiplier(1)))
+        val inGrams = mapoTofu(multiplier(1)).withRow(0) { it.copy(amount = it.amount?.copy(unit = AmountUnit.GRAM)) }
+        val once = assertNotNull(RecipeCartContents().placed(inGrams))
 
-        val fourTimes = (1..3).fold(once) { contents, _ -> assertNotNull(contents.placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(1))) }
+        val fourTimes = (1..3).fold(once) { contents, _ -> assertNotNull(contents.placed(mapoTofu(multiplier(1)))) }
 
         assertEquals(listOf(tofuInput(quantity(1), AmountUnit.GRAM), porkInput(quantity(2)), tofuInput(quantity(3))), fourTimes.inputsOf(mapoTofuId))
     }
 
     @Test
-    fun Recipeの中で同じ材料が2行あるときは行ごとに足し込む() {
-        val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, tofuTwice(), multiplier(1)))
+    fun 分量なしの材料どうしは1行にまとめ片方だけ分量があれば別の行として並べる() {
+        val withoutTofuAmount = mapoTofu(multiplier(1)).withRow(0) { it.copy(amount = null) }
+        val once = assertNotNull(RecipeCartContents().placed(withoutTofuAmount))
 
-        val twice = assertNotNull(once.placedAfterMultiplying(mapoTofuId, tofuTwice(), multiplier(1)))
+        val bothUnspecified = assertNotNull(once.placed(withoutTofuAmount))
+        val mixed = assertNotNull(once.placed(mapoTofu(multiplier(1))))
+
+        assertEquals(listOf(tofuInput(quantity = null, unit = null), porkInput(quantity(1))), bothUnspecified.inputsOf(mapoTofuId))
+        assertEquals(
+            listOf(tofuInput(quantity = null, unit = null), porkInput(quantity(1)), tofuInput(quantity(1))),
+            mixed.inputsOf(mapoTofuId),
+        )
+    }
+
+    @Test
+    fun Recipeの中で同じ材料が2行あるときは行ごとに足し込む() {
+        val once = assertNotNull(RecipeCartContents().placed(tofuTwice(multiplier(1))))
+
+        val twice = assertNotNull(once.placed(tofuTwice(multiplier(1))))
 
         assertEquals(listOf(tofuInput(quantity(2)), tofuInput(quantity(6))), twice.inputsOf(mapoTofuId))
     }
 
     @Test
     fun Recipeの中で同じ材料が2行あり片方の単位が違えば足せる行にまとめる() {
-        val secondInGrams = tofuTwice().withRow(1) { it.withIngredientChanged { ingredient -> ingredient.withUnit(AmountUnit.GRAM) } }
-        val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, secondInGrams, multiplier(1)))
+        val secondInGrams = tofuTwice(multiplier(1)).withRow(1) { it.copy(amount = it.amount?.copy(unit = AmountUnit.GRAM)) }
+        val once = assertNotNull(RecipeCartContents().placed(secondInGrams))
 
-        val twice = assertNotNull(once.placedAfterMultiplying(mapoTofuId, tofuTwice(), multiplier(1)))
+        val twice = assertNotNull(once.placed(tofuTwice(multiplier(1))))
 
         assertEquals(listOf(tofuInput(quantity(5)), tofuInput(quantity(3), AmountUnit.GRAM)), twice.inputsOf(mapoTofuId))
     }
 
     @Test
     fun 今回だけ足す材料は倍率を掛けずに後ろに続ける() {
-        val once = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, mapoTofu().withExtra("長ねぎ", "1"), multiplier(2)))
+        val one = Amount(quantity(1), QuantityNotation.DECIMAL, unit = null)
+        val two = Amount(quantity(2), QuantityNotation.DECIMAL, unit = null)
+        val once = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(2)).withExtra("長ねぎ", one)))
 
-        val twice = assertNotNull(once.placedAfterMultiplying(mapoTofuId, mapoTofu().withExtra("生姜", "2"), multiplier(1)))
+        val twice = assertNotNull(once.placed(mapoTofu(multiplier(1)).withExtra("生姜", two)))
 
         assertEquals(listOf("長ねぎ", "生姜"), twice.inputsOf(mapoTofuId).drop(2).map { (it.ingredient.item as ItemInput.Typed).text })
         assertEquals(listOf(quantity(1), quantity(2)), twice.inputsOf(mapoTofuId).drop(2).map { it.ingredient.quantity })
@@ -151,17 +172,17 @@ class RecipeCartContentsTest {
 
     @Test
     fun 差し替えると前の中身に足さずに渡した入力をそのまま持つ() {
-        val placed = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(1)))
-        val edited = placed.entries.single().form.withRow(0) { it.withIngredientChanged { ingredient -> ingredient.withQuantity(TextFieldValue("5")) } }
+        val placed = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(1))))
+        val edited = placed.entries.single().withRow(0) { it.copy(amount = Amount(quantity(5), QuantityNotation.DECIMAL, AmountUnit.PIECE)) }
 
-        val replaced = placed.replaced(placed.entries.single().copy(form = edited))
+        val replaced = placed.replaced(edited)
 
         assertEquals(listOf(tofuInput(quantity(5)), porkInput(quantity(1, 2))), replaced.inputsOf(mapoTofuId))
     }
 
     @Test
     fun 外した1件は元の位置に戻せる() {
-        val contents = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(1))?.placedAfterMultiplying(misoSoupId, misoSoup(), multiplier(1)))
+        val contents = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(1)))?.placed(misoSoup(multiplier(1))))
         val removal = assertNotNull(contents.removalOf(mapoTofuId))
 
         val removed = contents.removed(removal)
@@ -172,9 +193,9 @@ class RecipeCartContentsTest {
 
     @Test
     fun 外した後に入れ直したRecipeを元に戻すと足し込んで1件のまま元の位置に戻す() {
-        val contents = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(1))?.placedAfterMultiplying(misoSoupId, misoSoup(), multiplier(1)))
+        val contents = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(1)))?.placed(misoSoup(multiplier(1))))
         val removal = assertNotNull(contents.removalOf(mapoTofuId))
-        val placedAgain = assertNotNull(contents.removed(removal).placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(2)))
+        val placedAgain = assertNotNull(contents.removed(removal).placed(mapoTofu(multiplier(2))))
 
         val restored = placedAgain.restored(removal)
 
@@ -184,17 +205,19 @@ class RecipeCartContentsTest {
     }
 
     @Test
-    fun 買う材料には今回は不要の材料と名前のない今回だけの材料を含めない() {
-        val form = mapoTofu().withRow(1) { it.withExcluded(true) }.withExtra("長ねぎ", "1").withExtra(" ", "2")
+    fun 買う材料には今回は不要の材料を含めない() {
+        val entry = mapoTofu(multiplier(1))
+            .withRow(1) { it.copy(isExcluded = true) }
+            .withExtra("長ねぎ", Amount(quantity(1), QuantityNotation.DECIMAL, unit = null))
 
-        val entry = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, form, multiplier(1))).entries.single()
+        val placed = assertNotNull(RecipeCartContents().placed(entry)).entries.single()
 
-        assertEquals(listOf("豆腐", "長ねぎ"), entry.ingredientsToBuy.map { it.name })
+        assertEquals(listOf("豆腐", "長ねぎ"), placed.ingredientsToBuy.map { it.name })
     }
 
     @Test
     fun 追加に渡すときはカートの1件ごとに倍率と掛けた後の分量を渡す() {
-        val contents = assertNotNull(RecipeCartContents().placedAfterMultiplying(mapoTofuId, mapoTofu(), multiplier(2)))
+        val contents = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(2))))
 
         assertEquals(
             listOf(RecipeAdditionInput(mapoTofuId, multiplier(2), listOf(tofuInput(quantity(2)), porkInput(quantity(1))))),

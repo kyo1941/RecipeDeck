@@ -1,15 +1,16 @@
 package com.example.recipedeck.ui.recipe
 
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeStatus
-import com.example.recipedeck.ui.amount.isAcceptableQuantityText
+import com.example.recipedeck.ui.amount.editableText
 import com.example.recipedeck.ui.amount.notationOf
 import com.example.recipedeck.ui.amount.quantityOrNull
-import com.example.recipedeck.ui.amount.editableText
+import com.example.recipedeck.ui.amount.withFractionSlashInserted
+import com.example.recipedeck.ui.amount.withQuantityInput
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -74,11 +75,6 @@ data class IngredientListForm private constructor(
 
     fun removed(key: Long): IngredientListForm = copy(rows = rows.filterNot { it.key == key }.toImmutableList())
 
-    fun appended(other: IngredientListForm): IngredientListForm = copy(
-        rows = (rows + other.rows.mapIndexed { index, row -> row.copy(key = nextKey + index) }).toImmutableList(),
-        nextKey = nextKey + other.rows.size,
-    )
-
     fun updated(key: Long, transform: (IngredientForm) -> IngredientForm): IngredientListForm =
         copy(rows = rows.map { if (it.key == key) it.copy(ingredient = transform(it.ingredient)) else it }.toImmutableList())
 
@@ -105,19 +101,9 @@ data class IngredientForm(
 
     fun withItemSelected(item: Item): IngredientForm = copy(name = item.displayName.value, selectedItemId = item.id)
 
-    fun withQuantity(quantity: TextFieldValue): IngredientForm {
-        val accepted = quantity.text.filter { it in QUANTITY_CHARACTERS }
-        return when {
-            !isAcceptableQuantityText(accepted) -> this
-            accepted == quantity.text -> copy(quantity = quantity)
-            else -> copy(quantity = TextFieldValue(accepted, TextRange(accepted.length)))
-        }
-    }
+    fun withQuantity(quantity: TextFieldValue): IngredientForm = copy(quantity = this.quantity.withQuantityInput(quantity))
 
-    fun withFractionSlash(): IngredientForm {
-        val inserted = quantity.text.replaceRange(quantity.selection.min, quantity.selection.max, "/")
-        return if (isAcceptableQuantityText(inserted)) copy(quantity = TextFieldValue(inserted, TextRange(quantity.selection.min + 1))) else this
-    }
+    fun withFractionSlash(): IngredientForm = copy(quantity = quantity.withFractionSlashInserted())
 
     fun withUnit(unit: AmountUnit?): IngredientForm = copy(unit = unit)
 
@@ -139,16 +125,16 @@ data class IngredientForm(
         name == other.name && selectedItemId == other.selectedItemId && quantity.text == other.quantity.text && unit == other.unit
 
     companion object {
-        private const val QUANTITY_CHARACTERS = "0123456789./"
-
         fun empty() = IngredientForm(name = "", selectedItemId = null, quantity = TextFieldValue(""), unit = null)
 
-        fun of(found: ObserveRecipeResult.Found.Ingredient) = IngredientForm(
-            name = found.item.displayName.value,
-            selectedItemId = found.item.id,
-            quantity = TextFieldValue(found.amount?.let { it.quantity.editableText(it.notation) }.orEmpty()),
-            unit = found.amount?.unit,
+        fun of(item: Item, amount: Amount?) = IngredientForm(
+            name = item.displayName.value,
+            selectedItemId = item.id,
+            quantity = TextFieldValue(amount?.let { it.quantity.editableText(it.notation) }.orEmpty()),
+            unit = amount?.unit,
         )
+
+        fun of(found: ObserveRecipeResult.Found.Ingredient) = of(found.item, found.amount)
 
         fun of(leftover: LeftoverRecipeEdit.Ingredient) = IngredientForm(
             name = leftover.name,

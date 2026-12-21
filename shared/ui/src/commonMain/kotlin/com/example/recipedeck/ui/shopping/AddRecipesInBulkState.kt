@@ -40,7 +40,9 @@ data class AddRecipesInBulkState(
         if (page !is AddRecipesInBulkPage.Choosing || isPlacing(recipeId)) null else copy(placingRecipeIds = (placingRecipeIds + recipeId).toImmutableSet())
 
     fun placementFinished(recipeId: RecipeId, result: ObserveRecipeResult): AddRecipesInBulkState {
-        val placed = (result as? ObserveRecipeResult.Found)?.let { contentsWithPlaced(recipeId, SessionRecipeForm.of(it), multiplierToApplyOf(recipeId)) }
+        val placed = (result as? ObserveRecipeResult.Found)?.let { found ->
+            RecipeCartEntry.of(found, multiplierToApplyOf(recipeId))?.let(contents::placed)
+        }
         return copy(contents = placed ?: contents, placingRecipeIds = (placingRecipeIds - recipeId).toImmutableSet())
     }
 
@@ -78,7 +80,7 @@ data class AddRecipesInBulkState(
     fun cartEntryEditingStarted(recipeId: RecipeId): AddRecipesInBulkState {
         if (!canEditCartEntry(recipeId)) return this
         val entry = contents.entries.find { it.recipeId == recipeId } ?: return this
-        val editor = SessionRecipeEditorUiState.startingWith(entry.form)
+        val editor = SessionRecipeEditorUiState.startingWith(SessionRecipeForm.of(entry))
         return copy(page = AddRecipesInBulkPage.Editing.CartEntry(recipeId, editor))
     }
 
@@ -124,7 +126,8 @@ data class AddRecipesInBulkState(
             when (val outcome = loaded.editor.completed()) {
                 is SessionRecipeEditorOutcome.Continue -> copy(page = editingPage.copy(load = loaded.copy(editor = outcome.editor)))
                 SessionRecipeEditorOutcome.Finish -> {
-                    val placed = contentsWithPlaced(editingPage.recipeId, loaded.editor.form, loaded.multiplier.multiplierToApply) ?: return null
+                    val entry = loaded.editor.form.toMultipliedCartEntry(editingPage.recipeId, loaded.multiplier.multiplierToApply) ?: return null
+                    val placed = contents.placed(entry) ?: return null
                     copy(contents = placed, page = AddRecipesInBulkPage.Choosing())
                 }
             }
@@ -133,7 +136,8 @@ data class AddRecipesInBulkState(
             is SessionRecipeEditorOutcome.Continue -> copy(page = editingPage.copy(editor = outcome.editor))
             SessionRecipeEditorOutcome.Finish -> {
                 val entry = contents.entries.find { it.recipeId == editingPage.recipeId } ?: return editingCancelled()
-                copy(contents = contents.replaced(entry.copy(form = editingPage.editor.form)), page = AddRecipesInBulkPage.Cart())
+                val updated = editingPage.editor.form.toCartEntry(entry.recipeId, entry.appliedMultiplier)
+                copy(contents = contents.replaced(updated), page = AddRecipesInBulkPage.Cart())
             }
         }
         is AddRecipesInBulkPage.Choosing, is AddRecipesInBulkPage.Cart -> this
@@ -208,11 +212,6 @@ data class AddRecipesInBulkState(
     private val isSaving: Boolean get() = (page as? AddRecipesInBulkPage.Cart)?.saveStatus == SaveStatus.Saving
 
     private val isPlacingAnyRecipe: Boolean get() = placingRecipeIds.isNotEmpty()
-
-    private fun contentsWithPlaced(recipeId: RecipeId, form: SessionRecipeForm, multiplierToApply: Multiplier): RecipeCartContents? {
-        val multiplied = form.multipliedBy(multiplierToApply) ?: return null
-        return contents.placed(RecipeCartEntry(recipeId, appliedMultiplier = multiplierToApply, form = multiplied))
-    }
 
     private fun withMultiplierChosen(recipeId: RecipeId, multiplier: Multiplier?): AddRecipesInBulkState {
         if (multiplier == null) return this
