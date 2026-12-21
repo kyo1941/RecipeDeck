@@ -14,18 +14,17 @@ internal fun Quantity.editableText(notation: QuantityNotation): String {
     return listOf(text, fractionText()).find(::isAcceptableQuantityText) ?: text
 }
 
-internal fun formatDisplayRational(numerator: Long, denominator: Long, notation: QuantityNotation): String {
-    if (denominator == 1L) return formatDisplayInteger(numerator)
-    return when (notation) {
-        QuantityNotation.FRACTION ->
-            if (isWithinFractionDisplayDigits(numerator, denominator)) "$numerator/$denominator" else formatDisplayDecimal(numerator, denominator)
-        QuantityNotation.DECIMAL -> when {
-            isTerminatingDecimal(denominator) -> formatDisplayDecimal(numerator, denominator)
-            isWithinFractionDisplayDigits(numerator, denominator) -> "$numerator/$denominator"
-            else -> formatDisplayDecimal(numerator, denominator)
-        }
+internal fun formatDisplayRational(numerator: Long, denominator: Long, notation: QuantityNotation): String =
+    if (shouldDisplayAsFraction(numerator, denominator, notation)) {
+        "$numerator/$denominator"
+    } else {
+        formatDisplayDecimal(numerator, denominator)
     }
-}
+
+private fun shouldDisplayAsFraction(numerator: Long, denominator: Long, notation: QuantityNotation): Boolean =
+    denominator > 1L &&
+        (notation == QuantityNotation.FRACTION || !isTerminatingDecimal(denominator)) &&
+        isWithinFractionDisplayDigits(numerator, denominator)
 
 internal fun Amount?.editableQuantityText(): String =
     this?.let { it.quantity.editableText(it.notation) }.orEmpty()
@@ -161,9 +160,6 @@ private fun Quantity.exactText(notation: QuantityNotation): String = when (notat
     QuantityNotation.DECIMAL -> decimalTextOrNull() ?: fractionText()
 }
 
-private fun formatDisplayInteger(value: Long): String =
-    if (value > MAX_DISPLAY_INTEGER) "${MAX_DISPLAY_INTEGER}+" else "$value"
-
 private fun isWithinFractionDisplayDigits(numerator: Long, denominator: Long): Boolean =
     numerator <= MAX_DISPLAY_FRACTION_PART && denominator <= MAX_DISPLAY_FRACTION_PART
 
@@ -193,7 +189,7 @@ private fun formatDisplayDecimal(numerator: Long, denominator: Long): String {
     }
 }
 
-// remainder * 10 は分母が大きいときに Long をあふれるため、10 回の加算と減算で商と余りを求める。
+/** remainder * 10 は分母が大きいときに Long をあふれるため、10 回の加算と減算で商と余りを求める。 */
 private fun nextDecimalDigit(remainder: Long, denominator: Long): Pair<Int, Long> {
     var digit = 0
     var acc = 0L
