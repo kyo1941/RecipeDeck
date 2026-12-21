@@ -51,7 +51,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -170,7 +169,10 @@ class AddRecipesInBulkViewModelTest {
         get() = assertIs<AddRecipesInBulkPage.Cart>(state.page).lastRemoved
 
     private val AddRecipesInBulkViewModel.editor: SessionRecipeEditorUiState
-        get() = assertNotNull(assertIs<AddRecipesInBulkPage.Editing>(state.page).editor)
+        get() = when (val page = assertIs<AddRecipesInBulkPage.Editing>(state.page)) {
+            is AddRecipesInBulkPage.Editing.ChoosableRecipe -> assertIs<AddRecipesInBulkEditorLoad.Loaded>(page.load).editor
+            is AddRecipesInBulkPage.Editing.CartEntry -> page.editor
+        }
 
     private val AddRecipesInBulkViewModel.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
         get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(state.page).load)

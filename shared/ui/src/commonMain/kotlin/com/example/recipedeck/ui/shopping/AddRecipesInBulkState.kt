@@ -245,13 +245,10 @@ sealed interface AddRecipesInBulkPage {
 
     sealed interface Editing : AddRecipesInBulkPage {
         val recipeId: RecipeId
-        val editor: SessionRecipeEditorUiState?
 
-        data class ChoosableRecipe(override val recipeId: RecipeId, val load: AddRecipesInBulkEditorLoad) : Editing {
-            override val editor: SessionRecipeEditorUiState? get() = (load as? AddRecipesInBulkEditorLoad.Loaded)?.editor
-        }
+        data class ChoosableRecipe(override val recipeId: RecipeId, val load: AddRecipesInBulkEditorLoad) : Editing
 
-        data class CartEntry(override val recipeId: RecipeId, override val editor: SessionRecipeEditorUiState) : Editing
+        data class CartEntry(override val recipeId: RecipeId, val editor: SessionRecipeEditorUiState) : Editing
     }
 }
 
