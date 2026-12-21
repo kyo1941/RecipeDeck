@@ -87,6 +87,16 @@ class RoomShoppingSessionRepository(private val database: RecipeDeckDatabase) : 
             }
         }
 
+    override suspend fun delete(id: ShoppingSessionId): Outcome<Unit, ShoppingSessionRepositoryFailure> =
+        outcomeOf(ShoppingSessionRepositoryFailure::Unexpected) {
+            val sessionId = id.value
+            database.withWriteTransaction {
+                dao.deleteRecipes(sessionId)
+                dao.deleteItems(sessionId)
+                dao.deleteSession(sessionId)
+            }
+        }
+
     override suspend fun findActive(): Outcome<ShoppingSession?, ShoppingSessionRepositoryFailure> =
         outcomeOf(ShoppingSessionRepositoryFailure::Unexpected) { readActive() }
 

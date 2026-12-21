@@ -52,6 +52,37 @@ data class ShoppingSession private constructor(
 
     data class RecipeAdded(val session: ShoppingSession, val sessionRecipeId: SessionRecipeId)
 
+    fun withoutRecipes(sessionRecipeIds: Set<SessionRecipeId>): RecipesRemoved {
+        val recipesById = recipes.associateBy { it.id }
+        if (!recipesById.keys.containsAll(sessionRecipeIds)) return RecipesRemoved.NotFound
+
+        val removedSourceIds = sessionRecipeIds
+            .flatMap { id -> recipesById.getValue(id).ingredients.map { it.id } }
+            .toSet()
+        val remainingRecipes = recipes.filterNot { it.id in sessionRecipeIds }.toImmutableList()
+        val referencedItemIds = remainingRecipes.flatMap { recipe -> recipe.ingredients.map { it.sessionItemId } }.toSet()
+        val remainingItems = items.filter { it.id in referencedItemIds || it.manualAddition != null }.toImmutableList()
+        return if (remainingRecipes.isEmpty() && remainingItems.isEmpty()) {
+            RecipesRemoved.BecameEmpty(removedSourceIds)
+        } else {
+            RecipesRemoved.Remaining(
+                session = copy(recipes = remainingRecipes, items = remainingItems),
+                removedSourceIds = removedSourceIds,
+            )
+        }
+    }
+
+    sealed interface RecipesRemoved {
+        data class Remaining(
+            val session: ShoppingSession,
+            val removedSourceIds: Set<ShoppingListItemSourceId>,
+        ) : RecipesRemoved
+
+        data class BecameEmpty(val removedSourceIds: Set<ShoppingListItemSourceId>) : RecipesRemoved
+
+        data object NotFound : RecipesRemoved
+    }
+
     fun toShoppingList(purchasedSourceIds: Set<ShoppingListItemSourceId>): ImmutableList<ShoppingListItem> {
         val recipeSources = recipes
             .flatMap { recipe ->
