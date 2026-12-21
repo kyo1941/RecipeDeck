@@ -111,7 +111,7 @@ class AddRecipeToShoppingSessionViewModelTest {
         get() = editing.editor
 
     private val AddRecipeToShoppingSessionViewModel.quantityTexts: List<String>
-        get() = editor.form.recipeIngredients.map { it.ingredient.quantity.text }
+        get() = editor.form.recipeIngredients.map { it.quantity.text }
 
     private fun AddRecipeToShoppingSessionViewModel.addExtra(): Long {
         addExtraIngredient()
@@ -123,9 +123,9 @@ class AddRecipeToShoppingSessionViewModelTest {
         val viewModel = viewModel()
 
         val form = viewModel.editor.form
-        assertEquals("麻婆豆腐", form.recipeName)
+        assertEquals("麻婆豆腐", form.recipeName.value)
         assertEquals(multiplier(1), viewModel.editing.multiplier.multiplierToApply)
-        assertEquals(listOf("豆腐", "豚ひき肉"), form.recipeIngredients.map { it.ingredient.name })
+        assertEquals(listOf("豆腐", "豚ひき肉"), form.recipeIngredients.map { it.item.displayName.value })
         assertEquals(listOf("1", "1/2"), viewModel.quantityTexts)
         assertTrue(form.extraIngredients.rows.isEmpty())
     }
@@ -304,6 +304,6 @@ class AddRecipeToShoppingSessionViewModelTest {
 
         viewModel.retry()
 
-        assertEquals("麻婆豆腐", viewModel.editor.form.recipeName)
+        assertEquals("麻婆豆腐", viewModel.editor.form.recipeName.value)
     }
 }

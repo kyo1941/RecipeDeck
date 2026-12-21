@@ -211,7 +211,7 @@ internal fun SessionRecipeEditorForm(
         }
         item {
             Text(
-                editor.form.recipeName,
+                editor.form.recipeName.value,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
@@ -331,13 +331,13 @@ private fun RecipeIngredientRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(row.ingredient.name, modifier = Modifier.weight(1f))
+            Text(row.item.displayName.value, modifier = Modifier.weight(1f))
             Text(stringResource(Res.string.session_recipe_editor_excluded))
             Checkbox(checked = row.isExcluded, onCheckedChange = null, enabled = isEditable)
         }
         IngredientAmountFields(
-            quantity = row.ingredient.quantity,
-            unit = row.ingredient.unit,
+            quantity = row.quantity,
+            unit = row.unit,
             isQuantityFocused = isQuantityFocused,
             isEditable = isEditable,
             onQuantityFocusChange = onQuantityFocusChange,

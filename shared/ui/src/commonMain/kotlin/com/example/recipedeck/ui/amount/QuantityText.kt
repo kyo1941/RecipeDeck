@@ -1,5 +1,8 @@
 package com.example.recipedeck.ui.amount
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 
@@ -20,9 +23,28 @@ internal fun Quantity.editableText(notation: QuantityNotation): String = when (n
     }
 }
 
+internal fun Amount?.editableQuantityText(): String =
+    this?.let { it.quantity.editableText(it.notation) }.orEmpty()
+
+private const val QUANTITY_CHARACTERS = "0123456789./"
+
 private val acceptableQuantityText = Regex("""[0-9]{0,4}(\.[0-9]{0,3})?|[0-9]{0,4}/[0-9]{0,4}""")
 
 internal fun isAcceptableQuantityText(text: String): Boolean = acceptableQuantityText.matches(text)
+
+internal fun TextFieldValue.withQuantityInput(next: TextFieldValue): TextFieldValue {
+    val accepted = next.text.filter { it in QUANTITY_CHARACTERS }
+    return when {
+        !isAcceptableQuantityText(accepted) -> this
+        accepted == next.text -> next
+        else -> TextFieldValue(accepted, TextRange(accepted.length))
+    }
+}
+
+internal fun TextFieldValue.withFractionSlashInserted(): TextFieldValue {
+    val inserted = text.replaceRange(selection.min, selection.max, "/")
+    return if (isAcceptableQuantityText(inserted)) TextFieldValue(inserted, TextRange(selection.min + 1)) else this
+}
 
 internal fun notationOf(text: String): QuantityNotation =
     if ('/' in text) QuantityNotation.FRACTION else QuantityNotation.DECIMAL

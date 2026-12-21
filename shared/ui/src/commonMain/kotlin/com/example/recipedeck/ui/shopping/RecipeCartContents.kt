@@ -1,10 +1,16 @@
 package com.example.recipedeck.ui.shopping
 
+import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.usecase.ingredient.IngredientInput
+import com.example.recipedeck.usecase.ingredient.ItemInput
+import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
+import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -37,24 +43,90 @@ data class RecipeCartContents(val entries: ImmutableList<RecipeCartEntry> = pers
     }
 
     fun toShoppingListAdditionInputs(): List<RecipeAdditionInput> =
-        entries.map { RecipeAdditionInput(it.recipeId, it.appliedMultiplier, it.form.toInputs()) }
+        entries.map { it.toShoppingListAdditionInput() }
 }
 
-data class RecipeCartEntry(val recipeId: RecipeId, val appliedMultiplier: Multiplier, val form: SessionRecipeForm) {
+data class RecipeCartEntry(
+    val recipeId: RecipeId,
+    val recipeName: NotBlankString,
+    val appliedMultiplier: Multiplier,
+    val recipeIngredients: ImmutableList<RecipeIngredient>,
+    val extraIngredients: ImmutableList<ExtraIngredient> = persistentListOf(),
+) {
+    data class RecipeIngredient(
+        val item: Item,
+        val amount: Amount?,
+        val isExcluded: Boolean,
+    ) {
+        fun toInput(): SessionIngredientInput =
+            SessionIngredientInput(ingredientInputOf(ItemInput.Selected(item.id), amount), isExcluded)
+    }
+
+    data class ExtraIngredient(
+        val item: ExtraItem,
+        val amount: Amount?,
+    ) {
+        val displayName: NotBlankString
+            get() = when (item) {
+                is ExtraItem.Selected -> item.item.displayName
+                is ExtraItem.Typed -> item.displayName
+            }
+
+        fun toInput(): SessionIngredientInput {
+            val itemInput = when (item) {
+                is ExtraItem.Selected -> ItemInput.Selected(item.item.id)
+                is ExtraItem.Typed -> ItemInput.Typed(item.displayName.value)
+            }
+            return SessionIngredientInput(ingredientInputOf(itemInput, amount), isExcluded = false)
+        }
+    }
+
+    sealed interface ExtraItem {
+        data class Selected(val item: Item) : ExtraItem
+        data class Typed(val displayName: NotBlankString) : ExtraItem
+    }
+
     val ingredientsToBuy: ImmutableList<RecipeCartIngredient>
         get() {
-            val fromRecipe = form.recipeIngredients
+            val fromRecipe = recipeIngredients
                 .filterNot { it.isExcluded }
-                .map { RecipeCartIngredient(it.ingredient.name, it.toInput().ingredient.amount) }
-            val extra = form.extraIngredients.rows.mapNotNull { row ->
-                row.ingredient.name.trim().takeIf { it.isNotEmpty() }?.let { RecipeCartIngredient(it, row.ingredient.toInput().amount) }
-            }
+                .map { RecipeCartIngredient(it.item.displayName.value, it.amount) }
+            val extra = extraIngredients
+                .map { RecipeCartIngredient(it.displayName.value, it.amount) }
             return (fromRecipe + extra).toImmutableList()
         }
 
     fun mergedWith(other: RecipeCartEntry): RecipeCartEntry? {
         val multiplier = appliedMultiplier.plus(other.appliedMultiplier) ?: return null
-        return copy(appliedMultiplier = multiplier, form = form.mergedWith(other.form))
+        val mergedIngredients = other.recipeIngredients.withIndex().fold(recipeIngredients.toList()) { rows, (index, row) ->
+            rows.withMerged(row, preferredIndex = index)
+        }.toImmutableList()
+        return copy(
+            appliedMultiplier = multiplier,
+            recipeIngredients = mergedIngredients,
+            extraIngredients = (extraIngredients + other.extraIngredients).toImmutableList(),
+        )
+    }
+
+    fun toShoppingListAdditionInput(): RecipeAdditionInput = RecipeAdditionInput(
+        recipeId = recipeId,
+        multiplier = appliedMultiplier,
+        ingredients = recipeIngredients.map { it.toInput() } + extraIngredients.map { it.toInput() },
+    )
+
+    companion object {
+        fun of(found: ObserveRecipeResult.Found, multiplierToApply: Multiplier): RecipeCartEntry? {
+            val ingredients = found.ingredients.map { ingredient ->
+                val amount = ingredient.amount?.let { it.times(multiplierToApply) ?: return null }
+                RecipeIngredient(ingredient.item, amount, isExcluded = false)
+            }.toImmutableList()
+            return RecipeCartEntry(
+                recipeId = found.recipe.id,
+                recipeName = found.recipe.name,
+                appliedMultiplier = multiplierToApply,
+                recipeIngredients = ingredients,
+            )
+        }
     }
 }
 
@@ -62,27 +134,37 @@ data class RecipeCartIngredient(val name: String, val amount: Amount?)
 
 data class RemovedRecipeCartEntry(val entry: RecipeCartEntry, val index: Int)
 
-private fun SessionRecipeForm.mergedWith(other: SessionRecipeForm): SessionRecipeForm = copy(
-    recipeIngredients = other.recipeIngredients.fold(recipeIngredients.toList()) { rows, row -> rows.withMerged(row) }.toImmutableList(),
-    extraIngredients = extraIngredients.appended(other.extraIngredients),
+internal fun Amount.times(multiplier: Multiplier): Amount? =
+    quantity.times(multiplier)?.let { copy(quantity = it) }
+
+internal fun ingredientInputOf(item: ItemInput, amount: Amount?) = IngredientInput(
+    item = item,
+    quantity = amount?.quantity,
+    notation = amount?.notation ?: QuantityNotation.DECIMAL,
+    unit = amount?.unit,
 )
 
-private fun List<RecipeIngredientForm>.withMerged(other: RecipeIngredientForm): List<RecipeIngredientForm> {
-    val samePositionFirst = sortedByDescending { it.key == other.key }
-    val merged = samePositionFirst.firstNotNullOfOrNull { it.mergedWith(other) }
-        ?: return this + other.withKey((maxOfOrNull { it.key } ?: -1) + 1)
-    return map { if (it.key == merged.key) merged else it }
+private fun List<RecipeCartEntry.RecipeIngredient>.withMerged(
+    other: RecipeCartEntry.RecipeIngredient,
+    preferredIndex: Int,
+): List<RecipeCartEntry.RecipeIngredient> {
+    val candidateIndices = listOfNotNull(preferredIndex.takeIf { it in indices }) + indices.filterNot { it == preferredIndex }
+    for (index in candidateIndices) {
+        val merged = this[index].mergedWith(other)
+        if (merged != null) return toMutableList().apply { set(index, merged) }
+    }
+    return this + other
 }
 
-private fun RecipeIngredientForm.mergedWith(other: RecipeIngredientForm): RecipeIngredientForm? {
-    if (ingredient.name != other.ingredient.name || ingredient.selectedItemId != other.ingredient.selectedItemId) return null
-    if (isExcluded != other.isExcluded) return if (isExcluded) other.withKey(key) else this
-    val amount = toInput().ingredient.amount
-    val otherAmount = other.toInput().ingredient.amount
+private fun RecipeCartEntry.RecipeIngredient.mergedWith(
+    other: RecipeCartEntry.RecipeIngredient,
+): RecipeCartEntry.RecipeIngredient? {
+    if (item != other.item) return null
+    if (isExcluded != other.isExcluded) return if (isExcluded) other else this
     return when {
-        amount == null && otherAmount == null -> this
-        amount == null || otherAmount == null -> null
-        else -> amount.plus(otherAmount)?.let(::filledWith)
+        amount == null && other.amount == null -> this
+        amount == null || other.amount == null -> null
+        else -> amount.plus(other.amount)?.let { copy(amount = it) }
     }
 }
 

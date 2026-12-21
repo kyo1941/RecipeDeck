@@ -428,7 +428,7 @@ private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAft
 private fun RecipeCartEntryContent(recipe: RecipeInCart, enabled: Boolean, actions: AddRecipesInBulkActions) {
     val entry = recipe.entry
     ListItem(
-        headlineContent = { Text(entry.form.recipeName) },
+        headlineContent = { Text(entry.recipeName.value) },
         supportingContent = {
             Column {
                 entry.ingredientsToBuy.forEach { ingredient ->

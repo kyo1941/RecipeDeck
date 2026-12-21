@@ -176,7 +176,7 @@ class AddRecipesInBulkViewModelTest {
     private fun AddRecipesInBulkViewModel.entryOf(recipe: ObserveRecipeResult.Found): RecipeCartEntry =
         state.contents.entries.find { it.recipeId == recipe.recipe.id } ?: fail("カートに ${recipe.recipe.name.value} がない")
 
-    private fun RecipeCartEntry.inputs(): List<SessionIngredientInput> = form.toInputs()
+    private fun RecipeCartEntry.inputs(): List<SessionIngredientInput> = toShoppingListAdditionInput().ingredients
 
     private fun tofuInput(quantity: Quantity, notation: QuantityNotation = QuantityNotation.DECIMAL, isExcluded: Boolean = false) =
         SessionIngredientInput(IngredientInput(ItemInput.Selected(tofu.id), quantity, notation, AmountUnit.PIECE), isExcluded)
@@ -294,13 +294,32 @@ class AddRecipesInBulkViewModelTest {
 
         viewModel.editCartEntry(mapoTofu.recipe.id)
         assertIs<AddRecipesInBulkPage.Editing.CartEntry>(viewModel.state.page)
-        assertEquals(listOf("1", "1/2"), viewModel.editor.form.recipeIngredients.map { it.ingredient.quantity.text })
+        assertEquals(listOf("1", "1/2"), viewModel.editor.form.recipeIngredients.map { it.quantity.text })
         viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("3"))
         viewModel.editorActions.save()
 
         assertIs<AddRecipesInBulkPage.Cart>(viewModel.state.page)
         assertEquals(listOf(tofuInput(quantity(3)), porkInput(quantity(1, 2))), viewModel.entryOf(mapoTofu).inputs())
         assertEquals(multiplier(1), viewModel.entryOf(mapoTofu).appliedMultiplier)
+    }
+
+    @Test
+    fun カートの1件で打ちかけの分数を確定して開き直すと空欄になり確定した分量はなしになる() = runTest {
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+
+        viewModel.editCartEntry(mapoTofu.recipe.id)
+        viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("120/"))
+        viewModel.editorActions.save()
+
+        val entry = viewModel.entryOf(mapoTofu)
+        assertNull(entry.recipeIngredients.first().amount)
+        assertEquals(listOf(RecipeCartIngredient("豆腐", amount = null), RecipeCartIngredient("豚ひき肉", halfPork)), entry.ingredientsToBuy)
+
+        viewModel.editCartEntry(mapoTofu.recipe.id)
+        assertEquals("", viewModel.editor.form.recipeIngredients.first().quantity.text)
+        assertNull(viewModel.editor.form.recipeIngredients.first().unit)
     }
 
     @Test

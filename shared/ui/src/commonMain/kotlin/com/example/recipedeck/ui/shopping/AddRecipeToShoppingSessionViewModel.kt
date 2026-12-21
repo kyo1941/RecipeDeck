@@ -51,13 +51,13 @@ class AddRecipeToShoppingSessionViewModel(
     fun selectMultiplier(multiplier: Multiplier) = updateEditing { it.withMultiplierSelected(multiplier) }
 
     override fun changeRecipeIngredientQuantity(key: Long, quantity: TextFieldValue) =
-        updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withQuantity(quantity) } }
+        updateRecipeIngredient(key) { it.withQuantity(quantity) }
 
     override fun insertRecipeIngredientFractionSlash(key: Long) =
-        updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withFractionSlash() } }
+        updateRecipeIngredient(key) { it.withFractionSlash() }
 
     override fun changeRecipeIngredientUnit(key: Long, unit: AmountUnit?) =
-        updateRecipeIngredient(key) { it.withIngredientChanged { ingredient -> ingredient.withUnit(unit) } }
+        updateRecipeIngredient(key) { it.withUnit(unit) }
 
     override fun changeExcluded(key: Long, isExcluded: Boolean) = updateRecipeIngredient(key) { it.withExcluded(isExcluded) }
 
@@ -90,14 +90,14 @@ class AddRecipeToShoppingSessionViewModel(
         val savingEditor = editing.editor.saveRequested() ?: return
         _uiState.value = editing.copy(editor = savingEditor)
         val multiplier = editing.multiplier.multiplierToApply
-        val multiplied = savingEditor.form.multipliedBy(multiplier)
-        if (multiplied == null) {
+        val ingredients = savingEditor.form.toMultipliedInputs(multiplier)
+        if (ingredients == null) {
             logger.e { "倍率を掛けられないほど大きな分量になった" }
             updateEditor { it.saveFailed() }
             return
         }
         viewModelScope.launch {
-            val addition = RecipeAdditionInput(recipeId, multiplier, multiplied.toInputs())
+            val addition = RecipeAdditionInput(recipeId, multiplier, ingredients)
             when (val result = addRecipesToShoppingSession(listOf(addition))) {
                 is AddRecipesToShoppingSessionResult.Added -> {
                     undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(recipeId, result.sessionRecipeIds.single()))
