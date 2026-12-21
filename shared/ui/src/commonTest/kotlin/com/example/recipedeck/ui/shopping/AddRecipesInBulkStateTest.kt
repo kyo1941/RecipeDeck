@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
@@ -375,4 +376,106 @@ class AddRecipesInBulkStateTest {
         val editor = assertIs<AddRecipesInBulkPage.Editing.CartEntry>(rejected.page).editor
         assertEquals(setOf(editor.form.extraIngredients.rows.single().key), editor.extraIngredientKeysRequiringName)
     }
+
+    @Test
+    fun 通常の桁を超えた合計は開いた時点の桁まで編集でき確定して開き直すと更新後の桁が上限になる() {
+        val initial = cartEditingWithQuantity(6000, times = 5, multiplierSteps = 3)
+        assertEquals("120000", initial.cartQuantityText)
+
+        val reduced = initial.withCartQuantity(TextFieldValue("12000"))
+        assertEquals("12000", reduced.cartQuantityText)
+        assertEquals("120001", reduced.withCartQuantity(TextFieldValue("120001")).cartQuantityText)
+        assertEquals("12000", reduced.withCartQuantity(TextFieldValue("1000000")).cartQuantityText)
+
+        val updated = assertNotNull(reduced.editingFinished())
+        assertEquals(quantity(12000), updated.contents.entries.single().recipeIngredients.single().amount?.quantity)
+
+        val reopened = updated.cartEntryEditingStarted(mapoTofu)
+        assertEquals("12001", reopened.withCartQuantity(TextFieldValue("12001")).cartQuantityText)
+        assertEquals("12000", reopened.withCartQuantity(TextFieldValue("120000")).cartQuantityText)
+    }
+
+    @Test
+    fun カートの編集で通常の桁を超えた末尾スラッシュの整数を確定すると整数として保存される() {
+        val initial = cartEditingWithQuantity(6000, times = 5, multiplierSteps = 3)
+        val withTrailingSlash = initial
+            .withCartQuantity(TextFieldValue("120000", TextRange(6)))
+            .withCartFractionSlash()
+        assertEquals("120000/", withTrailingSlash.cartQuantityText)
+
+        val finished = assertNotNull(withTrailingSlash.editingFinished())
+        assertEquals(
+            Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM),
+            finished.contents.entries.single().recipeIngredients.single().amount,
+        )
+
+        val reopened = finished.cartEntryEditingStarted(mapoTofu)
+        assertEquals("120000", reopened.cartQuantityText)
+    }
+
+    @Test
+    fun カートの編集で通常の桁を超えた打ちかけの分数を確定すると分量なしになり開き直すと空欄から再入力できる() {
+        val initial = cartEditingWithQuantity(1, denominator = 30000, notation = QuantityNotation.FRACTION, multiplierSteps = -2)
+        assertEquals("1/120000", initial.cartQuantityText)
+
+        val draft = initial.withCartQuantity(TextFieldValue("/120000"))
+        assertEquals("/120000", draft.cartQuantityText)
+
+        val finished = assertNotNull(draft.editingFinished())
+        assertNull(finished.contents.entries.single().recipeIngredients.single().amount)
+
+        val reopened = finished.cartEntryEditingStarted(mapoTofu)
+        assertEquals("", reopened.cartQuantityText)
+        assertEquals("", reopened.withCartQuantity(TextFieldValue("10000")).cartQuantityText)
+
+        val reentered = assertNotNull(
+            reopened.withEditorChanged { editor ->
+                editor.withFormChanged { form ->
+                    val key = form.recipeIngredients.single().key
+                    form.withRecipeIngredientChanged(key) { it.withQuantity(TextFieldValue("3")).withUnit(AmountUnit.GRAM) }
+                }
+            }.editingFinished(),
+        )
+        assertEquals(
+            Amount(quantity(3), QuantityNotation.DECIMAL, AmountUnit.GRAM),
+            reentered.contents.entries.single().recipeIngredients.single().amount,
+        )
+    }
+
+    private fun cartEditingWithQuantity(
+        numerator: Long,
+        denominator: Long = 1,
+        notation: QuantityNotation = QuantityNotation.DECIMAL,
+        times: Int = 1,
+        multiplierSteps: Int = 0,
+    ): AddRecipesInBulkState {
+        val amount = Amount(quantity(numerator, denominator), notation, AmountUnit.GRAM)
+        val found = foundOf(mapoTofu, ObserveRecipeResult.Found.Ingredient(tofu, amount))
+        val choosing = (0 until kotlin.math.abs(multiplierSteps)).fold(AddRecipesInBulkState()) { state, _ ->
+            if (multiplierSteps > 0) state.withMultiplierIncreased(mapoTofu) else state.withMultiplierDecreased(mapoTofu)
+        }
+        val placed = (0 until times).fold(choosing) { state, _ ->
+            assertNotNull(state.placementStarted(mapoTofu)).placementFinished(mapoTofu, found)
+        }
+        return placed.cartOpened().cartEntryEditingStarted(mapoTofu)
+    }
+
+    private fun AddRecipesInBulkState.withCartQuantity(quantity: TextFieldValue): AddRecipesInBulkState =
+        withEditorChanged { editor ->
+            editor.withFormChanged { form ->
+                val key = form.recipeIngredients.single().key
+                form.withRecipeIngredientChanged(key) { it.withQuantity(quantity) }
+            }
+        }
+
+    private fun AddRecipesInBulkState.withCartFractionSlash(): AddRecipesInBulkState =
+        withEditorChanged { editor ->
+            editor.withFormChanged { form ->
+                val key = form.recipeIngredients.single().key
+                form.withRecipeIngredientChanged(key) { it.withFractionSlash() }
+            }
+        }
+
+    private val AddRecipesInBulkState.cartQuantityText: String
+        get() = assertIs<AddRecipesInBulkPage.Editing.CartEntry>(page).editor.form.recipeIngredients.single().quantity.text
 }

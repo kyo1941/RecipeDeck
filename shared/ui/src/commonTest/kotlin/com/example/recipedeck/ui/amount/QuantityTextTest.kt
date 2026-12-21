@@ -4,7 +4,9 @@ import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 class QuantityTextTest {
@@ -45,5 +47,47 @@ class QuantityTextTest {
         for (typed in listOf("", ".", "/", "0/", "0000/", "/120", "120/0", "0/3", "1.5/", "1//", "12345/")) {
             assertNull(quantityOrNull(typed), typed)
         }
+    }
+
+    @Test
+    fun 最初の小数の桁まで読めるが整数と分母は通常の桁に従う() {
+        val initial = "22.00025"
+        assertTrue(isAcceptableQuantityText("22.99999", initial))
+        assertFalse(isAcceptableQuantityText("22.000251", initial))
+        assertTrue(isAcceptableQuantityText("9999.12345", initial))
+        assertFalse(isAcceptableQuantityText("10000.00025", initial))
+        assertFalse(isAcceptableQuantityText("22/10000", initial))
+        assertEquals(Quantity.of(110001, 5000), quantityOrNull("22.0002", initial))
+    }
+
+    @Test
+    fun 最初の分数の桁まで読めるが分母と小数部の桁は連動しない() {
+        val initial = "19997/99970002"
+        assertTrue(isAcceptableQuantityText("99999/99999999", initial))
+        assertFalse(isAcceptableQuantityText("99999/100000000", initial))
+        assertFalse(isAcceptableQuantityText("100000/99999999", initial))
+        assertTrue(isAcceptableQuantityText("99999.999", initial))
+        assertFalse(isAcceptableQuantityText("99999.9999", initial))
+        assertEquals(Quantity.of(19996, 99970002), quantityOrNull("19996/99970002", initial))
+    }
+
+    @Test
+    fun 桁数の上限に収まっていても数量として表せない入力は拒否する() {
+        val maxIntText = Long.MAX_VALUE.toString()
+        assertTrue(isAcceptableQuantityText(maxIntText, maxIntText))
+        assertEquals(Quantity.of(Long.MAX_VALUE), quantityOrNull(maxIntText, maxIntText))
+        assertFalse(isAcceptableQuantityText("9223372036854775808", maxIntText))
+        assertNull(quantityOrNull("9223372036854775808", maxIntText))
+        assertFalse(isAcceptableQuantityText("9999999999999999999/", maxIntText))
+        assertFalse(isAcceptableQuantityText("1/9999999999999999999", "1/$maxIntText"))
+        assertFalse(isAcceptableQuantityText("$maxIntText.5", maxIntText))
+
+        assertTrue(isAcceptableQuantityText("120000/", "120000"))
+        assertEquals(Quantity.of(120000), quantityOrNull("120000/", "120000"))
+        assertEquals(QuantityNotation.DECIMAL, notationOf("120000/"))
+        assertTrue(isAcceptableQuantityText("/120000", "1/120000"))
+        assertNull(quantityOrNull("/120000", "1/120000"))
+        assertTrue(isAcceptableQuantityText("120000/0", "120000"))
+        assertNull(quantityOrNull("120000/0", "120000"))
     }
 }
