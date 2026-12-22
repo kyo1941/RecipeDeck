@@ -41,6 +41,7 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.FindSessionDuplicateCandidatesUseCase
+import com.example.recipedeck.usecase.shopping.FinishShoppingUseCase
 import com.example.recipedeck.usecase.shopping.GetPlannedShoppingListUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
@@ -190,6 +191,10 @@ interface AppGraph : ScreenViewModels {
     ): MarkShoppingListItemPurchasedUseCase = MarkShoppingListItemPurchasedUseCase(shoppingSessionRepository, purchaseRecordRepository)
 
     @Provides
+    fun provideFinishShoppingUseCase(shoppingSessionRepository: ShoppingSessionRepository): FinishShoppingUseCase =
+        FinishShoppingUseCase(shoppingSessionRepository)
+
+    @Provides
     fun provideObserveRecipeListUseCase(recipeRepository: RecipeRepository): ObserveRecipeListUseCase =
         ObserveRecipeListUseCase(recipeRepository)
 
@@ -275,11 +280,13 @@ interface AppGraph : ScreenViewModels {
         observeShoppingListUseCase: ObserveShoppingListUseCase,
         markShoppingListItemPurchasedUseCase: MarkShoppingListItemPurchasedUseCase,
         undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
+        finishShoppingUseCase: FinishShoppingUseCase,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): ShoppingListViewModel = ShoppingListViewModel(
         observeShoppingList = observeShoppingListUseCase,
         markShoppingListItemPurchased = markShoppingListItemPurchasedUseCase,
         undoAddingRecipes = undoAddingRecipesToShoppingSessionUseCase,
+        finishShopping = finishShoppingUseCase,
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
 

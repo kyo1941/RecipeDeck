@@ -8,6 +8,8 @@ import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
+import com.example.recipedeck.usecase.shopping.FinishShoppingResult
+import com.example.recipedeck.usecase.shopping.FinishShoppingUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedResult
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
@@ -40,6 +42,7 @@ class ShoppingListViewModel(
     observeShoppingList: ObserveShoppingListUseCase,
     private val markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase,
     private val undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase,
+    private val finishShopping: FinishShoppingUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -48,8 +51,9 @@ class ShoppingListViewModel(
         get() = purchasedBySourceId.value != null
 
     // CONFLATED にすると、別の品目を続けて押したときに前の品目の書き込みが捨てられるため。
-    // チェックの保存と元に戻すを同じ列に並べ、新規 Session の削除とチェック保存が競合しないようにする。
+    // チェックの保存・元に戻す・買い物を終えるを同じ列に並べ、Session の削除とチェック保存が競合しないようにする。
     private val sessionOperations = Channel<QueuedSessionOperation>(Channel.UNLIMITED)
+    private val finishStatus = MutableStateFlow(FinishShoppingStatus.NOT_REQUESTED)
     private val purchaseSaveFailureNotice = MutableStateFlow(PurchaseSaveFailureNotice.NOT_NEEDED)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,7 +63,7 @@ class ShoppingListViewModel(
         .onEach { result ->
             when (result) {
                 is ObserveShoppingListResult.Listed -> addPurchasesOfNewSources(result.items)
-                ObserveShoppingListResult.NoActiveSession -> Unit
+                ObserveShoppingListResult.NoActiveSession -> cancelFinish()
                 is ObserveShoppingListResult.Unexpected -> logger.e(result.cause) { "買い物リストを読み込めなかった" }
             }
         }
@@ -67,8 +71,9 @@ class ShoppingListViewModel(
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val uiState: StateFlow<ShoppingListUiState> =
-        combine(shoppingList.filterNotNull(), purchasedBySourceId) { result, purchases -> result.toUiState(purchases.orEmpty()) }
-            .stateIn(viewModelScope, SharingStarted.Lazily, ShoppingListUiState.Loading)
+        combine(shoppingList.filterNotNull(), purchasedBySourceId, finishStatus) { result, purchases, finishStatus ->
+            result.toUiState(purchases.orEmpty(), finishStatus)
+        }.stateIn(viewModelScope, SharingStarted.Lazily, ShoppingListUiState.Loading)
 
     private val _undoTarget = MutableStateFlow<UndoableRecipeAddition.FromShoppingList?>(null)
     val undoTarget: StateFlow<UndoableRecipeAddition.FromShoppingList?> = _undoTarget.asStateFlow()
@@ -77,12 +82,16 @@ class ShoppingListViewModel(
         .map { it == PurchaseSaveFailureNotice.SHOWING }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 
+    private val _showsFinishFailure = MutableStateFlow(false)
+    val showsFinishFailure: StateFlow<Boolean> = _showsFinishFailure.asStateFlow()
+
     init {
         viewModelScope.launch {
             for (operation in sessionOperations) {
                 when (operation) {
                     is QueuedSessionOperation.MarkItemPurchased -> record(operation)
                     is QueuedSessionOperation.UndoRecipeAddition -> undo(operation.sessionRecipeIds)
+                    QueuedSessionOperation.FinishShopping -> finish()
                 }
             }
         }
@@ -104,6 +113,24 @@ class ShoppingListViewModel(
     fun undoAddition() {
         val target = _undoTarget.getAndUpdate { null } ?: return
         sessionOperations.trySend(QueuedSessionOperation.UndoRecipeAddition(target.sessionRecipeIds))
+    }
+
+    fun requestFinish() {
+        finishStatus.compareAndSet(FinishShoppingStatus.NOT_REQUESTED, FinishShoppingStatus.CONFIRMING)
+    }
+
+    fun cancelFinish() {
+        finishStatus.compareAndSet(FinishShoppingStatus.CONFIRMING, FinishShoppingStatus.NOT_REQUESTED)
+    }
+
+    fun confirmFinish() {
+        if (!finishStatus.compareAndSet(FinishShoppingStatus.CONFIRMING, FinishShoppingStatus.FINISHING)) return
+        discardFinishFailure()
+        sessionOperations.trySend(QueuedSessionOperation.FinishShopping)
+    }
+
+    fun discardFinishFailure() {
+        _showsFinishFailure.value = false
     }
 
     fun retry() {
@@ -154,6 +181,19 @@ class ShoppingListViewModel(
         }
     }
 
+    private suspend fun finish() {
+        when (val result = finishShopping()) {
+            FinishShoppingResult.Finished,
+            FinishShoppingResult.NoActiveSession,
+            -> discardUndoTarget()
+            is FinishShoppingResult.Unexpected -> {
+                logger.e(result.cause) { "買い物を終えられなかった" }
+                _showsFinishFailure.value = true
+            }
+        }
+        finishStatus.value = FinishShoppingStatus.NOT_REQUESTED
+    }
+
     fun finishPurchaseSaveFailureNotice() {
         purchaseSaveFailureNotice.update { if (it == PurchaseSaveFailureNotice.SHOWING) PurchaseSaveFailureNotice.SHOWN else it }
     }
@@ -171,6 +211,7 @@ class ShoppingListViewModel(
 private sealed interface QueuedSessionOperation {
     data class MarkItemPurchased(val sessionItemId: SessionItemId, val isPurchased: Boolean) : QueuedSessionOperation
     data class UndoRecipeAddition(val sessionRecipeIds: ImmutableList<SessionRecipeId>) : QueuedSessionOperation
+    data object FinishShopping : QueuedSessionOperation
 }
 
 private enum class PurchaseSaveFailureNotice { NOT_NEEDED, SHOWING, SHOWN }
@@ -178,9 +219,17 @@ private enum class PurchaseSaveFailureNotice { NOT_NEEDED, SHOWING, SHOWN }
 sealed interface ShoppingListUiState {
     data object Loading : ShoppingListUiState
     data object NoActiveSession : ShoppingListUiState
-    data class Shown(val items: ImmutableList<ShoppingListItemUiModel>) : ShoppingListUiState
+    data class Shown(
+        val items: ImmutableList<ShoppingListItemUiModel>,
+        val finishStatus: FinishShoppingStatus,
+    ) : ShoppingListUiState {
+        val hasUnpurchasedItems: Boolean get() = items.any { !it.isPurchased }
+    }
+
     data object LoadFailed : ShoppingListUiState
 }
+
+enum class FinishShoppingStatus { NOT_REQUESTED, CONFIRMING, FINISHING }
 
 data class ShoppingListItemUiModel(
     val sessionItemId: SessionItemId,
@@ -190,9 +239,13 @@ data class ShoppingListItemUiModel(
     val isPurchased: Boolean,
 )
 
-private fun ObserveShoppingListResult.toUiState(purchases: Map<ShoppingListItemSourceId, Boolean>): ShoppingListUiState = when (this) {
+private fun ObserveShoppingListResult.toUiState(
+    purchases: Map<ShoppingListItemSourceId, Boolean>,
+    finishStatus: FinishShoppingStatus,
+): ShoppingListUiState = when (this) {
     is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(
-        items.mapNotNull { it.withPurchases(purchases).toUiModelOrNull() }.toImmutableList(),
+        items = items.mapNotNull { it.withPurchases(purchases).toUiModelOrNull() }.toImmutableList(),
+        finishStatus = finishStatus,
     )
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
