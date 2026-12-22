@@ -47,17 +47,16 @@ class ShoppingSessionTest {
     private fun mapoTofuRecipe(vararg ingredients: SessionRecipeIngredient) =
         SessionRecipe(SessionRecipeId("mapo-tofu-recipe"), mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), ingredients.toList().toImmutableList())
 
-    private fun restore(recipes: List<SessionRecipe>, items: List<SessionItem>, state: SessionState = SessionState.Active) =
-        ShoppingSession.of(ShoppingSessionId("session"), state, createdAt, recipes.toImmutableList(), items.toImmutableList())
+    private fun restore(recipes: List<SessionRecipe>, items: List<SessionItem>) =
+        ShoppingSession.of(ShoppingSessionId("session"), createdAt, recipes.toImmutableList(), items.toImmutableList())
 
-    private fun sessionOrFail(recipes: List<SessionRecipe>, items: List<SessionItem>, state: SessionState = SessionState.Active) =
-        assertNotNull(restore(recipes, items, state))
+    private fun sessionOrFail(recipes: List<SessionRecipe>, items: List<SessionItem>) =
+        assertNotNull(restore(recipes, items))
 
     @Test
     fun 作ったSessionは進行中で中身が空になる() {
         val session = ShoppingSession.create(createdAt)
 
-        assertEquals(SessionState.Active, session.state)
         assertEquals(createdAt, session.createdAt)
         assertEquals(emptyList(), session.recipes)
         assertEquals(emptyList(), session.items)
@@ -254,19 +253,7 @@ class ShoppingSessionTest {
     fun 操作で作ったSessionの中身を渡すと同じSessionに戻る() {
         val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang, isExcluded = true))
 
-        assertEquals(session, ShoppingSession.of(session.id, session.state, session.createdAt, session.recipes, session.items))
-    }
-
-    @Test
-    fun 完了日時が作成日時と同じ完了したSessionは戻せる() {
-        val completed = SessionState.Completed(createdAt)
-
-        assertEquals(completed, sessionOrFail(recipes = emptyList(), items = emptyList(), state = completed).state)
-    }
-
-    @Test
-    fun 完了日時が作成日時より前の完了したSessionは戻せない() {
-        assertNull(restore(recipes = emptyList(), items = emptyList(), state = SessionState.Completed(Instant.parse("2026-10-04T09:59:59Z"))))
+        assertEquals(session, ShoppingSession.of(session.id, session.createdAt, session.recipes, session.items))
     }
 
     @Test

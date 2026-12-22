@@ -12,7 +12,6 @@ import kotlin.time.Instant
 @ConsistentCopyVisibility
 data class ShoppingSession private constructor(
     val id: ShoppingSessionId,
-    val state: SessionState,
     val createdAt: Instant,
     val recipes: ImmutableList<SessionRecipe>,
     val items: ImmutableList<SessionItem>,
@@ -115,7 +114,6 @@ data class ShoppingSession private constructor(
     companion object {
         fun create(createdAt: Instant): ShoppingSession = ShoppingSession(
             id = ShoppingSessionId.generate(),
-            state = SessionState.Active,
             createdAt = createdAt,
             recipes = persistentListOf(),
             items = persistentListOf(),
@@ -124,7 +122,6 @@ data class ShoppingSession private constructor(
         @StoredAggregateRestoration
         fun of(
             id: ShoppingSessionId,
-            state: SessionState,
             createdAt: Instant,
             recipes: ImmutableList<SessionRecipe>,
             items: ImmutableList<SessionItem>,
@@ -139,9 +136,8 @@ data class ShoppingSession private constructor(
                     recipes.distinctBy { it.id }.size == recipes.size &&
                     sourceIds.toSet().size == sourceIds.size &&
                     itemIds.containsAll(referencedItemIds) &&
-                    items.all { it.id in referencedItemIds || it.manualAddition != null } &&
-                    (state !is SessionState.Completed || state.completedAt >= createdAt)
-            return if (satisfiesRules) ShoppingSession(id, state, createdAt, recipes, items) else null
+                    items.all { it.id in referencedItemIds || it.manualAddition != null }
+            return if (satisfiesRules) ShoppingSession(id, createdAt, recipes, items) else null
         }
     }
 }

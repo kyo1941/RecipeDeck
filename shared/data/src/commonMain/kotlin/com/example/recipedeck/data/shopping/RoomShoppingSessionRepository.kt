@@ -20,7 +20,6 @@ import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.SessionRecipe
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.SessionRecipeIngredient
-import com.example.recipedeck.domain.shopping.SessionState
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionId
@@ -37,11 +36,7 @@ class RoomShoppingSessionRepository(private val database: RecipeDeckDatabase) : 
         outcomeOf(ShoppingSessionRepositoryFailure::Unexpected) {
             val sessionId = session.id.value
             database.withWriteTransaction {
-                dao.saveSession(
-                    id = sessionId,
-                    createdAtEpochMillis = session.createdAt.toEpochMilliseconds(),
-                    completedAtEpochMillis = session.state.completedAtOrNull?.toEpochMilliseconds(),
-                )
+                dao.saveSession(id = sessionId, createdAtEpochMillis = session.createdAt.toEpochMilliseconds())
                 dao.deleteRecipes(sessionId)
                 dao.deleteItems(sessionId)
                 dao.insertRecipes(
@@ -117,12 +112,6 @@ class RoomShoppingSessionRepository(private val database: RecipeDeckDatabase) : 
         }
 }
 
-private val SessionState.completedAtOrNull: Instant?
-    get() = when (this) {
-        SessionState.Active -> null
-        is SessionState.Completed -> completedAt
-    }
-
 @OptIn(StoredAggregateRestoration::class)
 private fun ShoppingSessionEntity.toShoppingSession(
     recipes: List<SessionRecipeEntity>,
@@ -132,7 +121,6 @@ private fun ShoppingSessionEntity.toShoppingSession(
     val ingredientsByRecipeId = ingredients.groupBy { it.sessionRecipeId }
     return ShoppingSession.of(
         id = ShoppingSessionId(id),
-        state = completedAtEpochMillis?.let { SessionState.Completed(Instant.fromEpochMilliseconds(it)) } ?: SessionState.Active,
         createdAt = Instant.fromEpochMilliseconds(createdAtEpochMillis),
         recipes = recipes.map { it.toSessionRecipe(ingredientsByRecipeId[it.id].orEmpty()) }.toImmutableList(),
         items = items.map { it.toSessionItem() }.toImmutableList(),

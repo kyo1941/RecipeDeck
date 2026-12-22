@@ -18,7 +18,6 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.ManualAddition
 import com.example.recipedeck.domain.shopping.SessionItemId
-import com.example.recipedeck.domain.shopping.SessionState
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionId
@@ -36,7 +35,7 @@ class RoomShoppingSessionRepositoryTest {
     private val createdAt = Instant.parse("2026-10-29T10:00:00.123Z")
     private val greenOnionId = ItemId("item-green-onion")
     private val noAmount = AmountColumns(null, null, null, null)
-    private val storedSession = ShoppingSessionEntity("session-1", 0, null)
+    private val storedSession = ShoppingSessionEntity("session-1", 0)
     private val storedRecipe = SessionRecipeEntity("recipe-1", "session-1", 0, "recipe-mapo-tofu", "麻婆豆腐", 1, 1)
     private val storedItem = SessionItemEntity("item-1", "session-1", 0, "長ネギ", null, null, noAmount)
     private val storedIngredient = SessionRecipeIngredientEntity("ingredient-1", "recipe-1", 0, "item-1", noAmount, isExcluded = false)
@@ -61,9 +60,6 @@ class RoomShoppingSessionRepositoryTest {
         assertNotNull(Multiplier.of(1, 2)),
         listOf(added("長ネギ", greenOnionId, amountOrFail(10, 1, QuantityNotation.DECIMAL, AmountUnit.GRAM))),
     ).session
-
-    private fun ShoppingSession.completedCopy(id: String) =
-        assertNotNull(ShoppingSession.of(ShoppingSessionId(id), SessionState.Completed(createdAt), createdAt, recipes, items))
 
     @Test
     fun 保存した進行中のSessionを読める() = runTestWithRecipeDeckDatabase { database ->
@@ -98,7 +94,7 @@ class RoomShoppingSessionRepositoryTest {
         database.writeSql("UPDATE session_recipe_ingredient SET is_excluded = 1")
         assertTrue(values.receive().sessionOrFail().recipes.single().ingredients.all { it.isExcluded })
 
-        database.writeSql("UPDATE shopping_session SET completed_at_epoch_millis = created_at_epoch_millis + 1")
+        database.writeSql("DELETE FROM shopping_session")
         assertEquals(Outcome.Success(null), values.receive())
     }
 
@@ -118,15 +114,6 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
-    fun 完了したSessionは進行中のSessionとして読まない() = runTestWithRecipeDeckDatabase { database ->
-        val repository = RoomShoppingSessionRepository(database)
-
-        repository.save(ShoppingSession.create(createdAt).withAddedMapoTofu().completedCopy("session-completed"))
-
-        assertEquals(Outcome.Success(null), repository.findActive())
-    }
-
-    @Test
     fun 手動追加のある品目を読み戻せる() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val withRecipe = ShoppingSession.create(createdAt).withAddedFriedRice()
@@ -140,7 +127,6 @@ class RoomShoppingSessionRepositoryTest {
         val session = assertNotNull(
             ShoppingSession.of(
                 withRecipe.id,
-                withRecipe.state,
                 withRecipe.createdAt,
                 withRecipe.recipes,
                 listOf(
@@ -180,25 +166,6 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
-    fun 保存しても別のSessionの中身は変わらない() = runTestWithRecipeDeckDatabase { database ->
-        val repository = RoomShoppingSessionRepository(database)
-        val dao = database.shoppingSessionDao()
-        val completed = ShoppingSession.create(createdAt).withAddedMapoTofu().completedCopy("session-completed")
-        repository.save(completed)
-        val recipesBefore = dao.findRecipes("session-completed")
-        val itemsBefore = dao.findItems("session-completed")
-        val ingredientsBefore = dao.findIngredients("session-completed")
-        val active = ShoppingSession.create(createdAt).withAddedFriedRice()
-        repository.save(active)
-
-        repository.save(active.withAddedMapoTofu())
-
-        assertEquals(recipesBefore, dao.findRecipes("session-completed"))
-        assertEquals(itemsBefore, dao.findItems("session-completed"))
-        assertEquals(ingredientsBefore, dao.findIngredients("session-completed"))
-    }
-
-    @Test
     fun 進行中のSessionがほかにあると保存に失敗し何も書かない() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val first = ShoppingSession.create(createdAt).withAddedMapoTofu()
@@ -225,25 +192,6 @@ class RoomShoppingSessionRepositoryTest {
         assertEquals(emptyList(), database.shoppingSessionDao().findRecipes(session.id.value))
         assertEquals(emptyList(), database.shoppingSessionDao().findItems(session.id.value))
         assertEquals(emptyList(), database.shoppingSessionDao().findIngredients(session.id.value))
-    }
-
-    @Test
-    fun Sessionを消しても別のSessionは残る() = runTestWithRecipeDeckDatabase { database ->
-        val repository = RoomShoppingSessionRepository(database)
-        val dao = database.shoppingSessionDao()
-        val completed = ShoppingSession.create(createdAt).withAddedMapoTofu().completedCopy("session-completed")
-        repository.save(completed)
-        val recipesBefore = dao.findRecipes("session-completed")
-        val itemsBefore = dao.findItems("session-completed")
-        val ingredientsBefore = dao.findIngredients("session-completed")
-        val active = ShoppingSession.create(createdAt).withAddedFriedRice()
-        repository.save(active)
-
-        assertEquals(Outcome.Success(Unit), repository.delete(active.id))
-
-        assertEquals(recipesBefore, dao.findRecipes("session-completed"))
-        assertEquals(itemsBefore, dao.findItems("session-completed"))
-        assertEquals(ingredientsBefore, dao.findIngredients("session-completed"))
     }
 
     @Test
@@ -275,7 +223,7 @@ class RoomShoppingSessionRepositoryTest {
     @Test
     fun 入れた順ではなく並び順の列の順に読む() = runTestWithRecipeDeckDatabase { database ->
         val dao = database.shoppingSessionDao()
-        dao.saveSession("session-1", 0, null)
+        dao.saveSession("session-1", 0)
         dao.insertRecipes(listOf(storedRecipe.copy(id = "recipe-2", position = 1, recipeName = "炒飯"), storedRecipe))
         dao.insertItems(listOf(storedItem.copy(id = "item-2", position = 1, displayName = "豆板醤"), storedItem))
         dao.insertIngredients(
@@ -332,7 +280,7 @@ class RoomShoppingSessionRepositoryTest {
         ingredient: SessionRecipeIngredientEntity? = storedIngredient,
     ) {
         val dao = database.shoppingSessionDao()
-        dao.saveSession(session.id, session.createdAtEpochMillis, session.completedAtEpochMillis)
+        dao.saveSession(session.id, session.createdAtEpochMillis)
         dao.deleteRecipes(session.id)
         dao.deleteItems(session.id)
         dao.insertRecipes(listOf(recipe))

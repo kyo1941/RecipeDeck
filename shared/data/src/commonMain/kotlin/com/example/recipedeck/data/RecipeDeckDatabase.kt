@@ -50,24 +50,21 @@ expect object RecipeDeckDatabaseConstructor : RoomDatabaseConstructor<RecipeDeck
 internal const val RECIPE_DECK_DATABASE_FILE_NAME = "recipe-deck.db"
 
 fun buildRecipeDeckDatabase(builder: RoomDatabase.Builder<RecipeDeckDatabase>): RecipeDeckDatabase =
-    builder.setDriver(BundledSQLiteDriver()).addCallback(OneActiveShoppingSessionTriggers).build()
+    builder.setDriver(BundledSQLiteDriver()).addCallback(OneShoppingSessionTrigger).build()
 
 /**
  * 進行中の Session を最大1件に保つ。
- * Room の `@Index` は進行中の行だけに張る一意索引を書けず、Room の外で作った索引は移行のときの検証で食い違うため、Room が検証しないトリガーで守る。
+ * Room には行の数を縛る手段がないため、Room が検証しないトリガーで守る。
  * Room はこのトリガーを作らないので、データベースを作るときに作る。表を作り直す移行では、トリガーも作り直す。
  */
-private object OneActiveShoppingSessionTriggers : RoomDatabase.Callback() {
+private object OneShoppingSessionTrigger : RoomDatabase.Callback() {
     override suspend fun onCreate(connection: SQLiteConnection) {
-        connection.execSQL(createTrigger(name = "one_active_shopping_session_before_insert", event = "INSERT"))
-        connection.execSQL(createTrigger(name = "one_active_shopping_session_before_update", event = "UPDATE OF completed_at_epoch_millis"))
+        connection.execSQL(
+            """
+            CREATE TRIGGER one_shopping_session_before_insert BEFORE INSERT ON shopping_session
+            WHEN EXISTS (SELECT 1 FROM shopping_session WHERE id <> NEW.id)
+            BEGIN SELECT RAISE(ABORT, '進行中の Session はすでにある'); END
+            """,
+        )
     }
-
-    private fun createTrigger(name: String, event: String): String =
-        """
-        CREATE TRIGGER $name BEFORE $event ON shopping_session
-        WHEN NEW.completed_at_epoch_millis IS NULL
-            AND EXISTS (SELECT 1 FROM shopping_session WHERE completed_at_epoch_millis IS NULL AND id <> NEW.id)
-        BEGIN SELECT RAISE(ABORT, '進行中の Session はすでにある'); END
-        """
 }
