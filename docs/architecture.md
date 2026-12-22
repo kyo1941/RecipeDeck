@@ -449,7 +449,7 @@ spec の「既知の安全な候補」（別名で解決できた候補）と「
   - Item へのつながりのない Session 限定の品目は、この条件では1つに決まらないので、結局は品目を選ぶ入力が要る
 
 14 は、Item の表示名を変える UseCase（`RenameItemUseCase`）を実装した。merge は 17-7 で作った。
-変える Item を ID で、新しい表示名の Item を表示名で読み、表示名が完全一致する別の Item があるかを確かめる。別の Item と一致したら保存せずに `AlreadyExists` でその Item を返し、変える Item がなければ `ItemNoLongerExists` を返す（Item が消えるのは統合したときだけで、その Item の rename の画面は統合と同時に閉じるので、今は起きない）。
+変える Item を ID で、新しい表示名の Item を表示名で読み、表示名が完全一致する別の Item があるかを確かめる。別の Item と一致したら保存せずに `AlreadyExists` でその Item を返し、変える Item がなければ `ItemNoLongerExists` を返す（Item が消えるのは統合したときだけで、統合はまだ画面から行えないので、今は起きない）。
 `ItemRepository.save` は、Recipe の保存と同じく、同じ ID の Item があれば上書きする。rename はこれを使う。
 Session には rename を反映しない（[spec.md](spec.md#shoppingsession)）ので、UseCase は Session を読まない。
 rename の画面で重複候補を求めるときは、`FindDuplicateCandidatesUseCase` に名前を変える Item の ID（`renamingItemId`）を渡し、`DuplicateCandidateFinder.findItems` はその Item を候補から除く（`excludedItemId`）。新しい名前に最も似ているのは名前を変える Item 自身なので、除かないと候補の先頭に自分が出る。
@@ -609,7 +609,7 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
 - 未購入の品目があるか（`hasUnpurchasedItems`）は、表示している品目の購入状態から導く
 - 終えられなかったことは、チェックの保存の失敗と違い、利用者が確かめたうえで頼んだ1回の操作の結果なので、失敗のたびに知らせる
 
-17-7 では、Item の作成・rename と、rename で別の Item と一致したときの統合（merge）を作った。
+17-7 では、rename で別の Item と一致したときの統合（merge）の UseCase を作った。画面はまだない。
 UseCase は次のように分けた。
 
 - `FindRegisteredItemUseCase`：打った表示名と完全に一致する登録済みの Item を返す。入力中に知らせるために使う。前後の空白を除いて比べる規則を UI に持たせないため、部分一致の `SearchItemsUseCase` の結果を UI で比べる形は採らない。rename では、名前を変える Item 自身を除く。入力中に知らせても、保存までに同じ名前の Item ができうるので、作成と rename の UseCase は保存のときに確かめ直して `AlreadyExists` を返す
