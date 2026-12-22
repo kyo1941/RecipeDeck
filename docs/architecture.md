@@ -202,7 +202,7 @@ erDiagram
 
 - 操作（アクション）ごとに1つ定義し、単一の `suspend operator fun invoke` を持たせる（形は「UI の方針」）。画面構成の変更が UseCase に波及しないよう、画面単位でのクラス設計は行わない
   - 表示し続ける読み出し（Recipe の一覧、買い物リスト）は、`suspend` にせず、結果の `Flow` を返す `operator fun invoke` にする。保存されるたびに新しい結果を流し、画面は読み直しを指示しない（「UI の方針」）
-  - 名前は、表示し続ける読み出しを `Observe〜`、1回だけ読むものを `Get〜`・`Find〜`・`Search〜` のように用途に合う動詞にする。`Show〜` のような画面がすることを表す名前にはしない。読み出しの成功の結果は、中身の名詞で `Found`（1件）と `Listed`（一覧）にする
+  - 名前は、表示し続ける読み出しを `Observe〜`、1回だけ読むものを `Get〜`・`Find〜`・`Search〜` のように用途に合う動詞にする。`Show〜` のような画面がすることを表す名前にはしない。表示し続ける読み出しと、`Get〜` の成功の結果は、中身の名詞で `Found`（1件）と `Listed`（一覧）にする
   - 同じものを `Observe〜` と `Get〜` の両方で読むときも、結果の型は UseCase ごとに分け、中身のデータの型（`RecipeIngredientWithItem` など）と、それを組み立てる判定だけを共有する。`Get〜` は、`Observe〜` の最初の1回ではなく、Repository の1回だけ読む口から作る
 - ViewModel の `viewModelScope` から呼び出す。CMP では iOS も共通コード上の ViewModel から呼び出すため、Android と同様の設計となる
 - UseCase 内部ではディスパッチャ（スレッド）の切り替えを行わない。必要であれば Repository の実装側で切り替える
