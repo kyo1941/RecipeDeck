@@ -5,6 +5,8 @@ coroutines:
 potential-bugs:
   ElseCaseInsteadOfExhaustiveWhen:
     active: true
+    ignoredSubjectTypes:
+      - 'kotlin.Boolean'
 
 style:
   UnusedImport:
