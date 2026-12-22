@@ -27,14 +27,13 @@ class ItemListViewModel(observeItemList: ObserveItemListUseCase) : ViewModel() {
         .flatMapLatest { observeItemList() }
         .onEach { if (it is ObserveItemListResult.Unexpected) logger.e(it.cause) { "Item の一覧を読み込めなかった" } }
         .map { it.toUiState() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ItemListUiState.Loading)
+        .stateIn(viewModelScope, SharingStarted.Lazily, ItemListUiState.Loading)
 
     fun retry() {
         retryRequests.tryEmit(Unit)
     }
 
     private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
         val logger = Logger.withTag("ItemListViewModel")
     }
 }
