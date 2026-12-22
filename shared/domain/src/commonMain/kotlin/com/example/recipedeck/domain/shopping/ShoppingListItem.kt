@@ -3,6 +3,7 @@ package com.example.recipedeck.domain.shopping
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.item.ItemId
+import com.example.recipedeck.domain.recipe.RecipeId
 import kotlinx.collections.immutable.ImmutableList
 
 data class ShoppingListItem(
@@ -25,6 +26,7 @@ sealed interface ShoppingListItemSource {
     data class FromRecipe(
         override val id: ShoppingListItemSourceId,
         val sessionRecipeId: SessionRecipeId,
+        val sourceRecipeId: RecipeId,
         val recipeName: NotBlankString,
         val amount: Amount?,
         val isExcluded: Boolean,

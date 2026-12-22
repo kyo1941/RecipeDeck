@@ -37,6 +37,7 @@ import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
@@ -237,12 +238,10 @@ internal fun combinedAmountText(combinedAmount: CombinedAmount): String {
 }
 
 @Composable
-private fun sourceText(source: ShoppingListItemSource): String = when (source) {
-    is ShoppingListItemSource.FromRecipe -> listOfNotNull(
-        source.recipeName.value,
-        source.amount?.let { amountText(it) },
-    ).joinToString(" ")
-    is ShoppingListItemSource.Manual -> listOfNotNull(
+private fun sourceText(source: ShoppingListItemSourceUiModel): String = when (source) {
+    is ShoppingListItemSourceUiModel.FromRecipe ->
+        if (source.combinedAmount.amounts.isEmpty()) source.recipeName else "${source.recipeName} ${combinedAmountText(source.combinedAmount)}"
+    is ShoppingListItemSourceUiModel.Manual -> listOfNotNull(
         stringResource(Res.string.shopping_list_manual_addition),
         source.amount?.let { amountText(it) },
     ).joinToString(" ")
@@ -251,7 +250,8 @@ private fun sourceText(source: ShoppingListItemSource): String = when (source) {
 private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?) =
     ShoppingListItemSource.FromRecipe(
         id = ShoppingListItemSourceId(id),
-        sessionRecipeId = SessionRecipeId("session-recipe-$recipeName"),
+        sessionRecipeId = SessionRecipeId("session-recipe-$id"),
+        sourceRecipeId = RecipeId("recipe-$recipeName"),
         recipeName = checkNotNull(NotBlankString.of(recipeName)) { "空白でない名前を渡している" },
         amount = amount,
         isExcluded = false,
@@ -261,28 +261,29 @@ private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?)
 private fun previewAmount(numerator: Long, denominator: Long, unit: AmountUnit?) =
     Amount(checkNotNull(Quantity.of(numerator, denominator)) { "正の分数を渡している" }, QuantityNotation.FRACTION, unit)
 
-private val previewNegiSources = persistentListOf(
+private val previewMapoTofuNegiSources = listOf(
     previewRecipeSource("negi-1", "麻婆豆腐", previewAmount(1, 2, AmountUnit.PIECE)),
-    previewRecipeSource("negi-2", "味噌汁", previewAmount(1, 3, AmountUnit.PIECE)),
+    previewRecipeSource("negi-2", "麻婆豆腐", previewAmount(1, 2, AmountUnit.PIECE)),
 )
 
-private val previewSaltSources = persistentListOf<ShoppingListItemSource>(
-    ShoppingListItemSource.Manual(ShoppingListItemSourceId("salt-1"), amount = null, isPurchased = true),
-)
+private val previewMisoSoupNegiSources = listOf(previewRecipeSource("negi-3", "味噌汁", previewAmount(1, 3, AmountUnit.PIECE)))
 
 private val previewItems = persistentListOf(
     ShoppingListItemUiModel(
         sessionItemId = SessionItemId("negi"),
         displayName = "長ネギ",
-        combinedAmount = CombinedAmount.of(previewNegiSources),
-        sources = previewNegiSources,
+        combinedAmount = CombinedAmount.of(previewMapoTofuNegiSources + previewMisoSoupNegiSources),
+        sources = persistentListOf(
+            ShoppingListItemSourceUiModel.FromRecipe("麻婆豆腐", CombinedAmount.of(previewMapoTofuNegiSources)),
+            ShoppingListItemSourceUiModel.FromRecipe("味噌汁", CombinedAmount.of(previewMisoSoupNegiSources)),
+        ),
         isPurchased = false,
     ),
     ShoppingListItemUiModel(
         sessionItemId = SessionItemId("salt"),
         displayName = "塩",
-        combinedAmount = CombinedAmount.of(previewSaltSources),
-        sources = previewSaltSources,
+        combinedAmount = CombinedAmount.of(listOf(ShoppingListItemSource.Manual(ShoppingListItemSourceId("salt-1"), amount = null, isPurchased = true))),
+        sources = persistentListOf(ShoppingListItemSourceUiModel.Manual(amount = null)),
         isPurchased = true,
     ),
 )

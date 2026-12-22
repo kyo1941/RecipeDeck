@@ -99,6 +99,7 @@ data class ShoppingSession private constructor(
                     ingredient.sessionItemId to ShoppingListItemSource.FromRecipe(
                         id = ingredient.id,
                         sessionRecipeId = recipe.id,
+                        sourceRecipeId = recipe.sourceRecipeId,
                         recipeName = recipe.recipeName,
                         amount = ingredient.amount,
                         isExcluded = ingredient.isExcluded,

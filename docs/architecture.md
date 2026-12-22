@@ -151,7 +151,7 @@ erDiagram
 - `itemId` のない SessionItem が Session 限定の品目。Item を作らず、Session と同じ寿命を持つ（[spec.md](spec.md#item)）
 - 状態は持たない。買い物を終えると Session を削除するので、ある Session はいつも進行中である
 - PurchaseRecord は domain のクラスではない。購入の記録（「集約と不変条件」）を、購入済みの内訳1件を1行として描いている。購入の記録が Session の ID を指し、Session からは指さない
-- SessionRecipe の元 Recipe ID（`sourceRecipeId`）は画面遷移のためだけに持ち、元の Recipe が削除されても残す（[spec.md](spec.md#shoppingsession-への-recipe-追加)）。図で元の Recipe を「0か1」にしているのはそのため
+- SessionRecipe の元 Recipe ID（`sourceRecipeId`）は、画面遷移と、買い物リストで同じ Recipe の内訳をまとめて見せるために持ち、元の Recipe が削除されても残す（[spec.md](spec.md#shoppingsession-への-recipe-追加)）。図で元の Recipe を「0か1」にしているのはそのため
 - 手動追加は、SessionItem 内で省略可能（nullable）な `ManualAddition` として保持し、さらにその中に省略可能な分量を持たせる（2段階の nullable）。`ManualAddition` 自体が null であれば手動追加されていないことを示し、分量が null であれば「数量指定なしで手動追加された」ことを意味する
   - 単なる参照の有無だけでは、同一の Item が Recipe にも含まれている場合に手動追加分と区別できず、Recipe を除外した際に手動追加した行を残せなくなる
   - 3パターンの sealed interface で表現しようとすると「手動追加」という概念が型定義から失われ、手動追加に属性が追加された際に重複定義が生じる
@@ -159,6 +159,7 @@ erDiagram
 - 買い物リストは永続化せず、`ShoppingSession.toShoppingList()` が表示のたびに Session の中身から作る。SessionItem ごとに買い物項目（`ShoppingListItem`）を作り、その品目を必要とする Session 内の材料と手動追加を内訳（`ShoppingListItemSource`）として集める。同じ品目の分量を足すのは表示で行い、domain は足さない（[spec.md](spec.md#買い物リスト表示)）
   - 購入の記録から読んだ購入済みの内訳 ID を受け取り、内訳ごとに購入済みかを載せる。買い物項目の購入状態（`ShoppingListItem.isPurchased`）と、まとめて切り替える相手（`ShoppingListItem.sourcesToBuy`。除外していない内訳）は、内訳から導く
   - Recipe 由来の内訳は、どの Session 内の Recipe から来たか（`sessionRecipeId`）を持つ。同じ Recipe を2回足すと Session 内の Recipe は別になるので、元の Recipe や Recipe 名では、どの追加の内訳かを見分けられないため
+  - 元の Recipe ID（`sourceRecipeId`）も持つ。画面が、同じ Recipe から来た内訳を1行にまとめるときの鍵にするため（[spec.md](spec.md#買い物リスト表示)）。まとめるのは見せ方なので、domain の内訳は足した回ごとのままにする
   - 買う内訳の規則を ShoppingSession に置かないのは、買い物項目の購入状態の導き方まで Session が持つことになり、購入済みを ShoppingSession に持たせない方針（[spec.md](spec.md#購入済みチェック)）とずれるため。また、購入の記録に書く鍵を渡すためだけの関数が、UseCase の都合で Session に生えるため
   - 合計と内訳のどちらを見せるか、除外した材料や、材料がすべて除外された品目をどう見せるかは、表示側の責務とする。domain は除外の有無を内訳に残すだけで、見せ方を決めない
 
@@ -267,7 +268,7 @@ erDiagram
   - 分量（`Amount?`）は、数量の分子・分母・入力形式・単位の4つの列に開く（`AmountColumns`）。分量なしは4つとも空。Session の表でも同じ列の形を使う
   - ShoppingSession は `shopping_session` 表、Session 内の Recipe は `session_recipe` 表、品目は `session_item` 表、Session 内の材料は `session_recipe_ingredient` 表に置く。どの行も domain の ID を持つので、ID を主キーにする（「永続化との対応」の、行が ID を持つ場合）。並び順の列（`position`）は、Session 内の Recipe（追加した順）、品目（初めて Session に入った順。買い物リストの並び）、Session 内の材料（Recipe の中の材料の順）に置く
   - Session の中の行から親（Session、Session 内の Recipe）への外部キーは `CASCADE` にする。Session と寿命が同じためである。Session 内の材料から品目への外部キーは、親子ではなく集約の中の行どうしのつながりなので、`CASCADE` にしない。外部キーの子の列には索引を張る
-  - 元の Recipe ID（`source_recipe_id`）と品目の Item へのつながり（`item_id`）には外部キーを付けない。画面への移動のためだけのつながりで、元が消えても Session は残る（[spec.md](spec.md#shoppingsession)）
+  - 元の Recipe ID（`source_recipe_id`）と品目の Item へのつながり（`item_id`）には外部キーを付けない。Session は写した中身だけで成り立ち、元が消えても残る（[spec.md](spec.md#shoppingsession)）
   - データベースが守るのは、指す行が在ること（外部キー）と、集約をまたぐ規則（進行中の Session は最大1件）だけにする。行の中身についての集約の規則（同じ Item へのつながりと表示名の品目は1件など）は domain が守り、読み戻すときに `ShoppingSession.of` で確かめる。この一意制約は、SQLite が NULL どうしを別物として扱うので、Session 限定の品目（`item_id` が空）にはそもそも効かない
   - 日時（`Instant`）は、エポックからのミリ秒の1列で持つ。`Instant` と `Clock.System.now()` はミリ秒より細かいので、保存して読み戻すとミリ秒より下は落ちる。ミリ秒より細かい精度が要る機能はなく（画面に出すのは分の単位まで）、行を見分けるのは ID なので、落ちても困らない
   - 手動追加（`ManualAddition?`）は、品目の行の、内訳の ID の列と分量の4つの列で表す。手動追加の ID が空なのに分量の列が埋まっている行は、規則を満たさない行として読み戻しで失敗にする
@@ -565,6 +566,7 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
 購入済みのチェックは、ViewModel が最初に買い物リストを読めたときに購入の記録から復元し、その後は内訳 ID ごとにメモリで持つ。買い物リストの監視は続け、Recipe の追加で内訳が増えたら、その内訳だけ届いた値をメモリに足す。品目が購入済みでも、買う内訳が増えたら未購入に戻るためである。
 - UiState は、買い物リストとチェックのメモリを `combine` して作る。保存の失敗の知らせは、リストの中身と独立しているので、別の `StateFlow` で公開する
 - 買い物リストの UiState への変換で、`ShoppingListItem.sourcesToBuy` が空の品目を外す。残る品目の内訳と合わせた分量も同じ `sourcesToBuy` から作る
+- 画面に出す内訳の行（`ShoppingListItemSourceUiModel`）は、同じ変換の中で、元の Recipe ID ごとに内訳をまとめて作る。行の分量も `CombinedAmount.of` で合わせ、品目の合計と足し方を分けない。購入済みの切り替えは足した回ごとの内訳に対して行うので、行は購入状態を持たない
 - 監視を止めるかは、データの出どころごとに決める。買い物リストとチェックのメモリから作る UiState は、最初に画面が見られてから ViewModel が生きている間ずっと作り続ける（`SharingStarted.Lazily`）。保存の失敗の知らせは、画面が見えなくなってから5秒で止める（`WhileSubscribed`）
   - Item の一覧の UiState も `SharingStarted.Lazily` で作り続ける。上部のタブで「レシピ」に替えている間に、Recipe の保存で Item が増えるためである
   - 見ていない間に UiState を作るのを止めると、見ていない間に起きた変化（レシピのタブでの Recipe の追加など）が、戻った直後に一瞬古い状態で見える（Android のエミュレータで、データベースの監視も止めていたときは0.3秒、データベースの監視だけ続けたときも0.1秒ほど、追加前のチェックが出た）。Room の監視は表が書き換わったときにしか動かないので、続けても見ていない間の仕事はほとんど増えない

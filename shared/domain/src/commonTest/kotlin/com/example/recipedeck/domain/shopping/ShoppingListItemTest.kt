@@ -1,6 +1,7 @@
 package com.example.recipedeck.domain.shopping
 
 import com.example.recipedeck.domain.notBlankStringOrFail
+import com.example.recipedeck.domain.recipe.RecipeId
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,7 +14,7 @@ class ShoppingListItemTest {
     private val manual = ShoppingListItemSourceId("manual-green-onion")
 
     private fun fromRecipe(id: ShoppingListItemSourceId, isPurchased: Boolean, isExcluded: Boolean = false) =
-        ShoppingListItemSource.FromRecipe(id, SessionRecipeId("mapo-tofu-recipe"), notBlankStringOrFail("麻婆豆腐"), amount = null, isExcluded = isExcluded, isPurchased = isPurchased)
+        ShoppingListItemSource.FromRecipe(id, SessionRecipeId("mapo-tofu-recipe"), RecipeId("mapo-tofu"), notBlankStringOrFail("麻婆豆腐"), amount = null, isExcluded = isExcluded, isPurchased = isPurchased)
 
     private fun greenOnion(vararg sources: ShoppingListItemSource) =
         ShoppingListItem(SessionItemId("green-onion"), notBlankStringOrFail("長ネギ"), itemId = null, sources.toList().toImmutableList())

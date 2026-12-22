@@ -105,15 +105,22 @@ class ShoppingListViewModelTest {
         sources = persistentListOf(*sources),
     )
 
-    private fun recipeSource(id: String, amount: Amount?, isExcluded: Boolean = false, isPurchased: Boolean = false) =
-        ShoppingListItemSource.FromRecipe(
-            id = ShoppingListItemSourceId(id),
-            sessionRecipeId = SessionRecipeId("mapo-tofu"),
-            recipeName = NotBlankString.of("麻婆豆腐") ?: fail("Recipe 名が空白になっている"),
-            amount = amount,
-            isExcluded = isExcluded,
-            isPurchased = isPurchased,
-        )
+    private fun recipeSource(
+        id: String,
+        amount: Amount?,
+        isExcluded: Boolean = false,
+        isPurchased: Boolean = false,
+        sourceRecipeId: String = "mapo-tofu",
+        recipeName: String = "麻婆豆腐",
+    ) = ShoppingListItemSource.FromRecipe(
+        id = ShoppingListItemSourceId(id),
+        sessionRecipeId = SessionRecipeId("session-recipe-$id"),
+        sourceRecipeId = RecipeId(sourceRecipeId),
+        recipeName = NotBlankString.of(recipeName) ?: fail("Recipe 名が空白になっている"),
+        amount = amount,
+        isExcluded = isExcluded,
+        isPurchased = isPurchased,
+    )
 
     private fun manualSource(id: String, amount: Amount?) =
         ShoppingListItemSource.Manual(ShoppingListItemSourceId(id), amount, isPurchased = false)
@@ -130,6 +137,12 @@ class ShoppingListViewModelTest {
     private fun TestScope.combinedAmountOf(vararg sources: ShoppingListItemSource): CombinedAmount {
         return shownViewModel(shoppingListItem("長ネギ", *sources)).shown.items.single().combinedAmount
     }
+
+    private fun TestScope.shownSourcesOf(vararg sources: ShoppingListItemSource): List<ShoppingListItemSourceUiModel> =
+        shownViewModel(shoppingListItem("長ネギ", *sources)).shown.items.single().sources
+
+    private fun shownRecipeSource(recipeName: String, vararg combined: ShoppingListItemSource) =
+        ShoppingListItemSourceUiModel.FromRecipe(recipeName, CombinedAmount.of(combined.toList()))
 
     private val ShoppingListUiState.itemNames: List<String>
         get() = (this as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")).items.map { it.displayName }
@@ -175,7 +188,7 @@ class ShoppingListViewModelTest {
         val state = viewModel.uiState.value as? ShoppingListUiState.Shown ?: fail("買い物リストが表示されていない")
         assertEquals(listOf("長ネギ", "豆腐"), state.items.map { it.displayName })
         assertEquals(listOf(SessionItemId("session-item-長ネギ"), SessionItemId("session-item-豆腐")), state.items.map { it.sessionItemId })
-        assertEquals(persistentListOf<ShoppingListItemSource>(negiSource), state.items.first().sources)
+        assertEquals(listOf<ShoppingListItemSourceUiModel>(shownRecipeSource("麻婆豆腐", negiSource)), state.items.first().sources)
     }
 
     @Test
@@ -249,6 +262,55 @@ class ShoppingListViewModelTest {
 
         assertEquals(persistentListOf(fraction(Long.MAX_VALUE, 1), large), combined.amounts)
         assertEquals(false, combined.hasUnspecifiedAmount)
+    }
+
+    @Test
+    fun 同じRecipeを何度か足した内訳は最初に足した位置で1件にまとめ最後に足した回の名前を出す() = runTest {
+        val first = recipeSource("1", fraction(1, 2))
+        val misoSoup = recipeSource("2", fraction(1, 3), sourceRecipeId = "miso-soup", recipeName = "味噌汁")
+        val renamed = recipeSource("3", fraction(1, 4), recipeName = "辛い麻婆豆腐")
+        val manual = manualSource("4", fraction(1, 1))
+
+        assertEquals(
+            listOf(
+                shownRecipeSource("辛い麻婆豆腐", first, renamed),
+                shownRecipeSource("味噌汁", misoSoup),
+                ShoppingListItemSourceUiModel.Manual(fraction(1, 1)),
+            ),
+            shownSourcesOf(first, misoSoup, renamed, manual),
+        )
+    }
+
+    @Test
+    fun 名前が同じでも別のRecipeから来た内訳はまとめない() = runTest {
+        val mapoTofu = recipeSource("1", fraction(1, 2))
+        val anotherMapoTofu = recipeSource("2", fraction(1, 3), sourceRecipeId = "another-mapo-tofu")
+
+        assertEquals(
+            listOf<ShoppingListItemSourceUiModel>(shownRecipeSource("麻婆豆腐", mapoTofu), shownRecipeSource("麻婆豆腐", anotherMapoTofu)),
+            shownSourcesOf(mapoTofu, anotherMapoTofu),
+        )
+    }
+
+    @Test
+    fun 同じRecipeの内訳をまとめるとき除外した内訳は分量にも名前にも使わない() = runTest {
+        val toBuy = recipeSource("1", fraction(1, 2))
+        val excluded = recipeSource("2", fraction(1, 3), isExcluded = true, recipeName = "辛い麻婆豆腐")
+
+        assertEquals(listOf<ShoppingListItemSourceUiModel>(shownRecipeSource("麻婆豆腐", toBuy)), shownSourcesOf(toBuy, excluded))
+    }
+
+    @Test
+    fun 同じRecipeの内訳をまとめても同じ単位だけを足し分量のない回があることを残す() = runTest {
+        val source = shownSourcesOf(
+            recipeSource("1", fraction(1, 2)),
+            recipeSource("2", decimal(100, unit = AmountUnit.GRAM)),
+            recipeSource("3", amount = null),
+            recipeSource("4", fraction(1, 2)),
+        ).single() as? ShoppingListItemSourceUiModel.FromRecipe ?: fail("Recipe 由来の内訳になっていない")
+
+        assertEquals(persistentListOf(fraction(1, 1), decimal(100, unit = AmountUnit.GRAM)), source.combinedAmount.amounts)
+        assertEquals(true, source.combinedAmount.hasUnspecifiedAmount)
     }
 
     @Test
@@ -333,12 +395,12 @@ class ShoppingListViewModelTest {
 
         assertEquals(ShoppingListUiState.Shown(persistentListOf(), FinishShoppingStatus.NOT_REQUESTED), viewModel.uiState.value)
 
-        val added = recipeSource("2", fraction(1, 3)).copy(sessionRecipeId = SessionRecipeId("mapo-tofu-second-addition"))
+        val added = recipeSource("2", fraction(1, 3))
         results.value = listed(shoppingListItem("長ネギ", excluded, added))
 
         val item = viewModel.shown.items.single()
         assertEquals(negiId, item.sessionItemId)
-        assertEquals(added, item.sources.single())
+        assertEquals<ShoppingListItemSourceUiModel>(shownRecipeSource("麻婆豆腐", added), item.sources.single())
         assertEquals(false, item.isPurchased)
     }
 
@@ -434,13 +496,17 @@ class ShoppingListViewModelTest {
         val viewModel = observedViewModel(results) { _, _ -> MarkShoppingListItemPurchasedResult.Marked }
 
         results.value = listed(shoppingListItem("長ネギ", purchased.copy(isPurchased = false), manual.copy(isPurchased = true), excluded))
-        assertEquals(listOf(true, false), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(false, viewModel.isNegiPurchased)
+        results.value = listed(shoppingListItem("長ネギ", purchased.copy(isPurchased = false)))
+        assertEquals(true, viewModel.isNegiPurchased)
+        results.value = listed(shoppingListItem("長ネギ", manual.copy(isPurchased = true)))
+        assertEquals(false, viewModel.isNegiPurchased)
 
+        results.value = listed(shoppingListItem("長ネギ", purchased, manual, excluded))
         viewModel.togglePurchased(negiId)
         results.value = listed(shoppingListItem("長ネギ", purchased, manual.copy(isPurchased = true), excluded))
         results.value = listed(shoppingListItem("長ネギ", purchased.copy(isPurchased = false), manual, excluded))
 
-        assertEquals(listOf(true, true), viewModel.shown.items.single().sources.map { it.isPurchased })
         assertEquals(true, viewModel.isNegiPurchased)
     }
 
@@ -455,13 +521,15 @@ class ShoppingListViewModelTest {
         results.value = listed(shoppingListItem("長ネギ", original, excluded))
         assertEquals(true, viewModel.isNegiPurchased)
 
-        val added = recipeSource("3", fraction(1, 4))
+        val added = recipeSource("3", fraction(1, 4), sourceRecipeId = "miso-soup", recipeName = "味噌汁")
         results.value = listed(shoppingListItem("長ネギ", original, excluded, added))
-        assertEquals(listOf(true, false), viewModel.shown.items.single().sources.map { it.isPurchased })
+        assertEquals(false, viewModel.isNegiPurchased)
+        results.value = listed(shoppingListItem("長ネギ", original, excluded))
+        assertEquals(true, viewModel.isNegiPurchased)
+        results.value = listed(shoppingListItem("長ネギ", original, excluded, added))
         assertEquals(false, viewModel.isNegiPurchased)
 
         viewModel.togglePurchased(negiId)
-        assertEquals(listOf(true, true), viewModel.shown.items.single().sources.map { it.isPurchased })
         assertEquals(true, viewModel.isNegiPurchased)
     }
 
