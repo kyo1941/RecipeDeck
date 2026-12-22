@@ -9,10 +9,10 @@ import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlinx.collections.immutable.persistentSetOf
 
 class RoomItemRepositoryTest {
     private fun item(id: String, displayName: String) = Item(ItemId(id), notBlankStringOrFail(displayName))

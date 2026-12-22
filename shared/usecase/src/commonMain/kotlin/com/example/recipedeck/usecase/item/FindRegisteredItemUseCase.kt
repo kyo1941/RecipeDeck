@@ -18,10 +18,11 @@ fun FindRegisteredItemUseCase(
         val typedDisplayName = NotBlankString.of(displayName) ?: return FindRegisteredItemResult.NotRegistered
 
         return when (val found = itemRepository.findByDisplayName(typedDisplayName)) {
-            is Outcome.Success -> found.value
-                ?.takeIf { it.id != renamingItemId }
-                ?.let(FindRegisteredItemResult::Registered)
-                ?: FindRegisteredItemResult.NotRegistered
+            is Outcome.Success ->
+                found.value
+                    ?.takeIf { it.id != renamingItemId }
+                    ?.let(FindRegisteredItemResult::Registered)
+                    ?: FindRegisteredItemResult.NotRegistered
             is Outcome.Failure -> found.error.toFindRegisteredItemResult()
         }
     }
