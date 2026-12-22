@@ -24,8 +24,11 @@ import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.SearchItemsResult
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
-import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeListResult
+import com.example.recipedeck.usecase.recipe.GetRecipeListUseCase
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
 import com.example.recipedeck.usecase.shopping.GetPlannedShoppingListResult
 import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
@@ -35,10 +38,6 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -77,8 +76,8 @@ class AddRecipesInBulkViewModelTest {
     private val onePiece = Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)
     private val halfPork = Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM)
 
-    private fun recipe(id: String, name: String, status: RecipeStatus = RecipeStatus.READY, vararg ingredients: ObserveRecipeResult.Found.Ingredient) =
-        ObserveRecipeResult.Found(
+    private fun recipe(id: String, name: String, status: RecipeStatus = RecipeStatus.READY, vararg ingredients: RecipeIngredientWithItem) =
+        GetRecipeResult.Found(
             recipe = Recipe(
                 id = RecipeId(id),
                 createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -95,8 +94,8 @@ class AddRecipesInBulkViewModelTest {
         "recipe-mapo-tofu",
         "麻婆豆腐",
         RecipeStatus.READY,
-        ObserveRecipeResult.Found.Ingredient(tofu, onePiece),
-        ObserveRecipeResult.Found.Ingredient(pork, halfPork),
+        RecipeIngredientWithItem(tofu, onePiece),
+        RecipeIngredientWithItem(pork, halfPork),
     )
     private val misoSoup = recipe("recipe-miso-soup", "味噌汁")
     private val draft = recipe("recipe-draft", "下書きのレシピ", RecipeStatus.DRAFT)
@@ -109,7 +108,7 @@ class AddRecipesInBulkViewModelTest {
     private val sessionRecipeInCart = SessionRecipeId("session-recipe-in-cart")
     private val tofuInCart = recipeSource("tofu-in-cart", sessionRecipeInCart, pieces = 2)
 
-    private val listed = flowOf<ObserveRecipeListResult>(ObserveRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe)))
+    private val listed = GetRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe))
 
     private val listedPreview
         get() = GetPlannedShoppingListResult.Listed(
@@ -121,15 +120,15 @@ class AddRecipesInBulkViewModelTest {
         )
 
     private fun TestScope.viewModel(
-        recipeList: Flow<ObserveRecipeListResult> = listed,
-        observeRecipe: (RecipeId) -> ObserveRecipeResult = { recipesById[it] ?: ObserveRecipeResult.RecipeNoLongerExists },
+        getRecipeList: GetRecipeListUseCase = GetRecipeListUseCase { listed },
+        getRecipe: GetRecipeUseCase = GetRecipeUseCase { recipesById[it] ?: GetRecipeResult.RecipeNoLongerExists },
         addResult: AddRecipesToShoppingSessionResult = AddRecipesToShoppingSessionResult.Added(addedSessionRecipeIds, persistentListOf()),
         previewResult: () -> GetPlannedShoppingListResult = { listedPreview },
         searchItems: SearchItemsUseCase = SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) },
     ): AddRecipesInBulkViewModel {
         val viewModel = AddRecipesInBulkViewModel(
-            observeRecipeList = { recipeList },
-            observeRecipe = { flowOf(observeRecipe(it)) },
+            getRecipeList = getRecipeList,
+            getRecipe = getRecipe,
             addRecipesToShoppingSession = { inputs ->
                 addedInputs = inputs
                 addResult
@@ -179,7 +178,7 @@ class AddRecipesInBulkViewModelTest {
     private val AddRecipesInBulkViewModel.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
         get() = assertIs<AddRecipesInBulkEditorLoad.Loaded>(assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(state.page).load)
 
-    private fun AddRecipesInBulkViewModel.entryOf(recipe: ObserveRecipeResult.Found): RecipeCartEntry =
+    private fun AddRecipesInBulkViewModel.entryOf(recipe: GetRecipeResult.Found): RecipeCartEntry =
         state.contents.entries.find { it.recipeId == recipe.recipe.id } ?: fail("カートに ${recipe.recipe.name.value} がない")
 
     private fun RecipeCartEntry.inputs(): List<SessionIngredientInput> = toShoppingListAdditionInput().ingredients
@@ -199,15 +198,19 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    fun Recipeの一覧は開いたときに1回だけ読みその後の読み込みの失敗で失敗の表示に変えない() = runTest {
-        val recipeList = MutableSharedFlow<ObserveRecipeListResult>()
-        val viewModel = viewModel(recipeList = recipeList)
-        recipeList.emit(listed.first())
+    fun Recipeの一覧は開いたときに1回だけ読みカートに入れても読み直さない() = runTest {
+        var readCount = 0
+        val viewModel = viewModel(
+            getRecipeList = {
+                readCount++
+                listed
+            },
+        )
+
         viewModel.place(mapoTofu.recipe.id)
 
-        recipeList.emit(ObserveRecipeListResult.Unexpected(IllegalStateException("保存先から読み込めない")))
-
         assertEquals(listOf(mapoTofu.recipe.id), viewModel.state.contents.entries.map { it.recipeId })
+        assertEquals(1, readCount)
     }
 
     @Test
@@ -225,7 +228,7 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     fun Recipeが見つからなければカートに入れずまた入れられる状態に戻す() = runTest {
-        val viewModel = viewModel(observeRecipe = { ObserveRecipeResult.RecipeNoLongerExists })
+        val viewModel = viewModel(getRecipe = { GetRecipeResult.RecipeNoLongerExists })
 
         viewModel.place(mapoTofu.recipe.id)
 
@@ -401,7 +404,7 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     fun Recipeの一覧を読み終える前でも閉じられる() = runTest {
-        val viewModel = viewModel(recipeList = MutableSharedFlow())
+        val viewModel = viewModel(getRecipeList = { awaitCancellation() })
 
         assertEquals(AddRecipesInBulkUiState.Loading, viewModel.uiState.value)
         viewModel.requestClose()

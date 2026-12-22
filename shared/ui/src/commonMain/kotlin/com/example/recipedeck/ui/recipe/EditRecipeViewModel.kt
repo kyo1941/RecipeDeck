@@ -9,19 +9,18 @@ import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.usecase.recipe.EditRecipeResult
 import com.example.recipedeck.usecase.recipe.EditRecipeUseCase
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
-import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class EditRecipeViewModel(
     private val recipeId: RecipeId,
-    private val observeRecipe: ObserveRecipeUseCase,
+    private val getRecipe: GetRecipeUseCase,
     private val editRecipe: EditRecipeUseCase,
     private val itemCandidateSearcher: ItemCandidateSearcher,
     private val leftoverEditKeeper: LeftoverRecipeEditKeeper,
@@ -130,11 +129,11 @@ class EditRecipeViewModel(
     override fun keepEditing() = updateEditor { it.copy(isConfirmingDiscard = false) }
 
     private suspend fun load() {
-        val next = when (val result = observeRecipe(recipeId).first()) {
-            is ObserveRecipeResult.Found ->
+        val next = when (val result = getRecipe(recipeId)) {
+            is GetRecipeResult.Found ->
                 EditRecipeUiState.Editing(RecipeEditorUiState.startingWith(RecipeForm.of(result)).copy(offeredLeftover = leftoverEditKeeper.read()))
-            ObserveRecipeResult.RecipeNoLongerExists -> EditRecipeUiState.NoLongerExists
-            is ObserveRecipeResult.Unexpected ->
+            GetRecipeResult.RecipeNoLongerExists -> EditRecipeUiState.NoLongerExists
+            is GetRecipeResult.Unexpected ->
                 EditRecipeUiState.LoadFailed
                     .also { logger.e(result.cause) { "編集する Recipe を読み込めなかった" } }
         }

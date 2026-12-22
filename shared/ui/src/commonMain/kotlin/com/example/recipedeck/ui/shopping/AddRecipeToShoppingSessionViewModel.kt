@@ -11,8 +11,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
-import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
@@ -20,13 +20,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class AddRecipeToShoppingSessionViewModel(
     private val recipeId: RecipeId,
-    private val observeRecipe: ObserveRecipeUseCase,
+    private val getRecipe: GetRecipeUseCase,
     private val addRecipesToShoppingSession: AddRecipesToShoppingSessionUseCase,
     private val itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
@@ -153,13 +152,13 @@ class AddRecipeToShoppingSessionViewModel(
 
     private suspend fun load() {
         _uiState.value = AddRecipeToShoppingSessionUiState.Loading
-        val next = when (val result = observeRecipe(recipeId).first()) {
-            is ObserveRecipeResult.Found -> AddRecipeToShoppingSessionUiState.Editing(
+        val next = when (val result = getRecipe(recipeId)) {
+            is GetRecipeResult.Found -> AddRecipeToShoppingSessionUiState.Editing(
                 editor = SessionRecipeEditorUiState.startingWith(SessionRecipeForm.of(result)),
                 multiplier = MultiplierSelectionState.startingWith(),
             )
-            ObserveRecipeResult.RecipeNoLongerExists -> AddRecipeToShoppingSessionUiState.NoLongerExists
-            is ObserveRecipeResult.Unexpected ->
+            GetRecipeResult.RecipeNoLongerExists -> AddRecipeToShoppingSessionUiState.NoLongerExists
+            is GetRecipeResult.Unexpected ->
                 AddRecipeToShoppingSessionUiState.LoadFailed
                     .also { logger.e(result.cause) { "Session に追加する Recipe を読み込めなかった" } }
         }

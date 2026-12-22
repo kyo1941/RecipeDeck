@@ -9,7 +9,8 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.amount.AmountForm
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
@@ -44,7 +45,7 @@ data class RecipeForm(
     companion object {
         fun empty() = RecipeForm(name = "", isDraft = false, memo = "", ingredients = IngredientListForm.of(listOf(IngredientForm.empty())))
 
-        fun of(found: ObserveRecipeResult.Found) = RecipeForm(
+        fun of(found: GetRecipeResult.Found) = RecipeForm(
             name = found.recipe.name.value,
             isDraft = found.recipe.status == RecipeStatus.DRAFT,
             memo = found.recipe.memo?.value.orEmpty(),
@@ -132,7 +133,7 @@ data class IngredientForm(
             amount = AmountForm.of(amount),
         )
 
-        fun of(found: ObserveRecipeResult.Found.Ingredient) = of(found.item, found.amount)
+        fun of(found: RecipeIngredientWithItem) = of(found.item, found.amount)
 
         fun of(leftover: LeftoverRecipeEdit.Ingredient) = IngredientForm(
             name = leftover.name,

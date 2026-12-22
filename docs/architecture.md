@@ -202,7 +202,8 @@ erDiagram
 
 - 操作（アクション）ごとに1つ定義し、単一の `suspend operator fun invoke` を持たせる（形は「UI の方針」）。画面構成の変更が UseCase に波及しないよう、画面単位でのクラス設計は行わない
   - 表示し続ける読み出し（Recipe の一覧、買い物リスト）は、`suspend` にせず、結果の `Flow` を返す `operator fun invoke` にする。保存されるたびに新しい結果を流し、画面は読み直しを指示しない（「UI の方針」）
-  - 名前は、表示し続ける読み出しを `Observe〜`、1回だけ読むものを `Get〜`・`Find〜`・`Search〜` のように用途に合う動詞にする。`Show〜` のような画面がすることを表す名前にはしない。表示し続ける読み出しの成功の結果は、中身の名詞で `Found`（1件）と `Listed`（一覧）にする
+  - 名前は、表示し続ける読み出しを `Observe〜`、1回だけ読むものを `Get〜`・`Find〜`・`Search〜` のように用途に合う動詞にする。`Show〜` のような画面がすることを表す名前にはしない。読み出しの成功の結果は、中身の名詞で `Found`（1件）と `Listed`（一覧）にする
+  - 同じものを `Observe〜` と `Get〜` の両方で読むときも、結果の型は UseCase ごとに分け、中身のデータの型（`RecipeIngredientWithItem` など）と、それを組み立てる判定だけを共有する。`Get〜` は、`Observe〜` の最初の1回ではなく、Repository の1回だけ読む口から作る
 - ViewModel の `viewModelScope` から呼び出す。CMP では iOS も共通コード上の ViewModel から呼び出すため、Android と同様の設計となる
 - UseCase 内部ではディスパッチャ（スレッド）の切り替えを行わない。必要であれば Repository の実装側で切り替える
 - 結果は UseCase ごとの sealed interface で返却する。ViewModel は例外を catch せず、結果を UiState に変換するだけにとどめる（「UI の方針」）
@@ -249,7 +250,7 @@ erDiagram
 - データ層の実装では、利用する外部ライブラリから送出される例外を捕捉し、このドメイン失敗型にマッピングして返却する。これにより、UseCase 層が特定のライブラリに依存することを防ぐ
 - データ層の実装では、コルーチンの `CancellationException` を失敗型でラップせず、そのまま再送出（throw）する。失敗型にラップしてしまうと、全 UseCase 側でキャンセルの有無を個別に識別しなければならなくなるためである
 - この2つ（外部のライブラリの例外を失敗型にする、`CancellationException` を投げ直す）は、`:shared:data` の中の `outcomeOf` の1か所にまとめ、Repository と `TransactionRunner` の具象はそれを通す。domain に置かないのは、例外を捕まえて失敗型にするのがデータ層の仕事で、domain に依存する UseCase から使えないようにするためである
-- 表示し続ける読み出しのために、Repository に監視の口（`observeAll` など）を置き、`Flow<Outcome<…>>` を返す。1回だけ読む `suspend` の口は、保存の前に読む UseCase などのために残す
+- 表示し続ける読み出しのために、Repository に監視の口（`observeAll` など）を置き、`Flow<Outcome<…>>` を返す。1回だけ読む `suspend` の口（`findById`・`findAll` など）は、保存の前に読む UseCase と、開いたときに1回だけ読む画面のための `Get〜` の UseCase が使う
   - `:shared:domain` は kotlinx-coroutines-core に依存するが、使うのは Repository の interface の型（`Flow`）だけにする。dispatcher の切り替えなどは data の具象に閉じる
   - 読み出しの失敗では、監視を閉じない。表の変更を受けて読むたびに `outcomeOf` で包み、失敗も値として流す
   - Recipe の一覧の口は、並びを約束しない。並べ替えは ViewModel の変換で行う。一覧が大きくなってページングを入れるときに、並べ替えを SQL に移す

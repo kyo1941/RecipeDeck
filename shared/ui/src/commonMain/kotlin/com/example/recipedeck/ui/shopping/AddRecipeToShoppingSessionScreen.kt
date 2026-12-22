@@ -73,7 +73,8 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier_choi
 import com.example.recipedeck.ui.resources.session_recipe_editor_recipe_ingredients
 import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplier
 import com.example.recipedeck.ui.resources.session_recipe_editor_title
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
@@ -361,7 +362,7 @@ private val previewForm: SessionRecipeForm
         val onePiece = Amount(checkNotNull(Quantity.of(1)) { "1 は数量になる" }, QuantityNotation.DECIMAL, AmountUnit.PIECE)
         val porkGrams = Amount(checkNotNull(Quantity.of(200)) { "200 は数量になる" }, QuantityNotation.DECIMAL, AmountUnit.GRAM)
         return SessionRecipeForm.of(
-            ObserveRecipeResult.Found(
+            GetRecipeResult.Found(
                 recipe = Recipe(
                     id = RecipeId("recipe-1"),
                     createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -372,8 +373,8 @@ private val previewForm: SessionRecipeForm
                     ingredients = persistentListOf(RecipeIngredient(tofu.id, onePiece), RecipeIngredient(pork.id, porkGrams)),
                 ),
                 ingredients = persistentListOf(
-                    ObserveRecipeResult.Found.Ingredient(tofu, onePiece),
-                    ObserveRecipeResult.Found.Ingredient(pork, porkGrams),
+                    RecipeIngredientWithItem(tofu, onePiece),
+                    RecipeIngredientWithItem(pork, porkGrams),
                 ),
             ),
         )

@@ -46,6 +46,8 @@ import com.example.recipedeck.usecase.item.RenameItemUseCase
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.CreateRecipeUseCase
 import com.example.recipedeck.usecase.recipe.EditRecipeUseCase
+import com.example.recipedeck.usecase.recipe.GetRecipeListUseCase
+import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
@@ -236,6 +238,13 @@ interface AppGraph : ScreenViewModels {
         ObserveRecipeUseCase(recipeRepository, itemRepository)
 
     @Provides
+    fun provideGetRecipeListUseCase(recipeRepository: RecipeRepository): GetRecipeListUseCase = GetRecipeListUseCase(recipeRepository)
+
+    @Provides
+    fun provideGetRecipeUseCase(recipeRepository: RecipeRepository, itemRepository: ItemRepository): GetRecipeUseCase =
+        GetRecipeUseCase(recipeRepository, itemRepository)
+
+    @Provides
     fun provideRecipeViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
         undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
@@ -269,14 +278,14 @@ interface AppGraph : ScreenViewModels {
 
     @Provides
     fun provideEditRecipeViewModelFactory(
-        observeRecipeUseCase: ObserveRecipeUseCase,
+        getRecipeUseCase: GetRecipeUseCase,
         editRecipeUseCase: EditRecipeUseCase,
         itemCandidateSearcher: ItemCandidateSearcher,
         leftoverRecipeEditStore: LeftoverRecipeEditStore,
     ): EditRecipeViewModelFactory = EditRecipeViewModelFactory { recipeId ->
         EditRecipeViewModel(
             recipeId = recipeId,
-            observeRecipe = observeRecipeUseCase,
+            getRecipe = getRecipeUseCase,
             editRecipe = editRecipeUseCase,
             itemCandidateSearcher = itemCandidateSearcher,
             leftoverEditKeeper = LeftoverRecipeEditKeeper(leftoverRecipeEditStore, LeftoverRecipeEditKey.OfRecipe(recipeId)),
@@ -285,14 +294,14 @@ interface AppGraph : ScreenViewModels {
 
     @Provides
     fun provideAddRecipeToShoppingSessionViewModelFactory(
-        observeRecipeUseCase: ObserveRecipeUseCase,
+        getRecipeUseCase: GetRecipeUseCase,
         addRecipesToShoppingSessionUseCase: AddRecipesToShoppingSessionUseCase,
         itemCandidateSearcher: ItemCandidateSearcher,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): AddRecipeToShoppingSessionViewModelFactory = AddRecipeToShoppingSessionViewModelFactory { recipeId ->
         AddRecipeToShoppingSessionViewModel(
             recipeId = recipeId,
-            observeRecipe = observeRecipeUseCase,
+            getRecipe = getRecipeUseCase,
             addRecipesToShoppingSession = addRecipesToShoppingSessionUseCase,
             itemCandidateSearcher = itemCandidateSearcher,
             undoableRecipeAdditions = undoableRecipeAdditions,
@@ -357,15 +366,15 @@ interface AppGraph : ScreenViewModels {
 
     @Provides
     fun provideAddRecipesInBulkViewModel(
-        observeRecipeListUseCase: ObserveRecipeListUseCase,
-        observeRecipeUseCase: ObserveRecipeUseCase,
+        getRecipeListUseCase: GetRecipeListUseCase,
+        getRecipeUseCase: GetRecipeUseCase,
         addRecipesToShoppingSessionUseCase: AddRecipesToShoppingSessionUseCase,
         getPlannedShoppingListUseCase: GetPlannedShoppingListUseCase,
         itemCandidateSearcher: ItemCandidateSearcher,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): AddRecipesInBulkViewModel = AddRecipesInBulkViewModel(
-        observeRecipeList = observeRecipeListUseCase,
-        observeRecipe = observeRecipeUseCase,
+        getRecipeList = getRecipeListUseCase,
+        getRecipe = getRecipeUseCase,
         addRecipesToShoppingSession = addRecipesToShoppingSessionUseCase,
         getPlannedShoppingList = getPlannedShoppingListUseCase,
         itemCandidateSearcher = itemCandidateSearcher,

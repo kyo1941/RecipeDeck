@@ -15,6 +15,7 @@ import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.shopping.UndoableRecipeAddition
 import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionResult
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -55,7 +56,7 @@ class RecipeViewModelTest {
     private val ginger = Item(ItemId("item-ginger"), notBlank("生姜"))
     private val porkAmount = Amount(Quantity.of(200) ?: fail("数量が作れない"), QuantityNotation.DECIMAL, AmountUnit.GRAM)
 
-    private fun found(status: RecipeStatus = RecipeStatus.READY, memo: String? = null, ingredients: List<ObserveRecipeResult.Found.Ingredient> = emptyList()) =
+    private fun found(status: RecipeStatus = RecipeStatus.READY, memo: String? = null, ingredients: List<RecipeIngredientWithItem> = emptyList()) =
         ObserveRecipeResult.Found(
             recipe = Recipe(
                 id = RecipeId("recipe-1"),
@@ -105,7 +106,7 @@ class RecipeViewModelTest {
 
     @Test
     fun 材料を並びのまま表示名と分量にしメモも持つ() = runTest {
-        val result = found(memo = "強火で焼く", ingredients = listOf(ObserveRecipeResult.Found.Ingredient(pork, porkAmount), ObserveRecipeResult.Found.Ingredient(ginger, null)))
+        val result = found(memo = "強火で焼く", ingredients = listOf(RecipeIngredientWithItem(pork, porkAmount), RecipeIngredientWithItem(ginger, null)))
         val viewModel = RecipeViewModel(recipeId = RecipeId("recipe-1"), observeRecipe = { flowOf(result) }, undoAddingRecipes = { UndoAddingRecipesToShoppingSessionResult.Undone }, undoableRecipeAdditions = UndoableRecipeAdditions())
         subscribe(viewModel)
 
