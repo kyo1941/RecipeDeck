@@ -15,7 +15,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.recipe.SaveStatus
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,7 +36,7 @@ class AddRecipesInBulkStateTest {
     private fun quantity(numerator: Long, denominator: Long = 1): Quantity = Quantity.of(numerator, denominator) ?: fail("数量が作れない")
     private fun multiplier(numerator: Long, denominator: Long = 1): Multiplier = Multiplier.of(numerator, denominator) ?: fail("倍率が作れない")
 
-    private fun foundOf(recipeId: RecipeId, vararg ingredients: ObserveRecipeResult.Found.Ingredient): ObserveRecipeResult.Found {
+    private fun foundOf(recipeId: RecipeId, vararg ingredients: RecipeIngredientWithItem): GetRecipeResult.Found {
         val recipe = Recipe(
             recipeId,
             createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -45,7 +46,7 @@ class AddRecipesInBulkStateTest {
             memo = null,
             persistentListOf(*ingredients.map { RecipeIngredient(it.item.id, it.amount) }.toTypedArray()),
         )
-        return ObserveRecipeResult.Found(recipe, persistentListOf(*ingredients))
+        return GetRecipeResult.Found(recipe, persistentListOf(*ingredients))
     }
 
     private val AddRecipesInBulkState.loadedChoosableEditor: AddRecipesInBulkEditorLoad.Loaded
@@ -102,7 +103,7 @@ class AddRecipesInBulkStateTest {
         assertFalse(placing.canAddToShoppingList)
         assertEquals(placing, placing.shoppingListAdditionRequested())
         assertTrue(placing.placementFinished(mapoTofu, foundOf(mapoTofu)).canAddToShoppingList)
-        assertTrue(placing.placementFinished(mapoTofu, ObserveRecipeResult.RecipeNoLongerExists).canAddToShoppingList)
+        assertTrue(placing.placementFinished(mapoTofu, GetRecipeResult.RecipeNoLongerExists).canAddToShoppingList)
     }
 
     @Test
@@ -118,8 +119,8 @@ class AddRecipesInBulkStateTest {
     fun Recipeを読めなかったときは入れずに入れている途中から外す() {
         val placing = assertNotNull(AddRecipesInBulkState().placementStarted(mapoTofu))
 
-        assertEquals(AddRecipesInBulkState(), placing.placementFinished(mapoTofu, ObserveRecipeResult.RecipeNoLongerExists))
-        assertEquals(AddRecipesInBulkState(), placing.placementFinished(mapoTofu, ObserveRecipeResult.Unexpected(RuntimeException())))
+        assertEquals(AddRecipesInBulkState(), placing.placementFinished(mapoTofu, GetRecipeResult.RecipeNoLongerExists))
+        assertEquals(AddRecipesInBulkState(), placing.placementFinished(mapoTofu, GetRecipeResult.Unexpected(RuntimeException())))
     }
 
     @Test
@@ -238,7 +239,7 @@ class AddRecipesInBulkStateTest {
         val loading = assertNotNull(AddRecipesInBulkState().withMultiplierIncreased(mapoTofu).choosableRecipeEditingStarted(mapoTofu))
 
         val loaded = loading.editorLoadFinished(mapoTofu, foundOf(mapoTofu))
-        val failed = loading.editorLoadFinished(mapoTofu, ObserveRecipeResult.Unexpected(RuntimeException()))
+        val failed = loading.editorLoadFinished(mapoTofu, GetRecipeResult.Unexpected(RuntimeException()))
 
         assertEquals(loading.multiplierToApplyOf(mapoTofu), loaded.loadedChoosableEditor.multiplier.multiplierToApply)
         assertNull(loaded.editorLoadRetried())
@@ -279,7 +280,7 @@ class AddRecipesInBulkStateTest {
     @Test
     fun 選ぶ一覧からの調整で読み終える前に閉じると確かめずに選ぶ一覧に戻る() {
         val loading = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
-        val failed = loading.editorLoadFinished(mapoTofu, ObserveRecipeResult.Unexpected(RuntimeException()))
+        val failed = loading.editorLoadFinished(mapoTofu, GetRecipeResult.Unexpected(RuntimeException()))
 
         assertEquals(AddRecipesInBulkPage.Choosing(), loading.editingCloseRequested().page)
         assertEquals(AddRecipesInBulkPage.Choosing(), failed.editingCloseRequested().page)
@@ -317,7 +318,7 @@ class AddRecipesInBulkStateTest {
     fun カートの編集で打ちかけの分数を確定すると分量なしになり開き直すと空欄で再入力できる() {
         val found = foundOf(
             mapoTofu,
-            ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
+            RecipeIngredientWithItem(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
         )
         val cart = assertNotNull(AddRecipesInBulkState().placementStarted(mapoTofu)).placementFinished(mapoTofu, found).cartOpened()
 
@@ -614,7 +615,7 @@ class AddRecipesInBulkStateTest {
     @Test
     fun Recipeが見つからない調整は読み直せず確かめずに選ぶ一覧に戻る() {
         val missing = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
-            .editorLoadFinished(mapoTofu, ObserveRecipeResult.RecipeNoLongerExists)
+            .editorLoadFinished(mapoTofu, GetRecipeResult.RecipeNoLongerExists)
 
         assertNull(missing.editorLoadRetried())
         assertEquals(AddRecipesInBulkState(), missing.editingCloseRequested())
@@ -682,7 +683,7 @@ class AddRecipesInBulkStateTest {
     }
 
     private fun tofuOf(pieces: Long) =
-        ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(pieces), QuantityNotation.DECIMAL, AmountUnit.PIECE))
+        RecipeIngredientWithItem(tofu, Amount(quantity(pieces), QuantityNotation.DECIMAL, AmountUnit.PIECE))
 
     private fun cartEditingWithQuantity(
         numerator: Long,
@@ -692,7 +693,7 @@ class AddRecipesInBulkStateTest {
         multiplierSteps: Int = 0,
     ): AddRecipesInBulkState {
         val amount = Amount(quantity(numerator, denominator), notation, AmountUnit.GRAM)
-        val found = foundOf(mapoTofu, ObserveRecipeResult.Found.Ingredient(tofu, amount))
+        val found = foundOf(mapoTofu, RecipeIngredientWithItem(tofu, amount))
         val choosing = (0 until kotlin.math.abs(multiplierSteps)).fold(AddRecipesInBulkState()) { state, _ ->
             if (multiplierSteps > 0) state.withMultiplierIncreased(mapoTofu) else state.withMultiplierDecreased(mapoTofu)
         }

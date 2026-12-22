@@ -14,7 +14,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.usecase.ingredient.ItemInput
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import kotlinx.collections.immutable.toPersistentList
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +33,7 @@ class RecipeFormTest {
     private val pork = Item(ItemId("item-pork"), notBlank("豚肉"))
     private val ginger = Item(ItemId("item-ginger"), notBlank("生姜"))
 
-    private fun found(status: RecipeStatus, vararg ingredients: Pair<Item, Amount?>) = ObserveRecipeResult.Found(
+    private fun found(status: RecipeStatus, vararg ingredients: Pair<Item, Amount?>) = GetRecipeResult.Found(
         recipe = Recipe(
             id = RecipeId("recipe"),
             createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -42,7 +43,7 @@ class RecipeFormTest {
             memo = null,
             ingredients = ingredients.map { (item, amount) -> RecipeIngredient(item.id, amount) }.toPersistentList(),
         ),
-        ingredients = ingredients.map { (item, amount) -> ObserveRecipeResult.Found.Ingredient(item, amount) }.toPersistentList(),
+        ingredients = ingredients.map { (item, amount) -> RecipeIngredientWithItem(item, amount) }.toPersistentList(),
     )
 
     private fun typed(name: String, quantity: String, unit: AmountUnit?) =

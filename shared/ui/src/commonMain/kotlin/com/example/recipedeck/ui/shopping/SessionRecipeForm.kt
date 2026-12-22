@@ -11,7 +11,7 @@ import com.example.recipedeck.ui.amount.AmountForm
 import com.example.recipedeck.ui.recipe.IngredientForm
 import com.example.recipedeck.ui.recipe.IngredientListForm
 import com.example.recipedeck.usecase.ingredient.ItemInput
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -71,7 +71,7 @@ data class SessionRecipeForm(
         extraIngredients.rows.mapNotNull { it.ingredient.toCartExtraIngredientOrNull() }.toImmutableList()
 
     companion object {
-        fun of(found: ObserveRecipeResult.Found) = SessionRecipeForm(
+        fun of(found: GetRecipeResult.Found) = SessionRecipeForm(
             recipeName = found.recipe.name,
             recipeIngredients = found.ingredients.mapIndexed { index, ingredient ->
                 RecipeIngredientForm.of(index.toLong(), ingredient.item, ingredient.amount, isExcluded = false)

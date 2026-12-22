@@ -20,8 +20,9 @@ import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.SearchItemsResult
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
-import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
@@ -29,7 +30,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -64,7 +64,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     private val pork = Item(ItemId("item-pork"), notBlank("豚ひき肉"))
     private val onePiece = Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)
     private val halfPork = Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM)
-    private val mapoTofu = ObserveRecipeResult.Found(
+    private val mapoTofu = GetRecipeResult.Found(
         recipe = Recipe(
             id = RecipeId("recipe-1"),
             createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -75,8 +75,8 @@ class AddRecipeToShoppingSessionViewModelTest {
             ingredients = persistentListOf(RecipeIngredient(tofu.id, onePiece), RecipeIngredient(pork.id, halfPork)),
         ),
         ingredients = persistentListOf(
-            ObserveRecipeResult.Found.Ingredient(tofu, onePiece),
-            ObserveRecipeResult.Found.Ingredient(pork, halfPork),
+            RecipeIngredientWithItem(tofu, onePiece),
+            RecipeIngredientWithItem(pork, halfPork),
         ),
     )
     private val addedSessionRecipeId = SessionRecipeId("session-recipe-1")
@@ -87,13 +87,13 @@ class AddRecipeToShoppingSessionViewModelTest {
     private var addedIngredients: List<SessionIngredientInput>? = null
 
     private fun viewModel(
-        recipe: ObserveRecipeResult = mapoTofu,
-        observeRecipe: ObserveRecipeUseCase = ObserveRecipeUseCase { flowOf(recipe) },
+        recipe: GetRecipeResult = mapoTofu,
+        getRecipe: GetRecipeUseCase = GetRecipeUseCase { recipe },
         result: suspend () -> AddRecipesToShoppingSessionResult = { AddRecipesToShoppingSessionResult.Added(persistentListOf(addedSessionRecipeId), persistentListOf()) },
         searchItems: SearchItemsUseCase = SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) },
     ) = AddRecipeToShoppingSessionViewModel(
         recipeId = mapoTofu.recipe.id,
-        observeRecipe = observeRecipe,
+        getRecipe = getRecipe,
         addRecipesToShoppingSession = AddRecipesToShoppingSessionUseCase { additions ->
             val addition = additions.single()
             assertEquals(mapoTofu.recipe.id, addition.recipeId)
@@ -181,7 +181,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     fun 倍率を掛けた数量は入力形式を引き継ぎ手で打てる桁を超えても正確に渡す() = runTest {
         val eighth = Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)
         val viewModel = viewModel(
-            recipe = mapoTofu.copy(ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(tofu, eighth))),
+            recipe = mapoTofu.copy(ingredients = persistentListOf(RecipeIngredientWithItem(tofu, eighth))),
         )
 
         viewModel.selectMultiplier(multiplier(1, 4))
@@ -293,15 +293,15 @@ class AddRecipeToShoppingSessionViewModelTest {
 
     @Test
     fun Recipeが無ければ見つからないことを示す() = runTest {
-        val viewModel = viewModel(recipe = ObserveRecipeResult.RecipeNoLongerExists)
+        val viewModel = viewModel(recipe = GetRecipeResult.RecipeNoLongerExists)
 
         assertEquals(AddRecipeToShoppingSessionUiState.NoLongerExists, viewModel.uiState.value)
     }
 
     @Test
     fun 読み込みに失敗したら再試行で読み直す() = runTest {
-        var results = listOf<ObserveRecipeResult>(ObserveRecipeResult.Unexpected(IllegalStateException("broken")), mapoTofu)
-        val viewModel = viewModel(observeRecipe = { flowOf(results.first().also { results = results.drop(1) }) })
+        var results = listOf<GetRecipeResult>(GetRecipeResult.Unexpected(IllegalStateException("broken")), mapoTofu)
+        val viewModel = viewModel(getRecipe = { results.first().also { results = results.drop(1) } })
         assertEquals(AddRecipeToShoppingSessionUiState.LoadFailed, viewModel.uiState.value)
 
         viewModel.retry()

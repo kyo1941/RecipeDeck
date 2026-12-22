@@ -8,7 +8,7 @@ import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.ImmutableList
@@ -115,7 +115,7 @@ data class RecipeCartEntry(
     )
 
     companion object {
-        fun of(found: ObserveRecipeResult.Found, multiplierToApply: Multiplier): RecipeCartEntry? {
+        fun of(found: GetRecipeResult.Found, multiplierToApply: Multiplier): RecipeCartEntry? {
             val ingredients = found.ingredients.map { ingredient ->
                 val amount = ingredient.amount?.let { it.times(multiplierToApply) ?: return null }
                 RecipeIngredient(ingredient.item, amount, isExcluded = false)

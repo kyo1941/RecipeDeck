@@ -18,13 +18,13 @@ import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.SearchItemsResult
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.EditRecipeResult
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
-import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -55,7 +55,7 @@ class EditRecipeViewModelTest {
 
     private val pork = Item(ItemId("item-pork"), notBlank("豚肉"))
     private val halfPiece = Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.PIECE)
-    private val gingerPork = ObserveRecipeResult.Found(
+    private val gingerPork = GetRecipeResult.Found(
         recipe = Recipe(
             id = RecipeId("recipe-1"),
             createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -65,19 +65,19 @@ class EditRecipeViewModelTest {
             memo = notBlank("強火で焼く"),
             ingredients = persistentListOf(RecipeIngredient(pork.id, halfPiece)),
         ),
-        ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(pork, halfPiece)),
+        ingredients = persistentListOf(RecipeIngredientWithItem(pork, halfPiece)),
     )
 
     private var editedRecipeId: RecipeId? = null
     private var editedIngredients: List<IngredientInput>? = null
 
     private fun viewModel(
-        observeRecipe: ObserveRecipeUseCase = ObserveRecipeUseCase { flowOf(gingerPork) },
+        getRecipe: GetRecipeUseCase = GetRecipeUseCase { gingerPork },
         result: EditRecipeResult = EditRecipeResult.Saved(persistentListOf()),
         searchItems: SearchItemsUseCase = SearchItemsUseCase { SearchItemsResult.Found(persistentListOf()) },
     ) = EditRecipeViewModel(
         recipeId = gingerPork.recipe.id,
-        observeRecipe = observeRecipe,
+        getRecipe = getRecipe,
         editRecipe = { recipeId, _, _, _, ingredients ->
             editedRecipeId = recipeId
             editedIngredients = ingredients
@@ -125,15 +125,15 @@ class EditRecipeViewModelTest {
 
     @Test
     fun 開いたRecipeのIDで読む() = runTest {
-        var observedRecipeId: RecipeId? = null
+        var readRecipeId: RecipeId? = null
         viewModel(
-            observeRecipe = { recipeId ->
-                observedRecipeId = recipeId
-                flowOf(gingerPork)
+            getRecipe = { recipeId ->
+                readRecipeId = recipeId
+                gingerPork
             },
         )
 
-        assertEquals(gingerPork.recipe.id, observedRecipeId)
+        assertEquals(gingerPork.recipe.id, readRecipeId)
     }
 
     @Test
@@ -166,7 +166,7 @@ class EditRecipeViewModelTest {
 
     @Test
     fun 編集するRecipeがなければそのことを状態にする() = runTest {
-        val viewModel = viewModel(observeRecipe = { flowOf(ObserveRecipeResult.RecipeNoLongerExists) })
+        val viewModel = viewModel(getRecipe = { GetRecipeResult.RecipeNoLongerExists })
 
         assertEquals(EditRecipeUiState.NoLongerExists, viewModel.uiState.value)
     }
@@ -175,9 +175,9 @@ class EditRecipeViewModelTest {
     fun 読み込みに失敗したら再試行で読み直す() = runTest {
         var calls = 0
         val viewModel = viewModel(
-            observeRecipe = {
+            getRecipe = {
                 calls++
-                if (calls == 1) flowOf(ObserveRecipeResult.Unexpected(IllegalStateException())) else flowOf(gingerPork)
+                if (calls == 1) GetRecipeResult.Unexpected(IllegalStateException()) else gingerPork
             },
         )
         assertEquals(EditRecipeUiState.LoadFailed, viewModel.uiState.value)
@@ -189,18 +189,18 @@ class EditRecipeViewModelTest {
 
     @Test
     fun 読み込み中に閉じたら読み込みが終わっても閉じたままになる() = runTest {
-        val results = MutableSharedFlow<ObserveRecipeResult>()
-        val viewModel = viewModel(observeRecipe = { results })
+        val pending = CompletableDeferred<GetRecipeResult>()
+        val viewModel = viewModel(getRecipe = { pending.await() })
 
         viewModel.requestClose()
-        results.emit(gingerPork)
+        pending.complete(gingerPork)
 
         assertEquals(EditRecipeUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
     fun 見つからない画面で閉じると閉じる() = runTest {
-        val viewModel = viewModel(observeRecipe = { flowOf(ObserveRecipeResult.RecipeNoLongerExists) })
+        val viewModel = viewModel(getRecipe = { GetRecipeResult.RecipeNoLongerExists })
 
         viewModel.requestClose()
 
@@ -275,7 +275,7 @@ class EditRecipeViewModelTest {
     fun Recipeが見つからなければ残った編集を消す() = runTest {
         leftoverEdits.save(leftoverKey, RecipeForm.of(gingerPork).toLeftoverEdit())
 
-        viewModel(observeRecipe = { flowOf(ObserveRecipeResult.RecipeNoLongerExists) })
+        viewModel(getRecipe = { GetRecipeResult.RecipeNoLongerExists })
 
         assertEquals(emptyMap(), leftoverEdits.edits.value)
     }
@@ -285,9 +285,9 @@ class EditRecipeViewModelTest {
         val twoWhole = Amount(quantity(2), QuantityNotation.FRACTION, AmountUnit.PIECE)
         val found = gingerPork.copy(
             recipe = gingerPork.recipe.copy(ingredients = persistentListOf(RecipeIngredient(pork.id, twoWhole))),
-            ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(pork, twoWhole)),
+            ingredients = persistentListOf(RecipeIngredientWithItem(pork, twoWhole)),
         )
-        val viewModel = viewModel(observeRecipe = { flowOf(found) })
+        val viewModel = viewModel(getRecipe = { found })
         assertEquals("2", viewModel.editor.form.ingredients.rows.single().ingredient.quantity.text)
 
         viewModel.changeMemo("弱火で焼く")

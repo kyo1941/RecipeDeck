@@ -14,7 +14,8 @@ import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.persistentListOf
@@ -38,20 +39,20 @@ class RecipeCartContentsTest {
 
     private fun mapoTofu(appliedMultiplier: Multiplier = multiplier(1)) = mapoTofuOf(
         appliedMultiplier,
-        ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
-        ObserveRecipeResult.Found.Ingredient(pork, Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM)),
+        RecipeIngredientWithItem(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
+        RecipeIngredientWithItem(pork, Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM)),
     )
 
     private fun tofuTwice(appliedMultiplier: Multiplier = multiplier(1)) = mapoTofuOf(
         appliedMultiplier,
-        ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
-        ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(3), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
+        RecipeIngredientWithItem(tofu, Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
+        RecipeIngredientWithItem(tofu, Amount(quantity(3), QuantityNotation.DECIMAL, AmountUnit.PIECE)),
     )
 
-    private fun mapoTofuOf(appliedMultiplier: Multiplier, vararg ingredients: ObserveRecipeResult.Found.Ingredient): RecipeCartEntry =
+    private fun mapoTofuOf(appliedMultiplier: Multiplier, vararg ingredients: RecipeIngredientWithItem): RecipeCartEntry =
         assertNotNull(RecipeCartEntry.of(foundMapoTofu(*ingredients), appliedMultiplier))
 
-    private fun foundMapoTofu(vararg ingredients: ObserveRecipeResult.Found.Ingredient): ObserveRecipeResult.Found {
+    private fun foundMapoTofu(vararg ingredients: RecipeIngredientWithItem): GetRecipeResult.Found {
         val recipe = Recipe(
             mapoTofuId,
             createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -61,12 +62,12 @@ class RecipeCartContentsTest {
             memo = null,
             persistentListOf(*ingredients.map { RecipeIngredient(it.item.id, it.amount) }.toTypedArray()),
         )
-        return ObserveRecipeResult.Found(recipe, persistentListOf(*ingredients))
+        return GetRecipeResult.Found(recipe, persistentListOf(*ingredients))
     }
 
     private fun misoSoup(appliedMultiplier: Multiplier = multiplier(1)): RecipeCartEntry {
         val recipe = Recipe(misoSoupId, createdAt = Instant.parse("2026-10-04T10:00:00Z"), notBlank("味噌汁"), RecipeStatus.READY, photoRef = null, memo = null, persistentListOf())
-        return assertNotNull(RecipeCartEntry.of(ObserveRecipeResult.Found(recipe, persistentListOf()), appliedMultiplier))
+        return assertNotNull(RecipeCartEntry.of(GetRecipeResult.Found(recipe, persistentListOf()), appliedMultiplier))
     }
 
     private fun RecipeCartEntry.withRow(index: Int, transform: (RecipeCartEntry.RecipeIngredient) -> RecipeCartEntry.RecipeIngredient) =
@@ -253,14 +254,14 @@ class RecipeCartContentsTest {
 
     @Test
     fun 倍率を掛けた分量があふれるRecipeは1件にしない() {
-        val found = foundMapoTofu(ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(2), QuantityNotation.DECIMAL, AmountUnit.PIECE)))
+        val found = foundMapoTofu(RecipeIngredientWithItem(tofu, Amount(quantity(2), QuantityNotation.DECIMAL, AmountUnit.PIECE)))
 
         assertNull(RecipeCartEntry.of(found, multiplier(Long.MAX_VALUE)))
     }
 
     @Test
     fun 分量のない材料は倍率を掛けても分量なしのままにする() {
-        val entry = mapoTofuOf(multiplier(2), ObserveRecipeResult.Found.Ingredient(tofu, amount = null))
+        val entry = mapoTofuOf(multiplier(2), RecipeIngredientWithItem(tofu, amount = null))
 
         assertNull(entry.recipeIngredients.single().amount)
     }

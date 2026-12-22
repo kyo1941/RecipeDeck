@@ -3,7 +3,7 @@ package com.example.recipedeck.ui.shopping
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.recipe.SaveStatus
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
@@ -40,9 +40,9 @@ data class AddRecipesInBulkState(
             copy(multipliersOfPlacingRecipes = (multipliersOfPlacingRecipes + (recipeId to multiplierToApplyOf(recipeId))).toImmutableMap())
         }
 
-    fun placementFinished(recipeId: RecipeId, result: ObserveRecipeResult): AddRecipesInBulkState {
+    fun placementFinished(recipeId: RecipeId, result: GetRecipeResult): AddRecipesInBulkState {
         val multiplier = multipliersOfPlacingRecipes[recipeId] ?: return this
-        val placed = (result as? ObserveRecipeResult.Found)?.let { found ->
+        val placed = (result as? GetRecipeResult.Found)?.let { found ->
             RecipeCartEntry.of(found, multiplier)?.let(contents::placed)
         }
         return copy(contents = placed ?: contents, multipliersOfPlacingRecipes = (multipliersOfPlacingRecipes - recipeId).toImmutableMap())
@@ -86,16 +86,16 @@ data class AddRecipesInBulkState(
         return copy(page = AddRecipesInBulkPage.Editing.CartEntry(recipeId, editor))
     }
 
-    fun editorLoadFinished(recipeId: RecipeId, result: ObserveRecipeResult): AddRecipesInBulkState {
+    fun editorLoadFinished(recipeId: RecipeId, result: GetRecipeResult): AddRecipesInBulkState {
         val editingPage = page as? AddRecipesInBulkPage.Editing.ChoosableRecipe ?: return this
         if (editingPage.recipeId != recipeId || editingPage.load != AddRecipesInBulkEditorLoad.Loading) return this
         val load = when (result) {
-            is ObserveRecipeResult.Found -> AddRecipesInBulkEditorLoad.Loaded(
+            is GetRecipeResult.Found -> AddRecipesInBulkEditorLoad.Loaded(
                 editor = SessionRecipeEditorUiState.startingWith(SessionRecipeForm.of(result)),
                 multiplier = MultiplierSelectionState.startingWith(multiplierToApplyOf(recipeId)),
             )
-            ObserveRecipeResult.RecipeNoLongerExists -> AddRecipesInBulkEditorLoad.RecipeNoLongerExists
-            is ObserveRecipeResult.Unexpected -> AddRecipesInBulkEditorLoad.LoadFailed
+            GetRecipeResult.RecipeNoLongerExists -> AddRecipesInBulkEditorLoad.RecipeNoLongerExists
+            is GetRecipeResult.Unexpected -> AddRecipesInBulkEditorLoad.LoadFailed
         }
         return copy(page = editingPage.copy(load = load))
     }

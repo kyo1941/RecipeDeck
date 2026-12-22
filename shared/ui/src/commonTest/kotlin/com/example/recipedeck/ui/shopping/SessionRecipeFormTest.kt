@@ -16,7 +16,8 @@ import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
@@ -38,7 +39,7 @@ class SessionRecipeFormTest {
     private val greenOnion = Item(ItemId("item-green-onion"), notBlank("長ねぎ"))
 
     private fun formWith(amount: Amount?): SessionRecipeForm {
-        val found = ObserveRecipeResult.Found(
+        val found = GetRecipeResult.Found(
             recipe = Recipe(
                 id = recipeId,
                 createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -48,7 +49,7 @@ class SessionRecipeFormTest {
                 memo = null,
                 ingredients = persistentListOf(RecipeIngredient(pork.id, amount)),
             ),
-            ingredients = persistentListOf(ObserveRecipeResult.Found.Ingredient(pork, amount)),
+            ingredients = persistentListOf(RecipeIngredientWithItem(pork, amount)),
         )
         return SessionRecipeForm.of(found)
     }

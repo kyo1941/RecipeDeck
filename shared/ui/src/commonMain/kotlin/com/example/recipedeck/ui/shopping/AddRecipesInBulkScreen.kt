@@ -95,7 +95,8 @@ import com.example.recipedeck.ui.resources.recipe_load_failed
 import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplier
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
-import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
+import com.example.recipedeck.usecase.recipe.GetRecipeResult
+import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -453,13 +454,13 @@ private fun RecipeCartEntryContent(recipe: RecipeInCart, enabled: Boolean, actio
     )
 }
 
-private fun previewRecipeFound(): ObserveRecipeResult.Found {
+private fun previewRecipeFound(): GetRecipeResult.Found {
     fun notBlank(raw: String) = checkNotNull(NotBlankString.of(raw)) { "空白でない名前を渡している" }
     val tofu = Item(ItemId("item-tofu"), notBlank("豆腐"))
     val pork = Item(ItemId("item-pork"), notBlank("豚ひき肉"))
     val onePiece = Amount(checkNotNull(Quantity.of(1)) { "1 は数量になる" }, QuantityNotation.DECIMAL, AmountUnit.PIECE)
     val porkGrams = Amount(checkNotNull(Quantity.of(200)) { "200 は数量になる" }, QuantityNotation.DECIMAL, AmountUnit.GRAM)
-    return ObserveRecipeResult.Found(
+    return GetRecipeResult.Found(
         recipe = Recipe(
             id = RecipeId("recipe-1"),
             createdAt = Instant.parse("2026-10-04T10:00:00Z"),
@@ -470,8 +471,8 @@ private fun previewRecipeFound(): ObserveRecipeResult.Found {
             ingredients = persistentListOf(RecipeIngredient(tofu.id, onePiece), RecipeIngredient(pork.id, porkGrams)),
         ),
         ingredients = persistentListOf(
-            ObserveRecipeResult.Found.Ingredient(tofu, onePiece),
-            ObserveRecipeResult.Found.Ingredient(pork, porkGrams),
+            RecipeIngredientWithItem(tofu, onePiece),
+            RecipeIngredientWithItem(pork, porkGrams),
         ),
     )
 }

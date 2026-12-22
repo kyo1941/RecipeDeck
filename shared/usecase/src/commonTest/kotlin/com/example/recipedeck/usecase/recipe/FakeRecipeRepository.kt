@@ -31,6 +31,11 @@ class FakeRecipeRepository : RecipeRepository {
         return Outcome.Success(savedRecipes.lastOrNull { it.id == id })
     }
 
+    override suspend fun findAll(): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure> {
+        findFailure?.let { return Outcome.Failure(it) }
+        return Outcome.Success(savedRecipes.associateBy { it.id }.values.toImmutableSet())
+    }
+
     override suspend fun findUsingItem(itemId: ItemId): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure> {
         findFailure?.let { return Outcome.Failure(it) }
         val latestRecipes = savedRecipes.associateBy { it.id }.values

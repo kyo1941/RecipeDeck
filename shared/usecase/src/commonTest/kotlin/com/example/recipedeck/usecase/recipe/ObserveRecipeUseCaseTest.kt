@@ -47,7 +47,7 @@ class ObserveRecipeUseCaseTest {
         val gingerPork = recipe(onion, pork)
         recipeRepository.savedRecipes += gingerPork
 
-        val expected = ObserveRecipeResult.Found(gingerPork, persistentListOf(ObserveRecipeResult.Found.Ingredient(onion, null), ObserveRecipeResult.Found.Ingredient(pork, null)))
+        val expected = ObserveRecipeResult.Found(gingerPork, persistentListOf(RecipeIngredientWithItem(onion, null), RecipeIngredientWithItem(pork, null)))
         assertEquals(expected, observeRecipe(RecipeId("recipe-1")).first())
     }
 
@@ -91,7 +91,7 @@ class ObserveRecipeUseCaseTest {
         val edited = recipe(pork, onion)
         recipeRepository.save(edited)
 
-        val expected = ObserveRecipeResult.Found(edited, persistentListOf(ObserveRecipeResult.Found.Ingredient(pork, null), ObserveRecipeResult.Found.Ingredient(onion, null)))
+        val expected = ObserveRecipeResult.Found(edited, persistentListOf(RecipeIngredientWithItem(pork, null), RecipeIngredientWithItem(onion, null)))
         assertEquals(expected, results.last())
     }
 
@@ -107,6 +107,6 @@ class ObserveRecipeUseCaseTest {
         val renamed = pork.copy(displayName = notBlankStringOrFail("豚こま肉"))
         itemRepository.save(renamed)
 
-        assertEquals(ObserveRecipeResult.Found(gingerPork, persistentListOf(ObserveRecipeResult.Found.Ingredient(renamed, null))), results.last())
+        assertEquals(ObserveRecipeResult.Found(gingerPork, persistentListOf(RecipeIngredientWithItem(renamed, null))), results.last())
     }
 }
