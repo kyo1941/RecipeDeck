@@ -3,6 +3,7 @@ package com.example.recipedeck.ui.shopping
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
@@ -228,9 +229,14 @@ data class ShoppingListItemUiModel(
     val sessionItemId: SessionItemId,
     val displayName: String,
     val combinedAmount: CombinedAmount,
-    val sources: ImmutableList<ShoppingListItemSource>,
+    val sources: ImmutableList<ShoppingListItemSourceUiModel>,
     val isPurchased: Boolean,
 )
+
+sealed interface ShoppingListItemSourceUiModel {
+    data class FromRecipe(val recipeName: String, val combinedAmount: CombinedAmount) : ShoppingListItemSourceUiModel
+    data class Manual(val amount: Amount?) : ShoppingListItemSourceUiModel
+}
 
 private fun ObserveShoppingListResult.toUiState(
     purchases: Map<ShoppingListItemSourceId, Boolean>,
@@ -263,7 +269,16 @@ private fun ShoppingListItem.toUiModelOrNull(): ShoppingListItemUiModel? {
         sessionItemId = sessionItemId,
         displayName = displayName.value,
         combinedAmount = CombinedAmount.of(sources),
-        sources = sources.toImmutableList(),
+        sources = sources.combinedByRecipe(),
         isPurchased = isPurchased,
     )
+}
+
+private fun List<ShoppingListItemSource>.combinedByRecipe(): ImmutableList<ShoppingListItemSourceUiModel> {
+    val fromRecipes = filterIsInstance<ShoppingListItemSource.FromRecipe>()
+        .groupBy { it.sourceRecipeId }
+        .values
+        .map { ShoppingListItemSourceUiModel.FromRecipe(it.last().recipeName.value, CombinedAmount.of(it)) }
+    val manuals = filterIsInstance<ShoppingListItemSource.Manual>().map { ShoppingListItemSourceUiModel.Manual(it.amount) }
+    return (fromRecipes + manuals).toImmutableList()
 }

@@ -147,6 +147,7 @@ class AddRecipesInBulkViewModelTest {
     private fun recipeSource(id: String, sessionRecipeId: SessionRecipeId, pieces: Long, isPurchased: Boolean = false) = ShoppingListItemSource.FromRecipe(
         id = ShoppingListItemSourceId(id),
         sessionRecipeId = sessionRecipeId,
+        sourceRecipeId = RecipeId("mapo-tofu"),
         recipeName = notBlank("麻婆豆腐"),
         amount = Amount(quantity(pieces), QuantityNotation.DECIMAL, AmountUnit.PIECE),
         isExcluded = false,
