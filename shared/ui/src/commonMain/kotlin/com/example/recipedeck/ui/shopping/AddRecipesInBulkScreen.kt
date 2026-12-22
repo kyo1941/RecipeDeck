@@ -106,100 +106,65 @@ fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed:
     LaunchedEffect(uiState) {
         if (uiState == AddRecipesInBulkUiState.Closed) onClosed()
     }
-    AddRecipesInBulkScreen(
-        uiState = uiState,
-        editorActions = viewModel.editorActions,
-        onRetry = viewModel::retry,
-        onMultiplierIncrease = viewModel::increaseMultiplier,
-        onMultiplierDecrease = viewModel::decreaseMultiplier,
-        onRecipePlace = viewModel::place,
-        onChoosableRecipeEdit = viewModel::editChoosableRecipe,
-        onCartOpen = viewModel::openCart,
-        onEditorRetry = viewModel::retryEditor,
-        onEditorMultiplierSelect = viewModel::selectEditorMultiplier,
-        onBackToChoosing = viewModel::backToChoosing,
-        onCartViewSelect = viewModel::selectView,
-        onPreviewRetry = viewModel::retryPreview,
-        onCartEntryEdit = viewModel::editCartEntry,
-        onCartEntryRemove = viewModel::remove,
-        onRemovalUndo = viewModel::undoRemoval,
-        onRemovalUndoDiscardIfStill = viewModel::discardRemovalUndoIfStill,
-        onShoppingListAdditionRequest = viewModel::requestShoppingListAddition,
-        onShoppingListAdditionCancel = viewModel::cancelShoppingListAddition,
-        onShoppingListAdditionConfirm = viewModel::confirmShoppingListAddition,
-        onCloseRequest = viewModel::requestClose,
-        onDiscard = viewModel::discard,
-        onDiscardCancel = viewModel::keepCart,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun AddRecipesInBulkScreen(
-    uiState: AddRecipesInBulkUiState,
-    editorActions: SessionRecipeEditorActions,
-    onRetry: () -> Unit,
-    onMultiplierIncrease: (RecipeId) -> Unit,
-    onMultiplierDecrease: (RecipeId) -> Unit,
-    onRecipePlace: (RecipeId) -> Unit,
-    onChoosableRecipeEdit: (RecipeId) -> Unit,
-    onCartOpen: () -> Unit,
-    onEditorRetry: () -> Unit,
-    onEditorMultiplierSelect: (Multiplier) -> Unit,
-    onBackToChoosing: () -> Unit,
-    onCartViewSelect: (RecipeCartView) -> Unit,
-    onPreviewRetry: () -> Unit,
-    onCartEntryEdit: (RecipeId) -> Unit,
-    onCartEntryRemove: (RecipeId) -> Unit,
-    onRemovalUndo: () -> Unit,
-    onRemovalUndoDiscardIfStill: (RemovedRecipeCartEntry) -> Unit,
-    onShoppingListAdditionRequest: () -> Unit,
-    onShoppingListAdditionCancel: () -> Unit,
-    onShoppingListAdditionConfirm: () -> Unit,
-    onCloseRequest: () -> Unit,
-    onDiscard: () -> Unit,
-    onDiscardCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    when (uiState) {
-        AddRecipesInBulkUiState.Loading, AddRecipesInBulkUiState.Closed -> ChoosingFrame(onCloseRequest, modifier) { contentModifier ->
-            CenteredContent(contentModifier) { CircularProgressIndicator() }
-        }
-        AddRecipesInBulkUiState.LoadFailed -> ChoosingFrame(onCloseRequest, modifier) { contentModifier ->
-            LoadFailedContent(stringResource(Res.string.recipe_list_load_failed), onRetry, contentModifier)
-        }
-        is AddRecipesInBulkUiState.Open -> when (val page = uiState.state.page) {
+    when (val current = uiState) {
+        AddRecipesInBulkUiState.Loading, AddRecipesInBulkUiState.Closed -> LoadingPage(onCloseRequest = viewModel::requestClose, modifier = modifier)
+        AddRecipesInBulkUiState.LoadFailed -> LoadFailedPage(
+            onRetry = viewModel::retry,
+            onCloseRequest = viewModel::requestClose,
+            modifier = modifier,
+        )
+        is AddRecipesInBulkUiState.Open -> when (val page = current.state.page) {
             is AddRecipesInBulkPage.Choosing -> ChoosingPage(
-                open = uiState,
+                open = current,
                 choosingPage = page,
-                onMultiplierIncrease = onMultiplierIncrease,
-                onMultiplierDecrease = onMultiplierDecrease,
-                onRecipePlace = onRecipePlace,
-                onChoosableRecipeEdit = onChoosableRecipeEdit,
-                onCartOpen = onCartOpen,
-                onCloseRequest = onCloseRequest,
-                onDiscard = onDiscard,
-                onDiscardCancel = onDiscardCancel,
+                onMultiplierIncrease = viewModel::increaseMultiplier,
+                onMultiplierDecrease = viewModel::decreaseMultiplier,
+                onRecipePlace = viewModel::place,
+                onChoosableRecipeEdit = viewModel::editChoosableRecipe,
+                onCartOpen = viewModel::openCart,
+                onCloseRequest = viewModel::requestClose,
+                onDiscard = viewModel::discard,
+                onDiscardCancel = viewModel::keepCart,
                 modifier = modifier,
             )
             is AddRecipesInBulkPage.Cart -> CartPage(
-                open = uiState,
+                open = current,
                 cartPage = page,
-                onBackToChoosing = onBackToChoosing,
-                onCartViewSelect = onCartViewSelect,
-                onPreviewRetry = onPreviewRetry,
-                onCartEntryEdit = onCartEntryEdit,
-                onCartEntryRemove = onCartEntryRemove,
-                onRemovalUndo = onRemovalUndo,
-                onRemovalUndoDiscardIfStill = onRemovalUndoDiscardIfStill,
-                onCloseRequest = onCloseRequest,
-                onShoppingListAdditionRequest = onShoppingListAdditionRequest,
-                onShoppingListAdditionCancel = onShoppingListAdditionCancel,
-                onShoppingListAdditionConfirm = onShoppingListAdditionConfirm,
+                onBackToChoosing = viewModel::backToChoosing,
+                onCartViewSelect = viewModel::selectView,
+                onPreviewRetry = viewModel::retryPreview,
+                onCartEntryEdit = viewModel::editCartEntry,
+                onCartEntryRemove = viewModel::remove,
+                onRemovalUndo = viewModel::undoRemoval,
+                onRemovalUndoDiscardIfStill = viewModel::discardRemovalUndoIfStill,
+                onCloseRequest = viewModel::requestClose,
+                onShoppingListAdditionRequest = viewModel::requestShoppingListAddition,
+                onShoppingListAdditionCancel = viewModel::cancelShoppingListAddition,
+                onShoppingListAdditionConfirm = viewModel::confirmShoppingListAddition,
                 modifier = modifier,
             )
-            is AddRecipesInBulkPage.Editing -> EditingPage(page, editorActions, onEditorRetry, onEditorMultiplierSelect, modifier)
+            is AddRecipesInBulkPage.Editing -> EditingPage(
+                editingPage = page,
+                editorActions = viewModel.editorActions,
+                onEditorRetry = viewModel::retryEditor,
+                onEditorMultiplierSelect = viewModel::selectEditorMultiplier,
+                modifier = modifier,
+            )
         }
+    }
+}
+
+@Composable
+private fun LoadingPage(onCloseRequest: () -> Unit, modifier: Modifier) {
+    ChoosingFrame(onCloseRequest, modifier) { contentModifier ->
+        CenteredContent(contentModifier) { CircularProgressIndicator() }
+    }
+}
+
+@Composable
+private fun LoadFailedPage(onRetry: () -> Unit, onCloseRequest: () -> Unit, modifier: Modifier) {
+    ChoosingFrame(onCloseRequest, modifier) { contentModifier ->
+        LoadFailedContent(stringResource(Res.string.recipe_list_load_failed), onRetry, contentModifier)
     }
 }
 
@@ -599,27 +564,40 @@ private val previewState: AddRecipesInBulkState
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenChoosingPreview() {
-    AddRecipesInBulkScreenPreview(AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState, RecipeCartPreview.Empty))
+private fun ChoosingPageOpenedPreview() {
+    ChoosingPagePreview(AddRecipesInBulkPage.Choosing())
 }
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenConfirmingDiscardPreview() {
-    AddRecipesInBulkScreenPreview(AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.copy(page = AddRecipesInBulkPage.Choosing(isConfirmingDiscard = true)), RecipeCartPreview.Empty))
+private fun ChoosingPageConfirmingDiscardPreview() {
+    ChoosingPagePreview(AddRecipesInBulkPage.Choosing(isConfirmingDiscard = true))
 }
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenCartItemsPreview() {
+private fun CartPageItemsPreview() {
     val combined = CombinedAmount.of(emptyList())
-    AddRecipesInBulkScreenPreview(
-        AddRecipesInBulkUiState.Open(
-            previewChoosableRecipes,
-            previewState.cartOpened(),
-            RecipeCartPreview.Shown(
-                itemsInCart = persistentListOf(RecipeCartPreview.ItemInCart("豆腐", combined), RecipeCartPreview.ItemInCart("豚ひき肉", combined)),
-                itemsAfterShoppingListAddition = persistentListOf(),
+    CartPagePreview(
+        state = previewState.cartOpened(),
+        preview = RecipeCartPreview.Shown(
+            itemsInCart = persistentListOf(RecipeCartPreview.ItemInCart("豆腐", combined), RecipeCartPreview.ItemInCart("豚ひき肉", combined)),
+            itemsAfterShoppingListAddition = persistentListOf(),
+        ),
+    )
+}
+
+@Preview
+@Composable
+private fun CartPageItemsAfterShoppingListAdditionPreview() {
+    val combined = CombinedAmount.of(emptyList())
+    CartPagePreview(
+        state = previewState.cartOpened().copy(view = RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION),
+        preview = RecipeCartPreview.Shown(
+            itemsInCart = persistentListOf(),
+            itemsAfterShoppingListAddition = persistentListOf(
+                RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined, isPurchased = false),
+                RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined, isPurchased = true),
             ),
         ),
     )
@@ -627,84 +605,70 @@ private fun AddRecipesInBulkScreenCartItemsPreview() {
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenCartItemsAfterShoppingListAdditionPreview() {
-    val combined = CombinedAmount.of(emptyList())
-    AddRecipesInBulkScreenPreview(
-        AddRecipesInBulkUiState.Open(
-            previewChoosableRecipes,
-            previewState.cartOpened().copy(view = RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION),
-            RecipeCartPreview.Shown(
-                itemsInCart = persistentListOf(),
-                itemsAfterShoppingListAddition = persistentListOf(
-                    RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined, isPurchased = false),
-                    RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined, isPurchased = true),
-                ),
-            ),
-        ),
-    )
+private fun CartPagePreviewFailedPreview() {
+    CartPagePreview(previewState.cartOpened(), RecipeCartPreview.Failed)
 }
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenCartPreviewFailedPreview() {
-    AddRecipesInBulkScreenPreview(AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened(), RecipeCartPreview.Failed))
+private fun CartPageRecipesPreview() {
+    CartPagePreview(previewState.cartOpened().copy(view = RecipeCartView.RECIPES), RecipeCartPreview.Empty)
 }
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenCartRecipesPreview() {
-    AddRecipesInBulkScreenPreview(AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened().copy(view = RecipeCartView.RECIPES), RecipeCartPreview.Empty))
+private fun CartPageConfirmingAdditionPreview() {
+    CartPagePreview(previewState.cartOpened().shoppingListAdditionRequested(), RecipeCartPreview.Empty)
 }
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenConfirmingAdditionPreview() {
-    AddRecipesInBulkScreenPreview(AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.cartOpened().shoppingListAdditionRequested(), RecipeCartPreview.Empty))
-}
-
-@Preview
-@Composable
-private fun AddRecipesInBulkScreenEditingChoosableRecipePreview() {
+private fun EditingPageChoosableRecipePreview() {
     val recipeId = RecipeId("recipe-1")
     val editing = checkNotNull(AddRecipesInBulkState().withMultiplierIncreased(recipeId).choosableRecipeEditingStarted(recipeId)) {
         "選ぶ一覧からは調整を始められるはず"
     }.editorLoadFinished(recipeId, previewRecipeFound())
-    AddRecipesInBulkScreenPreview(AddRecipesInBulkUiState.Open(previewChoosableRecipes, editing, RecipeCartPreview.Empty))
+    EditingPagePreview(editing)
 }
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenEditingEntryPreview() {
+private fun EditingPageCartEntryPreview() {
     val recipeId = previewState.contents.entries.single().recipeId
-    AddRecipesInBulkScreenPreview(
-        AddRecipesInBulkUiState.Open(
-            previewChoosableRecipes,
-            previewState.cartOpened().cartEntryEditingStarted(recipeId),
-            RecipeCartPreview.Empty,
-        ),
-    )
+    EditingPagePreview(previewState.cartOpened().cartEntryEditingStarted(recipeId))
 }
 
 @Preview
 @Composable
-private fun AddRecipesInBulkScreenLoadFailedPreview() {
-    AddRecipesInBulkScreenPreview(AddRecipesInBulkUiState.LoadFailed)
+private fun LoadFailedPagePreview() {
+    ScreenPreview { LoadFailedPage(onRetry = {}, onCloseRequest = {}, modifier = Modifier) }
 }
 
 @Composable
-private fun AddRecipesInBulkScreenPreview(uiState: AddRecipesInBulkUiState) {
+private fun ChoosingPagePreview(page: AddRecipesInBulkPage.Choosing) {
     ScreenPreview {
-        AddRecipesInBulkScreen(
-            uiState = uiState,
-            editorActions = PreviewEditorActions,
-            onRetry = {},
+        ChoosingPage(
+            open = AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.copy(page = page), RecipeCartPreview.Empty),
+            choosingPage = page,
             onMultiplierIncrease = {},
             onMultiplierDecrease = {},
             onRecipePlace = {},
             onChoosableRecipeEdit = {},
             onCartOpen = {},
-            onEditorRetry = {},
-            onEditorMultiplierSelect = {},
+            onCloseRequest = {},
+            onDiscard = {},
+            onDiscardCancel = {},
+            modifier = Modifier,
+        )
+    }
+}
+
+@Composable
+private fun CartPagePreview(state: AddRecipesInBulkState, preview: RecipeCartPreview) {
+    ScreenPreview {
+        CartPage(
+            open = AddRecipesInBulkUiState.Open(previewChoosableRecipes, state, preview),
+            cartPage = checkNotNull(state.page as? AddRecipesInBulkPage.Cart) { "カートを開いた状態を渡している" },
             onBackToChoosing = {},
             onCartViewSelect = {},
             onPreviewRetry = {},
@@ -712,12 +676,24 @@ private fun AddRecipesInBulkScreenPreview(uiState: AddRecipesInBulkUiState) {
             onCartEntryRemove = {},
             onRemovalUndo = {},
             onRemovalUndoDiscardIfStill = {},
+            onCloseRequest = {},
             onShoppingListAdditionRequest = {},
             onShoppingListAdditionCancel = {},
             onShoppingListAdditionConfirm = {},
-            onCloseRequest = {},
-            onDiscard = {},
-            onDiscardCancel = {},
+            modifier = Modifier,
+        )
+    }
+}
+
+@Composable
+private fun EditingPagePreview(state: AddRecipesInBulkState) {
+    ScreenPreview {
+        EditingPage(
+            editingPage = checkNotNull(state.page as? AddRecipesInBulkPage.Editing) { "材料の調整を開いた状態を渡している" },
+            editorActions = PreviewEditorActions,
+            onEditorRetry = {},
+            onEditorMultiplierSelect = {},
+            modifier = Modifier,
         )
     }
 }
