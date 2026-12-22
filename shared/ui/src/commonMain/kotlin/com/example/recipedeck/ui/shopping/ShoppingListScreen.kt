@@ -75,7 +75,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showsPurchaseSaveFailure by viewModel.showsPurchaseSaveFailure.collectAsStateWithLifecycle()
     val undoTarget by viewModel.undoTarget.collectAsStateWithLifecycle()
-    val showsFinishFailure by viewModel.showsFinishFailure.collectAsStateWithLifecycle()
+    val finishFailure by viewModel.finishFailure.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) {
         onDispose {
             viewModel.interruptPurchaseSaveFailureNotice()
@@ -88,7 +88,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
         uiState = uiState,
         showsPurchaseSaveFailure = showsPurchaseSaveFailure,
         undoTarget = undoTarget,
-        showsFinishFailure = showsFinishFailure,
+        finishFailure = finishFailure,
         onRetry = viewModel::retry,
         onAddRecipeClick = onAddRecipeClick,
         onPurchasedToggle = viewModel::togglePurchased,
@@ -98,7 +98,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
         onFinishRequest = viewModel::requestFinish,
         onFinishCancel = viewModel::cancelFinish,
         onFinishConfirm = viewModel::confirmFinish,
-        onFinishFailureNoticeFinished = viewModel::discardFinishFailure,
+        onFinishFailureDiscardIfStill = viewModel::discardFinishFailureIfStill,
         modifier = modifier,
     )
 }
@@ -108,7 +108,7 @@ fun ShoppingListScreen(
     uiState: ShoppingListUiState,
     showsPurchaseSaveFailure: Boolean,
     undoTarget: UndoableRecipeAddition.FromShoppingList?,
-    showsFinishFailure: Boolean,
+    finishFailure: FinishShoppingFailure?,
     onRetry: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onPurchasedToggle: (SessionItemId) -> Unit,
@@ -118,7 +118,7 @@ fun ShoppingListScreen(
     onFinishRequest: () -> Unit,
     onFinishCancel: () -> Unit,
     onFinishConfirm: () -> Unit,
-    onFinishFailureNoticeFinished: () -> Unit,
+    onFinishFailureDiscardIfStill: (FinishShoppingFailure) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -138,10 +138,10 @@ fun ShoppingListScreen(
         }
     }
     val finishFailedMessage = stringResource(Res.string.shopping_list_finish_failed)
-    LaunchedEffect(showsFinishFailure) {
-        if (!showsFinishFailure) return@LaunchedEffect
+    LaunchedEffect(finishFailure) {
+        if (finishFailure == null) return@LaunchedEffect
         snackbarHostState.showSnackbar(finishFailedMessage, duration = SnackbarDuration.Long)
-        onFinishFailureNoticeFinished()
+        onFinishFailureDiscardIfStill(finishFailure)
     }
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -302,7 +302,7 @@ private fun ShoppingListScreenListedPreview() {
             uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.NOT_REQUESTED),
             showsPurchaseSaveFailure = false,
             undoTarget = null,
-            showsFinishFailure = false,
+            finishFailure = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
@@ -312,7 +312,7 @@ private fun ShoppingListScreenListedPreview() {
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
-            onFinishFailureNoticeFinished = {},
+            onFinishFailureDiscardIfStill = {},
         )
     }
 }
@@ -325,7 +325,7 @@ private fun ShoppingListScreenConfirmingFinishPreview() {
             uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.CONFIRMING),
             showsPurchaseSaveFailure = false,
             undoTarget = null,
-            showsFinishFailure = false,
+            finishFailure = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
@@ -335,7 +335,7 @@ private fun ShoppingListScreenConfirmingFinishPreview() {
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
-            onFinishFailureNoticeFinished = {},
+            onFinishFailureDiscardIfStill = {},
         )
     }
 }
@@ -348,7 +348,7 @@ private fun ShoppingListScreenNoItemsPreview() {
             uiState = ShoppingListUiState.Shown(persistentListOf(), FinishShoppingStatus.NOT_REQUESTED),
             showsPurchaseSaveFailure = false,
             undoTarget = null,
-            showsFinishFailure = false,
+            finishFailure = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
@@ -358,7 +358,7 @@ private fun ShoppingListScreenNoItemsPreview() {
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
-            onFinishFailureNoticeFinished = {},
+            onFinishFailureDiscardIfStill = {},
         )
     }
 }
@@ -371,7 +371,7 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
             uiState = ShoppingListUiState.NoActiveSession,
             showsPurchaseSaveFailure = false,
             undoTarget = null,
-            showsFinishFailure = false,
+            finishFailure = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
@@ -381,7 +381,7 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
-            onFinishFailureNoticeFinished = {},
+            onFinishFailureDiscardIfStill = {},
         )
     }
 }
@@ -394,7 +394,7 @@ private fun ShoppingListScreenLoadFailedPreview() {
             uiState = ShoppingListUiState.LoadFailed,
             showsPurchaseSaveFailure = false,
             undoTarget = null,
-            showsFinishFailure = false,
+            finishFailure = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
@@ -404,7 +404,7 @@ private fun ShoppingListScreenLoadFailedPreview() {
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
-            onFinishFailureNoticeFinished = {},
+            onFinishFailureDiscardIfStill = {},
         )
     }
 }

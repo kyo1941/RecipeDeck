@@ -39,6 +39,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.fail
 
@@ -738,19 +740,34 @@ class ShoppingListViewModelTest {
     }
 
     @Test
-    fun 買い物を終えられなければ知らせてリストを残しもう一度失敗したらまた知らせる() = runTest {
+    fun 買い物を終えられなければ知らせてリストを残す() = runTest {
         val viewModel = shownViewModel(negi(isPurchased = false), finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) })
 
-        repeat(2) {
-            viewModel.requestFinish()
-            viewModel.confirmFinish()
+        viewModel.requestFinish()
+        viewModel.confirmFinish()
 
-            assertEquals(true, viewModel.showsFinishFailure.value)
-            assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
-            assertEquals(FinishShoppingStatus.NOT_REQUESTED, viewModel.shown.finishStatus)
-            viewModel.discardFinishFailure()
-            assertEquals(false, viewModel.showsFinishFailure.value)
-        }
+        assertNotNull(viewModel.finishFailure.value)
+        assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
+        assertEquals(FinishShoppingStatus.NOT_REQUESTED, viewModel.shown.finishStatus)
+    }
+
+    @Test
+    fun 知らせている間にもう一度終えられなければ前の知らせが終わっても新しい失敗は残す() = runTest {
+        val viewModel = shownViewModel(negi(isPurchased = false), finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) })
+        viewModel.requestFinish()
+        viewModel.confirmFinish()
+        val first = assertNotNull(viewModel.finishFailure.value)
+
+        viewModel.requestFinish()
+        viewModel.confirmFinish()
+        val second = assertNotNull(viewModel.finishFailure.value)
+        assertNotEquals(first, second)
+
+        viewModel.discardFinishFailureIfStill(first)
+        assertEquals(second, viewModel.finishFailure.value)
+
+        viewModel.discardFinishFailureIfStill(second)
+        assertNull(viewModel.finishFailure.value)
     }
 
     @Test
@@ -762,7 +779,7 @@ class ShoppingListViewModelTest {
         viewModel.confirmFinish()
 
         assertNull(viewModel.undoTarget.value)
-        assertEquals(false, viewModel.showsFinishFailure.value)
+        assertNull(viewModel.finishFailure.value)
     }
 
     @Test

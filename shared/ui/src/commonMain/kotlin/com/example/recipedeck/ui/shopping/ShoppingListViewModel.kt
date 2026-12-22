@@ -82,8 +82,8 @@ class ShoppingListViewModel(
         .map { it == PurchaseSaveFailureNotice.SHOWING }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 
-    private val _showsFinishFailure = MutableStateFlow(false)
-    val showsFinishFailure: StateFlow<Boolean> = _showsFinishFailure.asStateFlow()
+    private val _finishFailure = MutableStateFlow<FinishShoppingFailure?>(null)
+    val finishFailure: StateFlow<FinishShoppingFailure?> = _finishFailure.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -130,7 +130,11 @@ class ShoppingListViewModel(
     }
 
     fun discardFinishFailure() {
-        _showsFinishFailure.value = false
+        _finishFailure.value = null
+    }
+
+    fun discardFinishFailureIfStill(failure: FinishShoppingFailure) {
+        _finishFailure.compareAndSet(failure, null)
     }
 
     fun retry() {
@@ -188,7 +192,7 @@ class ShoppingListViewModel(
             -> discardUndoTarget()
             is FinishShoppingResult.Unexpected -> {
                 logger.e(result.cause) { "買い物を終えられなかった" }
-                _showsFinishFailure.value = true
+                _finishFailure.value = FinishShoppingFailure()
             }
         }
         finishStatus.value = FinishShoppingStatus.NOT_REQUESTED
@@ -230,6 +234,9 @@ sealed interface ShoppingListUiState {
 }
 
 enum class FinishShoppingStatus { NOT_REQUESTED, CONFIRMING, FINISHING }
+
+/** 続けて失敗したときに前の失敗と区別できるよう、等しさを中身ではなくインスタンスで決める。 */
+class FinishShoppingFailure
 
 data class ShoppingListItemUiModel(
     val sessionItemId: SessionItemId,
