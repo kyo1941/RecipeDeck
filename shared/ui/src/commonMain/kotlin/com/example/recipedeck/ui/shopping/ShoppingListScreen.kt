@@ -46,7 +46,6 @@ import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
-import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
 import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
@@ -65,7 +64,6 @@ import com.example.recipedeck.ui.resources.shopping_list_manual_addition
 import com.example.recipedeck.ui.resources.shopping_list_no_active_session
 import com.example.recipedeck.ui.resources.shopping_list_no_items
 import com.example.recipedeck.ui.resources.shopping_list_purchase_save_failed
-import com.example.recipedeck.ui.resources.shopping_list_times_multiplier
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
@@ -243,7 +241,6 @@ internal fun combinedAmountText(combinedAmount: CombinedAmount): String {
 private fun sourceText(source: ShoppingListItemSource): String = when (source) {
     is ShoppingListItemSource.FromRecipe -> listOfNotNull(
         source.recipeName.value,
-        stringResource(Res.string.shopping_list_times_multiplier, source.multiplier.text()),
         source.amount?.let { amountText(it) },
     ).joinToString(" ")
     is ShoppingListItemSource.Manual -> listOfNotNull(
