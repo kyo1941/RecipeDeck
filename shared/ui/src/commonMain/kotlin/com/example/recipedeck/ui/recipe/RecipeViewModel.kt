@@ -7,6 +7,7 @@ import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
+import com.example.recipedeck.ui.RetryableObservation
 import com.example.recipedeck.ui.shopping.UndoableRecipeAddition
 import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
@@ -15,18 +16,14 @@ import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessio
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -36,13 +33,10 @@ class RecipeViewModel(
     private val undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
-    private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val recipeObservation = RetryableObservation { observeRecipe(recipeId) }
     private val undoTarget = MutableStateFlow<SessionRecipeId?>(null)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<RecipeUiState> = retryRequests
-        .onStart { emit(Unit) }
-        .flatMapLatest { observeRecipe(recipeId) }
+    val uiState: StateFlow<RecipeUiState> = recipeObservation.results
         .onEach { if (it is ObserveRecipeResult.Unexpected) logger.e(it.cause) { "Recipe を読み込めなかった" } }
         .combine(undoTarget) { result, target -> result.toUiState(target) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeUiState.Loading)
@@ -56,9 +50,7 @@ class RecipeViewModel(
         }
     }
 
-    fun retry() {
-        retryRequests.tryEmit(Unit)
-    }
+    fun retry() = recipeObservation.retry()
 
     fun discardUndoTarget() {
         undoTarget.value = null

@@ -4,34 +4,26 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.item.ItemId
+import com.example.recipedeck.ui.RetryableObservation
 import com.example.recipedeck.usecase.item.ObserveItemListResult
 import com.example.recipedeck.usecase.item.ObserveItemListUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 class ItemListViewModel(observeItemList: ObserveItemListUseCase) : ViewModel() {
-    private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val itemListObservation = RetryableObservation { observeItemList() }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<ItemListUiState> = retryRequests
-        .onStart { emit(Unit) }
-        .flatMapLatest { observeItemList() }
+    val uiState: StateFlow<ItemListUiState> = itemListObservation.results
         .onEach { if (it is ObserveItemListResult.Unexpected) logger.e(it.cause) { "Item の一覧を読み込めなかった" } }
         .map { it.toUiState() }
         .stateIn(viewModelScope, SharingStarted.Lazily, ItemListUiState.Loading)
 
-    fun retry() {
-        retryRequests.tryEmit(Unit)
-    }
+    fun retry() = itemListObservation.retry()
 
     private companion object {
         val logger = Logger.withTag("ItemListViewModel")
