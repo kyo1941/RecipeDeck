@@ -55,8 +55,8 @@ import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
-import com.example.recipedeck.ui.navigation.ModalBackHandler
-import com.example.recipedeck.ui.navigation.ModalCloseButton
+import com.example.recipedeck.ui.navigation.CloseBackHandler
+import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.ui.resources.Res
@@ -190,13 +190,13 @@ private fun EditingFrame(
     topBarActions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
-    ModalBackHandler(onCloseRequest = actions::requestClose)
+    CloseBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.add_recipes_in_bulk_editor_title)) },
-                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = true) },
+                navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = true) },
                 actions = topBarActions,
             )
         },
@@ -210,13 +210,13 @@ private fun ChoosingFrame(
     topBarActions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
-    ModalBackHandler(onCloseRequest = actions::requestClose)
+    CloseBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.add_recipes_in_bulk_title)) },
-                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = true) },
+                navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = true) },
                 actions = topBarActions,
             )
         },
@@ -313,7 +313,7 @@ private fun CartPage(
     }
     val isSaving = cartPage.saveStatus == SaveStatus.Saving
 
-    ModalBackHandler(onCloseRequest = actions::requestClose)
+    CloseBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },

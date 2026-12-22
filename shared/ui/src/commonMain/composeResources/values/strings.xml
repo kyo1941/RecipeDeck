@@ -33,8 +33,8 @@
     <string name="amount_unit_kilogram">kg</string>
     <string name="amount_unit_milliliter">ml</string>
     <string name="amount_unit_liter">L</string>
-    <string name="modal_close">×</string>
-    <string name="modal_cancel">キャンセル</string>
+    <string name="close">×</string>
+    <string name="close_cancel">キャンセル</string>
     <string name="leftover_new_recipe">作りかけのレシピがあります</string>
     <string name="leftover_resume">続ける</string>
     <string name="leftover_edit">前回の編集の途中の内容があります</string>
