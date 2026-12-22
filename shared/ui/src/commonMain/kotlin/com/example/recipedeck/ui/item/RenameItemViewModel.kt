@@ -41,7 +41,7 @@ class RenameItemViewModel(
         viewModelScope.launch { load() }
         viewModelScope.launch {
             val displayNames = _uiState.filterIsInstance<RenameItemUiState.Editing>().map { it.editor.displayName }
-            registeredItemFinder.findWhenTyped(displayNames, renamingItemId = itemId) { match ->
+            registeredItemFinder.registeredItemMatches(displayNames, renamingItemId = itemId).collect { match ->
                 updateEditor { it.registeredItemFound(match) }
             }
         }
