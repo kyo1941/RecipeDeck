@@ -50,6 +50,7 @@ DI の組み立てを `:shared:ui` ではなく `:shared:app` に置くのは、
 
 - 調べるのは、モジュールどうしの直接の依存だけにする。間接の依存（`:shared:ui` から見える `:shared:domain` など）は、間のモジュールの宣言を調べれば足り、外部のライブラリへの依存は調べない
 - OS ごとやテストのソースセットに足した依存も、同じ向きで調べる
+- 調べるのは、依存を書く configuration（`api`・`implementation`・`compileOnly`・`runtimeOnly` と、ソースセットごとの同名のもの）だけにする。Kotlin のプラグインが内部の configuration に間接の依存を書き足し、それまで調べると正しい構成でも失敗するためである。そのため、KSP のプロセッサとして足した依存は調べない
 - 一覧にないモジュールは失敗にする。モジュールを足したときに、向きを決め忘れないようにするためである
 
 `:shared:data` は Room を `api` で公開する。`:shared:app` の DI の組み立てが、データベース（`RecipeDeckDatabase`。Room の `RoomDatabase` を継ぐ）とその作り方（`RoomDatabase.Builder`）を扱うためである。`:shared:ui` は `:shared:data` に依存しないので、画面のコードから Room は見えない。表の形（Entity）と DAO は `:shared:data` の `internal` にして、外に出さない。
