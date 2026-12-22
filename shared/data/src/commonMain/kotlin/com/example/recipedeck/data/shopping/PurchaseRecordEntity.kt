@@ -12,6 +12,7 @@ import androidx.room3.ForeignKey
             entity = ShoppingSessionEntity::class,
             parentColumns = ["id"],
             childColumns = ["session_id"],
+            onDelete = ForeignKey.CASCADE,
         ),
     ],
 )

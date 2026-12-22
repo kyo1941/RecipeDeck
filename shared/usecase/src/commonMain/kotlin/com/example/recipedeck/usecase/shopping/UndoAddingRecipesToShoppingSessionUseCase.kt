@@ -27,21 +27,18 @@ fun UndoAddingRecipesToShoppingSessionUseCase(
                 is Outcome.Success -> found.value ?: return@run UndoAddingRecipesToShoppingSessionResult.NoActiveSession
                 is Outcome.Failure -> rollback(found.error.toUndoResult())
             }
-            val removed = session.withoutRecipes(sessionRecipeIds.toSet())
-            val removedSourceIds = when (removed) {
+            val updated = when (val removed = session.withoutRecipes(sessionRecipeIds.toSet())) {
                 ShoppingSession.RecipesRemoved.NotFound -> return@run UndoAddingRecipesToShoppingSessionResult.SessionRecipeNoLongerExists
-                is ShoppingSession.RecipesRemoved.Remaining -> removed.removedSourceIds
-                is ShoppingSession.RecipesRemoved.BecameEmpty -> removed.removedSourceIds
-            }
-            if (removedSourceIds.isNotEmpty()) {
-                when (val recorded = purchaseRecordRepository.record(session.id, removedSourceIds, isPurchased = false)) {
-                    is Outcome.Success -> Unit
-                    is Outcome.Failure -> rollback(recorded.error.toUndoResult())
+                ShoppingSession.RecipesRemoved.BecameEmpty -> shoppingSessionRepository.delete(session.id)
+                is ShoppingSession.RecipesRemoved.Remaining -> {
+                    if (removed.removedSourceIds.isNotEmpty()) {
+                        when (val recorded = purchaseRecordRepository.record(session.id, removed.removedSourceIds, isPurchased = false)) {
+                            is Outcome.Success -> Unit
+                            is Outcome.Failure -> rollback(recorded.error.toUndoResult())
+                        }
+                    }
+                    shoppingSessionRepository.save(removed.session)
                 }
-            }
-            val updated = when (removed) {
-                is ShoppingSession.RecipesRemoved.Remaining -> shoppingSessionRepository.save(removed.session)
-                is ShoppingSession.RecipesRemoved.BecameEmpty -> shoppingSessionRepository.delete(session.id)
             }
             when (updated) {
                 is Outcome.Success -> UndoAddingRecipesToShoppingSessionResult.Undone

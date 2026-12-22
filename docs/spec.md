@@ -42,7 +42,8 @@ MVP ではユーザー自身が所有する Recipe を前提とし、公開・�
 | 倍率 | `Multiplier` | Recipe を Session に追加する際の倍率 |
 | 下書き／利用可能 | `RecipeStatus.DRAFT` / `READY` | Recipe の状態 |
 | ShoppingSession | `ShoppingSession` | 「今回の買い物」 |
-| 進行中／完了 | `SessionState.Active` / `Completed` | ShoppingSession の状態 |
+| 進行中の Session | `ShoppingSessionRepository.findActive()` | 今ある ShoppingSession。買い物を終えると削除するので、ある Session はいつも進行中 |
+| 買い物を終える | `FinishShoppingUseCase` | 進行中の Session を、購入の記録とまとめて削除すること |
 | Session 内の Recipe | `SessionRecipe` | Session に追加した Recipe のコピー |
 | Session 内の材料 | `SessionRecipeIngredient` | Session 内の Recipe が、ある Item をどれだけ必要とするか |
 | 品目 | `SessionItem` | Session の中の買い物対象1つ（買い物リストの1行の元）。表示名を持ち、Item から作ったものは Item へのつながりも持つ。Item（Session の外で登録する買い物対象）とは別のもの |
@@ -132,13 +133,13 @@ Recipe や ShoppingSession に所属しない、**買い物対象の同一性**�
 
 確定事項：
 
-- 履歴として複数保持できる
-- 進行中（active）の Session は最大1件。どう保証するかは [architecture.md](architecture.md#集約と不変条件) に書く
-- 状態は active / completed の2種類。破棄する Session は履歴として残さず削除する
-- completed な Session は過去の買い物実績として扱い、Session へコピーした内容（Recipe 名・Item の表示名・倍率・分量など）をそのまま保持する
-- Session 内のデータは、Recipe や Item から独立したスナップショットとする。Session の外での操作（Item の表示名変更（rename）など）は、進行中・完了のどちらの Session にも反映しない。反映させたい場合は、通知やユーザーの選択を通す操作を別に設ける
+- 進行中の Session は最大1件。どう保証するかは [architecture.md](architecture.md#集約と不変条件) に書く
+- 買い物を終える操作は1つだけで、完了と破棄を分けない。終えたら、Session と購入の記録をまとめて削除し、履歴は残さない
+- 未購入の品目が残っていても、買い物を終えられる
+- Recipe も手動追加もない空の Session は認めない。Session だけを先に作る操作は設けず、Session は追加する Recipe と一緒に作る
+- Session 内のデータは、Recipe や Item から独立したスナップショットとする。Session の外での操作（Item の表示名変更（rename）など）は、Session に反映しない。反映させたい場合は、通知やユーザーの選択を通す操作を別に設ける
 - Session が持つ Item の ID は、Item の画面への移動など、利便性のためのつながりとして持つ。Session の表示や中身は Item に依存しない
-- 作成日時と完了日時を保持する。完了日時を持つのは completed な Session のみ。作成日時は Session 作成時のタイムスタンプとする
+- 作成日時を保持する。作成日時は Session 作成時のタイムスタンプとする
 - 材料の数量変更・「今回は不要」による除外・今回だけの材料の追加は、Recipe を Session へ追加する操作の中で行い、Recipe 本体には反映されない。除外した材料も Session 内に保持する（[買い物リスト表示](#買い物リスト表示)）
 - 追加した後に、Session 内の Recipe を単位として材料を編集する操作は今は設けない
 - Session 内の Recipe に今回限りで追加した材料と、Recipe からコピーした材料は区別しない（いずれも Session 内の材料として保持する）。一方、Recipe を経由せず Session に直接追加した分は、手動追加（ManualAddition）として区別して保持する
@@ -255,7 +256,7 @@ Session の中身を変える操作（Recipe の追加など）と、店頭で�
   - 購入済みの買い物項目に、同じ品目の材料を持つ Recipe を追加すると、新しい内訳は未購入なので、買い物項目は未購入になる。追加した Recipe のその品目の材料を除外していれば、購入済みのまま
   - 内訳がすべて除外された買い物項目は、除外していない内訳が0件なので購入済みの条件を満たす。画面には表示されない
 - 買い物項目を購入済み／未購入にすると、その買い物項目の除外していない内訳を、まとめて同じ値にする。除外した内訳の記録には触れない。内訳を1件ずつ切り替える操作は、今は設けない
-- Recipe の追加は、購入の記録に触れない。Session から Recipe を外す操作（追加を元に戻す操作を含む）では、外した内訳の購入の記録もあわせて消す。結果として Session が空になって Session ごと消すときも、その前に該当する内訳の購入の記録が消えているため孤立した記録は残らない。完了・手動削除や、除外・分量の変更などの操作は今は設けていない
+- Recipe の追加は、購入の記録に触れない。Session から Recipe を外す操作（追加を元に戻す操作を含む）では、外した内訳の購入の記録もあわせて消す。買い物を終えたときや、外した結果 Session が空になったときのように、Session ごと消すときは、その Session の購入の記録もすべて消える。除外・分量の変更などの操作は今は設けていない
 - 買い物リストの ViewModel を作って最初にリストを読み込めたとき、保存済みのチェックを復元する。同じ ViewModel が生きている間は、内訳ごとにチェックをメモリで持ち、読み直しても既に持っているチェックは変えない。追加された Recipe の新しい内訳は、未購入で加わる
 - 押したら、メモリのチェックで決まる品目の状態を反転し、買う内訳すべてにすぐ反映する。裏で押した順に保存し、保存できなくてもチェックは戻さない。アプリを閉じて開き直すと、保存済みのチェックから復元する
 
@@ -362,6 +363,10 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
 - タブ同士では画面を積まない。各タブは自分の画面の積み重ね（戻る操作で戻れる画面の並び）を持ち、ほかのタブを見ている間も、積み重ねと画面の状態（スクロールの位置など）を保つ
 - 買い物リストは、アプリを開いて最初の読み込みに失敗したら（購入の記録だけが読めなかった場合も）、失敗の画面と再試行を出す。表示できた後に読み込みに失敗しても、表示しているリストのまま使え、チェックも切り替えられる。このときは知らせない
 - チェックの保存に失敗したことは、Snackbar で知らせる。表示を終えたら、アプリを開いている間は以後出さない。表示の途中で画面を離れたら、次に保存に失敗したときにまた出す
+- 買い物リストの画面の下に「買い物を終える」を置く。進行中の Session があれば、表示する品目がなくても出す。終えられないと、次の買い物を始められないためである
+  - 元に戻せない操作なので、押したら確認ダイアログを出す（終える、と買い物を続ける）。未購入の品目が1つでもあれば、そのことをダイアログの中にグレーの小さい文字で書き添える
+  - 終えたら「買い物リストはまだありません」の表示になる。直前の追加を「元に戻す」Snackbar が出ていれば消す
+  - 終えられなかったときは、リストを残したまま Snackbar で知らせる。もう一度終える操作をして失敗したら、また知らせる
 - Recipe の作成・編集と Session への追加は、フッターを覆うフルスクリーンダイアログで出す。上部に閉じる操作と保存を置き、入力が失われるときは、閉じる前に確かめる。フルスクリーンダイアログを開いている間は別のタブへ移れないので、同じ画面が2つのタブに開くことはない
   - iOS：[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) は、タブバーを隠してよいのはモーダルが覆うときだけとしている。[HIG の Modality](https://developer.apple.com/design/human-interface-guidelines/modality) は、込み入った作業や編集にフルスクリーンダイアログを挙げている
   - Android：Material の全画面ダイアログ（[Material Components for Android の Dialog](https://github.com/material-components/material-components-android/blob/master/docs/components/Dialog.md) の Full-screen dialog）にあたる。下層の画面でナビゲーションバーを出すか隠すかは、Android の公式のガイドでは決まっていない

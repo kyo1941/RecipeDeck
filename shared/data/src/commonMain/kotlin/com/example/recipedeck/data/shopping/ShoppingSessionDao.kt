@@ -8,13 +8,11 @@ import androidx.room3.Query
 internal interface ShoppingSessionDao {
     @Query(
         """
-        INSERT INTO shopping_session (id, created_at_epoch_millis, completed_at_epoch_millis) VALUES (:id, :createdAtEpochMillis, :completedAtEpochMillis)
-        ON CONFLICT(id) DO UPDATE SET
-            created_at_epoch_millis = excluded.created_at_epoch_millis,
-            completed_at_epoch_millis = excluded.completed_at_epoch_millis
+        INSERT INTO shopping_session (id, created_at_epoch_millis) VALUES (:id, :createdAtEpochMillis)
+        ON CONFLICT(id) DO UPDATE SET created_at_epoch_millis = excluded.created_at_epoch_millis
         """,
     )
-    suspend fun saveSession(id: String, createdAtEpochMillis: Long, completedAtEpochMillis: Long?)
+    suspend fun saveSession(id: String, createdAtEpochMillis: Long)
 
     @Query("DELETE FROM session_recipe WHERE session_id = :sessionId")
     suspend fun deleteRecipes(sessionId: String)
@@ -34,7 +32,7 @@ internal interface ShoppingSessionDao {
     @Insert
     suspend fun insertIngredients(ingredients: List<SessionRecipeIngredientEntity>)
 
-    @Query("SELECT * FROM shopping_session WHERE completed_at_epoch_millis IS NULL")
+    @Query("SELECT * FROM shopping_session")
     suspend fun findActive(): ShoppingSessionEntity?
 
     @Query("SELECT * FROM session_recipe WHERE session_id = :sessionId ORDER BY position")

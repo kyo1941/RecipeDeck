@@ -13,7 +13,6 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
-import com.example.recipedeck.domain.shopping.SessionState
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
@@ -85,7 +84,6 @@ class AddRecipesToShoppingSessionUseCaseTest {
         val saved = shoppingSessionRepository.savedSessions.single()
         val sessionRecipe = saved.recipes.single()
         assertEquals(persistentListOf(), assertIs<AddRecipesToShoppingSessionResult.Added>(result).matchedExistingItems)
-        assertEquals(SessionState.Active, saved.state)
         assertEquals(now, saved.createdAt)
         assertEquals(mapoTofu.id, sessionRecipe.sourceRecipeId)
         assertEquals("麻婆豆腐", sessionRecipe.recipeName.value)

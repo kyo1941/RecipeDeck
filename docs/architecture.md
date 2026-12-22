@@ -61,7 +61,7 @@ Android の minSdk は 24 で、Compose Multiplatform の最低（API 21）を�
 
 - ドメイン層の型は、データ構造と不変条件（invariant）の保持に専念する。操作（メソッド）は UseCase 実装時に必要な分だけ追加する。先行して定義したドメイン型が UseCase の実装に伴い変化することは健全であるとみなす
 - 不正な状態は作れないようにし、作れないことを例外ではなく型で返す。値の規則は、値の型の生成関数（`of`）が null を返す形で守る（`NotBlankString`・`Quantity`・`Multiplier`）。理由を区別する必要がある場合は、null ではなく sealed interface の失敗型で返す。作れない値をデフォルト値に吸収するのは、その意味が仕様で決まっている場合（空白だけのメモをメモなしとする、など）に限る
-- 集約の規則は、規則を崩さない集約の操作で守る。部品は型で正しく、部品同士の関係は操作が自分で作るので、操作は規則を崩さない（`ShoppingSession.create` / `withAddedRecipe` / `withoutRecipes`）。集約の規則を持つ集約（今は ShoppingSession）は、コンストラクタを private にし、操作を通してしか作れないようにする。集約の規則を持たない集約（今は Recipe）は、公開のコンストラクタのままでよい。正しさが保証されない入口（保存先からの読み戻しなど）でだけ、確かめて失敗を返す生成関数を使う
+- 集約の規則は、規則を崩さない集約の操作で守る。部品は型で正しく、部品同士の関係は操作が自分で作るので、操作は規則を崩さない（`ShoppingSession.createWithRecipes` / `withAddedRecipes` / `withoutRecipes`）。集約の規則を持つ集約（今は ShoppingSession）は、コンストラクタを private にし、操作を通してしか作れないようにする。集約の規則を持たない集約（今は Recipe）は、公開のコンストラクタのままでよい。正しさが保証されない入口（保存先からの読み戻しなど）でだけ、確かめて失敗を返す生成関数を使う
 - 前後の空白を除いて空でない文字列（Recipe 名、メモ、Item の表示名など）は、共通の `NotBlankString` で表す。前後の空白の除去もその生成関数で行う。概念ごとに規則が分かれた場合は、その概念だけ別の型にする
 - UI に伝達すべき想定内の失敗（入力値の不正など）は、ドメイン層ではなく UseCase の結果型（`:shared:usecase` に配置）で表現して返却する。Repository が返す失敗型は `:shared:domain` に配置する（詳細は「データ層の方針」参照）。失敗の分類方針は「UseCase の方針」に従う
 - ID は文字列をラップする値クラス（value class）とする。内部には UUID 形式の文字列を格納する取り決めとし、型自体ではフォーマットの検証を行わない。新しい ID は ID の型の `generate()` で作り、UUID を作る処理は domain の1か所（`generateIdValue`）にまとめる
@@ -109,7 +109,6 @@ erDiagram
 
     ShoppingSession {
         ShoppingSessionId id
-        SessionState state
         Instant createdAt
     }
 
@@ -149,7 +148,7 @@ erDiagram
 - 分量（`Amount`）は数量（`Quantity`）と入力形式（`QuantityNotation`）と省略可能な単位（`AmountUnit`）の組。材料は分量ごと省略できる
 - SessionItem は表示名を持つ。Item から作った品目は、Item へのつながり（`itemId`）も持つ。表示名は Recipe を追加したときに Item から写し、その後の Item の変更は反映しない。`itemId` は Item の画面への移動などの利便性のためのもので、Session の中身は Item に依存しない（[spec.md](spec.md#shoppingsession)）
 - `itemId` のない SessionItem が Session 限定の品目。Item を作らず、Session と同じ寿命を持つ（[spec.md](spec.md#item)）
-- 状態（`SessionState`）は `Active` と `Completed(completedAt)`。完了日時は完了した Session だけが持つ
+- 状態は持たない。買い物を終えると Session を削除するので、ある Session はいつも進行中である
 - PurchaseRecord は domain のクラスではない。購入の記録（「集約と不変条件」）を、購入済みの内訳1件を1行として描いている。購入の記録が Session の ID を指し、Session からは指さない
 - SessionRecipe の元 Recipe ID（`sourceRecipeId`）は画面遷移のためだけに持ち、元の Recipe が削除されても残す（[spec.md](spec.md#shoppingsession-への-recipe-追加)）。図で元の Recipe を「0か1」にしているのはそのため
 - 手動追加は、SessionItem 内で省略可能（nullable）な `ManualAddition` として保持し、さらにその中に省略可能な分量を持たせる（2段階の nullable）。`ManualAddition` 自体が null であれば手動追加されていないことを示し、分量が null であれば「数量指定なしで手動追加された」ことを意味する
@@ -177,17 +176,17 @@ erDiagram
   - 書く内訳の ID は集合（`Set`）で渡す。購入済みかは内訳の ID ごとに持つので、同じ ID を何度書いても結果は1回と同じで、順序にも意味がない。集合で渡せば、保存の具象は重複した ID の書き込みを考えずに済む
   - クラスにしないのは、守る規則も振る舞いもなく、集合を包むだけの型になるため。規則や振る舞いが要るようになったら、クラスにする
   - ShoppingSession に購入状態を持たせる形も、Session を読んで書く UseCase の読み書きを直列にすれば（楽観ロックなど）成り立つ。それでも別の集約にしたのは、実装を誤ったときの被害が違うため。Session に持たせると、直列にし忘れた UseCase が Session 全体を書き戻したときに、店頭で付けたチェックが黙って消え、二重に買うことにつながる。別の集約なら、Session の書き込みとチェックの書き込みは相手が違うのでぶつからず、誤っても残るのは画面に出ない記録だけになる
-  - Session の中身と購入状態を同時に書き換えないと破れる規則（例：全品が購入済みでないと Session を完了できない）ができたら、ShoppingSession に持たせる形を見直す
+  - Session の中身と購入状態を同時に書き換えないと破れる規則（例：全品が購入済みでないと買い物を終えられない）ができたら、ShoppingSession に持たせる形を見直す
 - 1つの Session 内において、Item へのつながりと表示名がどちらも同じ SessionItem は最大1件（一意）。Item の rename の後に同じ Item から追加した分は、表示名が違うので別の SessionItem になる
 - SessionItem の表示名は、空白だけにできない
 - SessionRecipeIngredient が参照可能なのは、同一 Session 内の SessionItem に限る
 - Recipe 由来の参照も手動追加の指定も存在しない SessionItem は保持しない（除外設定された材料行からの参照も有効な参照としてカウントする）
 - SessionRecipe・SessionItem の ID、および内訳の ID（Session 内の材料と手動追加）は、それぞれ Session 全体で重複しない
-- 完了日時は作成日時より過去であってはならない。完了の操作はまだ無い。端末の時計を戻すと正しい操作でも破れうるので、完了を拒むか時刻をそろえるかは、完了の操作を作るときに決める
-- ShoppingSession は `create`（空の進行中の Session）・`withAddedRecipe`（Recipe を追加した Session）・`withoutRecipes`（指定した Session 内の Recipe と、参照されなくなり手動追加もない品目を外した結果）でしか作れず、これらの操作が上の規則を満たすように組み立てる。`withoutRecipes` は、外した内訳の ID とあわせて、残る Session（`Remaining`）・空になったこと（`BecameEmpty`）・対象の Recipe が無いこと（`NotFound`）を型で返し、空になったかどうかの判定を集約に閉じ込める。手動追加と完了の操作はまだ無いので、手動追加のある Session と完了した Session は、操作では今は作られない
-- 保存先から読み戻すときだけは、生成関数 `ShoppingSession.of` を使う。中身（ID・状態・作成日時・Session 内の Recipe・品目）を受け取って上の規則を確かめ、満たせば集約を作り、満たさなければ null を返す。確かめるのは、品目の一意、材料が指す品目が同じ Session にあること、指されない品目がないこと、ID の重複がないこと、完了日時が作成日時より前でないこと。表示名が空白だけでないことは `NotBlankString` が型で守る。どの規則に反したかは返さない。受け取る側（data）の扱いが変わらないためである。内訳の ID は購入済みチェックの鍵なので、読んだ値をそのまま使い、読み戻しても変わらない
+- Recipe も手動追加もない空の Session は保持しない（[spec.md](spec.md#shoppingsession)）
+- ShoppingSession は `createWithRecipes`（渡した Recipe を持つ新しい Session。Recipe が0件なら null）・`withAddedRecipes`（渡した Recipe をまとめて追加した Session）・`withoutRecipes`（指定した Session 内の Recipe と、参照されなくなり手動追加もない品目を外した結果）でしか作れず、これらの操作が上の規則を満たすように組み立てる。`withoutRecipes` は、残る Session と外した内訳の ID（`Remaining`）・空になったこと（`BecameEmpty`）・対象の Recipe が無いこと（`NotFound`）を型で返し、空になったかどうかの判定を集約に閉じ込める。手動追加の操作はまだ無いので、手動追加のある Session は、操作では今は作られない
+- 保存先から読み戻すときだけは、生成関数 `ShoppingSession.of` を使う。中身（ID・作成日時・Session 内の Recipe・品目）を受け取って上の規則を確かめ、満たせば集約を作り、満たさなければ null を返す。確かめるのは、品目の一意、材料が指す品目が同じ Session にあること、指されない品目がないこと、ID の重複がないこと、空でないこと。表示名が空白だけでないことは `NotBlankString` が型で守る。どの規則に反したかは返さない。受け取る側（data）の扱いが変わらないためである。内訳の ID は購入済みチェックの鍵なので、読んだ値をそのまま使い、読み戻しても変わらない
   - `of` には `@StoredAggregateRestoration`（`@RequiresOptIn`、エラー）を付け、使う側が明示的に受け入れないとコンパイルできないようにする。data から呼ぶために公開しているが、UseCase が集約を操作を通さずに作るのを、取り決めではなくコンパイラで防ぐためである。付けるのは、集約の規則を持つ集約の、読み戻しのためだけの入口に限る（今は `ShoppingSession.of` だけ）。部品の型（`SessionRecipe` など）は自由に作れても、`of` を通らなければ Session に入らないので、付けない
-- 「active な Session は最大1件」という不変条件は複数 Session にまたがる制約であるため、単一集約の境界内では担保できない。Repository より下の層（データ層）で保証する。UseCase は Session の ID を受け取らず、進行中の Session を探して使う
+- 「進行中の Session は最大1件」という不変条件は複数 Session にまたがる制約であるため、単一集約の境界内では担保できない。Repository より下の層（データ層）で保証する。UseCase は Session の ID を受け取らず、進行中の Session を探して使う
 - 同じ表示名の Item は2つ存在しない（[spec.md](spec.md#item) の作成・rename・Recipe の保存の規則を合わせた帰結）。Item ごとに別の集約なので、単一集約の境界内では担保できない。データ層（`item` の表示名の一意制約）で保証する。UseCase の確かめ（作成と rename の `AlreadyExists`、Recipe の保存などで既存の Item を使うこと）は読んでから書くので、連打などで同時に走るとすり抜けうる。すり抜けた書き込みは一意制約で失敗し、`Unexpected` になる。ユーザーが意図して起こせる失敗ではなく、見せられることもないので、理由ごとの結果は設けない。重複タップは UI のコンポーネントで防げるなら防ぐ
 
 ### 永続化との対応
@@ -222,7 +221,7 @@ erDiagram
   - 入力の段階で名前を確かめない（名前がない行を null で受け取らない）のは、null が「何もない」ではなく「空白を打った」という経緯を背負い、既存の Item を選んだか名前を打ったかの区別に紛れ込むためである
 - 1つのトランザクションでは、1つの集約だけを変更することを原則とする。例外は次の2つで、`TransactionRunner` で1つのトランザクションにまとめる
   - Recipe の作成・編集：材料の入力と同時に新しい Item を作るという UI の都合から、新しい Item と Recipe をまとめる。集約の境界は変えない（Item は複数の Recipe や Session から共有され、寿命も Recipe と異なるため）
-  - Session への Recipe 追加の元に戻す（`UndoAddingRecipesToShoppingSessionUseCase`）：外した内訳の購入の記録を消すことと、残る Session の保存（または空になった Session の削除）をまとめる。購入の記録は Session とは別の集約だが、同じデータベースに置いている（「データ層の方針」）ので1つのトランザクションで整合を保てる
+  - Session への Recipe 追加の元に戻す（`UndoAddingRecipesToShoppingSessionUseCase`）：外した内訳の購入の記録を消すことと、残る Session の保存をまとめる。購入の記録は Session とは別の集約だが、同じデータベースに置いている（「データ層の方針」）ので1つのトランザクションで整合を保てる
   - 取り消すかどうかは、使う側が `TransactionScope.rollback` で指示する。Repository は失敗を例外ではなく `Outcome.Failure` で返すため、`TransactionRunner` が結果を見て自動で取り消すことはしない
   - `TransactionRunner` 自体の失敗（データベースを開けない、トランザクションを始められない、確定できない）は、`Outcome.Failure`（`TransactionRunnerFailure`）で返す。Repository と同じく、外部のライブラリの例外を UseCase に漏らさず、扱い漏れをコンパイラで見つけるためである。`rollback` で取り消したときの結果は、ブロックが返した結果と同じく `Outcome.Success` で返す。取り消しは使う側が選んだ結果で、失敗ではないため
   - 「Recipe の保存に失敗したら、そのとき作った Item も残さない」（[spec.md](spec.md#材料の-item-参照)）は、同じトランザクションにして守る。保存は Item を先、Recipe を後にする。仮に同じトランザクションにできない不具合があっても、残るのは単独の Item だけになり、存在しない Item を参照する Recipe は残らないようにするため。同じトランザクションにできないと分かったら、「データ層の方針」の `TransactionRunner` の項のとおり再検討する
@@ -230,7 +229,8 @@ erDiagram
   - Session への追加の UseCase は、N 件の Recipe を1回の追加で足す1つ（`AddRecipesToShoppingSessionUseCase`）にする。Recipe の画面から1件足すのも、N 件をまとめて足すのも、UseCase から見れば同じ「1回の追加で N 件を足す」操作で、N 件をどう集めたかは UI の関心ごとであるため
   - N 件を足すときも、Session に1件ずつ足した結果を1回で保存するので、全部入るか何も入らないかになる。1件を保存する UseCase を N 回呼ぶ形は、途中で失敗すると一部だけ入り、守るには `TransactionRunner` で包んで同じ Session を N 回読み書きすることになるので採らない
   - 足す Recipe が0件なら、何も読まず何も保存せずに、足した Recipe なしの成功を返す。0件を足せるのは、空のカートで追加を押せてしまったような、本来は起きない場面だけである。失敗にすると、1件だけ渡す呼び出し側が起きない失敗を扱うことになる
-- Session への Recipe の追加を元に戻す UseCase（`UndoAddingRecipesToShoppingSessionUseCase`）も、追加と同じく N 件の `SessionRecipeId` を1回の操作でまとめて外す入口にする。`ShoppingSession.withoutRecipes` の結果を受け、1つの `TransactionRunner` トランザクション内で、外した内訳の購入の記録を消したうえで、残るなら `save`・空になったなら `delete` を呼ぶ。0件の入力は追加と同じく何も読まず書かずに成功を返し、進行中の Session がない・指定した Recipe が1件でも無い場合は何も変えずに専用の結果（`NoActiveSession` / `SessionRecipeNoLongerExists`）を返す
+- Session への Recipe の追加を元に戻す UseCase（`UndoAddingRecipesToShoppingSessionUseCase`）も、追加と同じく N 件の `SessionRecipeId` を1回の操作でまとめて外す入口にする。`ShoppingSession.withoutRecipes` の結果を受け、1つの `TransactionRunner` トランザクション内で、残るなら外した内訳の購入の記録を消してから `save`、空になったなら `delete` を呼ぶ（購入の記録は Session と一緒に消える）。0件の入力は追加と同じく何も読まず書かずに成功を返し、進行中の Session がない・指定した Recipe が1件でも無い場合は何も変えずに専用の結果（`NoActiveSession` / `SessionRecipeNoLongerExists`）を返す
+- 買い物を終える UseCase（`FinishShoppingUseCase`）は、進行中の Session を探して `delete` を呼ぶ。購入の記録は外部キーの `CASCADE` で一緒に消えるので、購入の記録の Repository も `TransactionRunner` も使わない。進行中の Session がなければ、何もせず `NoActiveSession` を返す
 - UseCase は、同じ理由で変わる処理を共有するために、別の UseCase を使ってよい（[Android の Domain layer のガイド](https://developer.android.com/topic/architecture/domain-layer) でも認めている形）。共有する UseCase も、ほかの UseCase と同じ形（`invoke` 1つ、自分の結果の型、`:shared:app` で組み立てる）にする。似ていても変わる理由が違う処理は、共有せずに重ねて書く。片方の都合でもう片方が変わらないようにするため
   - 保存などの副作用は共有する UseCase に入れず、使う側の UseCase で1回だけ起こす。共有する側に入れると、副作用のいらない使い方ができなくなる
   - Session に Recipe を足した結果を書かずに求める処理（追加できるかの確かめ、材料の品目の決め方、進行中の Session がなければ作ること、Session に足すところまで）は、`PlanAddingRecipesToShoppingSessionUseCase` にする。Session への追加（`AddRecipesToShoppingSessionUseCase`）はそれを使って保存し、足した後の買い物リストを求める UseCase（`GetPlannedShoppingListUseCase`）はそれを使って買い物リストにする。足した後の買い物リストは「追加したらこうなる」を見せるものなので、追加できるかの判断も、進行中の Session がなければ作ることも、追加と食い違ってはならず、両者は同じ理由で変わるためである
@@ -266,13 +266,12 @@ erDiagram
   - Session の中の行から親（Session、Session 内の Recipe）への外部キーは `CASCADE` にする。Session と寿命が同じためである。Session 内の材料から品目への外部キーは、親子ではなく集約の中の行どうしのつながりなので、`CASCADE` にしない。外部キーの子の列には索引を張る
   - 元の Recipe ID（`source_recipe_id`）と品目の Item へのつながり（`item_id`）には外部キーを付けない。画面への移動のためだけのつながりで、元が消えても Session は残る（[spec.md](spec.md#shoppingsession)）
   - データベースが守るのは、指す行が在ること（外部キー）と、集約をまたぐ規則（進行中の Session は最大1件）だけにする。行の中身についての集約の規則（同じ Item へのつながりと表示名の品目は1件など）は domain が守り、読み戻すときに `ShoppingSession.of` で確かめる。この一意制約は、SQLite が NULL どうしを別物として扱うので、Session 限定の品目（`item_id` が空）にはそもそも効かない
-  - 状態（`SessionState`）は完了日時の列が空かどうかで表し、進行中かどうかの列は持たない
-  - 日時（`Instant`）は、エポックからのミリ秒の1列で持つ。`Instant` と `Clock.System.now()` はミリ秒より細かいので、保存して読み戻すとミリ秒より下は落ちる。ミリ秒より細かい精度が要る機能はなく（画面に出すのは分の単位まで。完了日時と作成日時は同じ向きに切り捨てられるので、前後も入れ替わらない）、行を見分けるのは ID なので、落ちても困らない
+  - 日時（`Instant`）は、エポックからのミリ秒の1列で持つ。`Instant` と `Clock.System.now()` はミリ秒より細かいので、保存して読み戻すとミリ秒より下は落ちる。ミリ秒より細かい精度が要る機能はなく（画面に出すのは分の単位まで）、行を見分けるのは ID なので、落ちても困らない
   - 手動追加（`ManualAddition?`）は、品目の行の、内訳の ID の列と分量の4つの列で表す。手動追加の ID が空なのに分量の列が埋まっている行は、規則を満たさない行として読み戻しで失敗にする
-  - 進行中の Session は最大1件（「集約と不変条件」）を、`shopping_session` のトリガーで守る。進行中の行（完了日時が空の行）を入れる・更新するときに、ほかに進行中の Session があれば拒む。Room の `@Index` は進行中の行だけに張る一意索引を書けず、Room の外で作った索引は、Room が移行のときの検証で索引をすべて比べるので食い違う（room3-runtime 3.0.3 の `SchemaInfoUtil.readIndices`・`TableInfo.equalsCommon`）。トリガーは Room が検証しない（Room が触るトリガーは、FTS 用に自分で作ったものだけ）。進行中を表す列を足して一意制約を張る形は採らない。完了日時の列と同じことを2つの列で持つことになり、食い違わないことを書く側の SQL でしか守れないためである。トリガーはデータベースの中にあるので、どの SQL から書いても拒む
+  - 進行中の Session は最大1件（「集約と不変条件」）を、`shopping_session` のトリガーで守る。行を入れるときに、ほかの Session の行があれば拒む。買い物を終えると行を消すので、表の行は最大1行になる。決まった値だけを入れる列を足して一意制約を張る形は採らない。domain にない列が増え、いつも同じ値を入れることを書く側の SQL でしか守れないためである。トリガーはデータベースの中にあるので、どの SQL から書いても拒む
   - トリガーは Room が作らないので、`buildRecipeDeckDatabase` でデータベースを作るときの callback で作る。テストも `buildRecipeDeckDatabase` を通るので、同じトリガーが入る
   - 購入の記録は `purchase_record` 表に置く。1行が購入済みの内訳1件で、行があれば購入済み、なければ未購入とし、購入済みかどうかの列は持たない。未購入の表し方が「行がない」の1つになり、書き込みが値を指定する形（購入済みにするなら入れ、未購入にするなら消す）にそのまま合うためである。主キーは（Session の ID, 内訳の ID）
-  - 購入の記録から Session への外部キーは張り、`NO ACTION` にする。守るのは、指す Session が在ることだけである。`CASCADE` にしないのは、Session を削除するときに購入の記録をどうするかを、表の形で先に決めないためである
+  - 購入の記録から Session への外部キーは `CASCADE` にする。履歴を持たず、購入の記録の寿命が Session と同じためである。Session を消す操作（買い物を終える、追加を元に戻して空になる）は、購入の記録を別に消さなくてよい
   - 購入の記録から内訳への外部キーは張らない。内訳は Session 内の材料と手動追加の2つの表に分かれ、Session の保存で中の行を入れ直すためである
   - Recipe の状態・分量の入力形式・単位は、Kotlin の enum の名前ではなく、data で決めた固定の文字列（`draft`・`fraction`・`gram` など）で持つ。Room の既定（enum の名前をそのまま書く）では、enum の名前を変えただけで保存済みの値が読めなくなるためである。書く側の変換は `when` で書き、enum に値が増えたらコンパイルで分かるようにする
   - データベースは今は版 1 で、スキーマの書き出し（`exportSchema`）はしていない。リリースまでは、表を変えても版 1 のまま変えてよい（開発中の端末では、アプリを入れ直して作り直す）
@@ -384,7 +383,7 @@ Item 作成 UseCase は、重複候補をいつユーザーに見せるか（入
 材料の一覧は `IngredientInput` に除外の有無を加えた形で受け取る。
 倍率の計算はこの UseCase の外（追加の画面に出す分量を作るところ）で行い、UseCase は倍率を記録として残すだけである。
 倍率の計算（`Quantity.times`）は、桁あふれすると null を返す。17-4 で、追加の画面の入力の型（`SessionRecipeForm`）が、追加するときに Recipe の材料の欄の数量へ `Quantity.times` を掛けることにした。今回だけ足す材料には掛けない。入力形式と単位は欄の値のまま引き継ぐ。倍率は決まった選択肢（[spec.md](spec.md#画面の構成)）から選び、数量の入力の上限と合わせて桁はあふれないので、あふれたときは掛ける前の数量を渡す。
-追加のたびに Session 内の Recipe を1つ作り、同じ品目の SessionItem は使い回す。この組み立ては `ShoppingSession.withAddedRecipe` が行い、新しい Session と一緒に、追加した Session 内の Recipe の ID を返す（17-4 で、元に戻す対象を指すために足した）。ID は操作の中で作るので、Session の中で重なることはない。UseCase は入力の検証、Recipe の取得、名前と既存の Item との照合、保存を受け持つ。
+追加のたびに Session 内の Recipe を1つ作り、同じ品目の SessionItem は使い回す。この組み立ては `ShoppingSession.createWithRecipes` と `withAddedRecipes` が行い、新しい Session と一緒に、追加した Session 内の Recipe の ID を返す（17-4 で、元に戻す対象を指すために足した）。ID は操作の中で作るので、Session の中で重なることはない。UseCase は入力の検証、Recipe の取得、名前と既存の Item との照合、保存を受け持つ。
 既存の Item を選んだ材料は、Item から表示名を写す。選んだ Item が見つからなければ、何も追加せずに材料の位置を返す（今は Item の削除がないので起きない）。
 
 11 は、進行中の Session の買い物リストを返す UseCase（`ObserveShoppingListUseCase`。当時の名前は `ShowShoppingListUseCase`）を実装済み。
@@ -399,8 +398,8 @@ Item 作成 UseCase は、重複候補をいつユーザーに見せるか（入
 購入状態は使わないが、買う内訳を買い物項目から得るために購入の記録も読む（理由は「ドメイン構造」の買い物リストの項）。
 次の場合は何も書かず、それぞれ専用の結果を返す。UI で起きないようにしていても、UseCase でも確かめる（「UseCase の方針」）。
 
-- 進行中の Session がない（`NoActiveSession`）。買い物リストが出ている画面から操作する限り、Session を終える操作がまだないので、今は起きない
-- 進行中の Session にその品目がない（`ShoppingListItemNoLongerExists`）。Session の完了・削除や品目の削除がまだないので、今は起きない
+- 進行中の Session がない（`NoActiveSession`）。買い物を終える操作を保存待ちにした後、消える前のリストでチェックを押すと起きうる。Session はもうないので、書かなくてよい
+- 進行中の Session にその品目がない（`ShoppingListItemNoLongerExists`）。品目を削除する操作がまだないので、今は起きない
 - 品目の内訳がすべて除外されている（`AllSourcesExcluded`）。
   買い物リストにはこの品目を表示しないため、画面から切り替えを要求することはない。
   UseCase が要求を受けても、書く内訳がないため購入の記録は書かない（[購入済みチェック](spec.md#購入済みチェック)）
@@ -415,7 +414,7 @@ Session か購入の記録が読めないとき、購入の記録に書けない
 
 どちらも判定を `DuplicateCandidateFinder` に任せる。空白だけの入力なら判定せずに空の一覧を返し、判定に失敗したら `Unexpected` を返す。
 保存の UseCase（Item の作成、Recipe の作成・編集、Session への Recipe の追加）は変えていない。Item の候補を選べば今の入力（`ItemInput.Selected`）で渡せ、候補を選ばずに保存したときは今までどおり完全一致で既存の Item を使うためである。
-ただし、Session の品目を選んだことは今の入力で表せない。重複候補の判定の具象（AI）を入れるときに、`SessionIngredientInput` に Session の品目を選んだこと（品目の ID）を足し、UseCase は進行中の Session からその品目を引いて、表示名と Item へのつながりの組をそのまま `withAddedRecipe` に渡す（品目がもうなければ、選んだ Item がないときと同じく材料の位置を返す）。
+ただし、Session の品目を選んだことは今の入力で表せない。重複候補の判定の具象（AI）を入れるときに、`SessionIngredientInput` に Session の品目を選んだこと（品目の ID）を足し、UseCase は進行中の Session からその品目を引いて、表示名と Item へのつながりの組をそのまま `withAddedRecipes` に渡す（品目がもうなければ、選んだ Item がないときと同じく材料の位置を返す）。
 足すまでは、Session の品目を選んでも、名前を打った材料（`ItemInput.Typed`）として渡すしかない。これは足すまでの回避策で、正式な渡し方ではない。
 Session 限定の品目は、同じ表示名の Item がない限りそれで同じ品目に入る（同じ表示名の Item があれば、候補には Item が出る）。Item につながる品目のうち表示名が今の Item と違うもの（Item の rename の後など）は、別の品目になる。
 
@@ -484,7 +483,7 @@ UI を作るときに足す UseCase（今は無い）：
 
 - Recipe の一覧を読む。`RecipeRepository` に一覧の読み出しが無い
 - 編集する Recipe を読む
-- Session を完了する。完了できないと進行中の Session が残り続け、次の買い物を始められない。完了日時の規則（「集約と不変条件」）の扱いも、そのときに決める
+- 買い物を終える。終えられないと進行中の Session が残り続け、次の買い物を始められない
 
 UI を作るときに守ること（16-2・16-3 で出たもの）：
 
@@ -546,7 +545,7 @@ DI のグラフに、Session の Repository の具象、`Clock`（`Clock.System`
 - 17-3：Recipe の作成・編集
 - 17-4：Session への Recipe の追加
 - 17-5：買い物リスト（17-5a：表示と購入済みチェック、17-5b：買い物リストから Recipe を選んで追加する動線）
-- 17-6：Session の完了
+- 17-6：買い物を終える操作
 - 17-7：Item 単独の画面（作成・rename）
 - 17-8：装飾
 
@@ -569,7 +568,7 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
 17-4 では、Recipe の画面から Session へ Recipe を追加する画面を作った。買い物リストから Recipe を選ぶ動線は、取れる画面の形が多いので、17-5 で候補ごとに PoC を作って比べて決める。PoC は考えを広げるために作り、早く1つの案に絞らない。
 追加の画面の入力（`SessionRecipeForm`）は、Recipe の材料の行と、今回だけ足す材料の行（17-3 の `IngredientListForm`）を持つ。Recipe の材料の行の欄には倍率を掛ける前の分量を持ち、追加するときに倍率を掛けて UseCase に渡す。今回だけ足す材料の行は、打った分量のまま渡す。はじめは欄に掛けた後の分量を出していたが、掛けた数量（0.125 に 1/4 を掛けた 0.03125 など）が手で打てる桁を超え、欄を直せない・読み直すと値を失う、という例外の扱いが増えたため、この形に変えた。
 材料の行の部品は、操作を関数で受け取る形にして、作成・編集の画面と追加の画面で使い回した。
-追加を元に戻す UseCase（`UndoAddingRecipesToShoppingSessionUseCase`）は、17-4 では仮置きだったが、#83 で中身を実装した。Recipe の画面（1件）と買い物リストの画面（まとめて追加の N 件）のどちらも同じ入口に `List<SessionRecipeId>` を渡す。失敗（`Unexpected`）時は画面に通知を出さず、ViewModel で Kermit にログだけを残す（ローカル DB でまず起きない失敗のために画面通知を増やさない。17-5a・17-5b と同じ判断）。買い物リストの ViewModel では、新規 Session 作成直後にチェックを付けてすぐ元に戻したときにチェック保存と Session 削除が競合しないよう、購入済みの記録と元に戻すを同じ順次実行チャネルで直列に処理する。
+追加を元に戻す UseCase（`UndoAddingRecipesToShoppingSessionUseCase`）は、17-4 では仮置きだったが、#83 で中身を実装した。Recipe の画面（1件）と買い物リストの画面（まとめて追加の N 件）のどちらも同じ入口に `List<SessionRecipeId>` を渡す。失敗（`Unexpected`）時は画面に通知を出さず、ViewModel で Kermit にログだけを残す（ローカル DB でまず起きない失敗のために画面通知を増やさない。17-5a・17-5b と同じ判断）。買い物リストの ViewModel では、新規 Session 作成直後にチェックを付けてすぐ元に戻したときにチェック保存と Session 削除が競合しないよう、購入済みの記録と元に戻すを同じ順次実行チャネルで直列に処理する（17-6 で、買い物を終える操作も同じチャネルに並べた）。
 
 17-5 は、買い物リストの表示と購入済みチェック（17-5a）と、買い物リストから Recipe を選んで追加する動線（17-5b）に分けた。17-5b は画面の形を PoC で比べるところから始まるので、同じ PR にすると 17-5a がその結論を待つことになるためである。17-5b の PoC は、17-5a で作った買い物リストの上で比べる。
 17-5a では、買い物リストを品目ごとの1行にし、合わせた分量と内訳を出した。購入済みの切り替えは品目単位なので、1行も品目単位にした。Recipe 単位の見せ方は作っていない。
@@ -612,6 +611,16 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
   - 足し込む決まり（spec の「画面の構成」）は、カートの1件（`RecipeCartEntry.mergedWith`）に置き、入力の型には置かない。足し込むのはカートだけで、追加の画面の入力は足し込まないためである。同じ材料とみなすのは、名前と選んだ Item が同じ行だけとする。Recipe を入れる間に材料が変わっていても、取り違えないためである。まず同じ並びの位置の行に足し、足せなければ（単位が違うなど）ほかの行から足せる行を探す。位置を先に見るのは、Recipe の中で同じ材料を2行に分けているときに、行ごとに足すためである。ほかの行も探すのは、単位を変えて別の行になった材料が、入れるたびに行を増やさないためである
   - 外した1件を元に戻すときに、同じ Recipe が入り直していたら、足し込んで1件のままにする。カートに入れ終わる前に外すと、外した後に入ることがあるためである
   - カートに入れている途中の Recipe がある間は、買い物リストへの追加を始めない。保存に渡すカートの中身は確認したときのもので、その後に入った Recipe は、保存されないまま画面が閉じて失われるためである。カートの1件からの編集も、その Recipe を入れている途中は始めない。編集中に後から足し込まれた分を、確定時の置き換えで上書きしてしまうためである。選ぶ一覧の行からの「材料を調整」は、終えるときに最新のカートへ足し込むだけで途中の分を消さないため、止めない
+
+17-6 では、買い物リストの画面から買い物を終えられるようにした。
+
+- 終える操作は、チェックの保存・追加を元に戻す操作と同じ順次実行チャネルに並べる。チェックを付けた直後に終えても、先に押したチェックの保存が済んでから Session を消すので、保存と削除が競合しない
+- 終える操作がどこまで進んだか（`FinishShoppingStatus`：頼まれていない・確かめている・終えている・終えられなかった）は1つの enum で持ち、`ShoppingListUiState.Shown` に入れる。確かめているか・終えている途中か・失敗したかを別々に持つと、「終えている途中なのに失敗を知らせている」のようなありえない組み合わせができるためである。終えられるのは Session があるときだけなので、ほかの段階には持たせない
+  - 「終えられなかった」は、失敗を知らせている間だけの状態で、失敗の記録ではない。知らせ終えるか画面を離れたら「頼まれていない」に戻す
+  - 失敗を知らせている間にもう一度終えると「確かめている」を必ず通るので、続けて失敗しても、画面は変化に気づいて知らせ直せる
+  - 確かめている間や失敗を知らせている間に Session がなくなったら、「頼まれていない」に戻す。残すと、次の Session で前の確認や失敗が出るためである
+- 未購入の品目があるか（`hasUnpurchasedItems`）は、表示している品目の購入状態から導く
+- 終えられなかったことは、チェックの保存の失敗と違い、利用者が確かめたうえで頼んだ1回の操作の結果なので、失敗のたびに知らせる
 
 ## AI / ML
 
