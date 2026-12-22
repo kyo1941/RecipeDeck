@@ -63,7 +63,10 @@ class ShoppingListViewModel(
         .onEach { result ->
             when (result) {
                 is ObserveShoppingListResult.Listed -> addPurchasesOfNewSources(result.items)
-                ObserveShoppingListResult.NoActiveSession -> cancelFinish()
+                ObserveShoppingListResult.NoActiveSession -> {
+                    cancelFinish()
+                    discardFinishFailure()
+                }
                 is ObserveShoppingListResult.Unexpected -> logger.e(result.cause) { "買い物リストを読み込めなかった" }
             }
         }
@@ -81,9 +84,6 @@ class ShoppingListViewModel(
     val showsPurchaseSaveFailure: StateFlow<Boolean> = purchaseSaveFailureNotice
         .map { it == PurchaseSaveFailureNotice.SHOWING }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
-
-    private val _finishFailure = MutableStateFlow<FinishShoppingFailure?>(null)
-    val finishFailure: StateFlow<FinishShoppingFailure?> = _finishFailure.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -116,7 +116,7 @@ class ShoppingListViewModel(
     }
 
     fun requestFinish() {
-        finishStatus.compareAndSet(FinishShoppingStatus.NOT_REQUESTED, FinishShoppingStatus.CONFIRMING)
+        finishStatus.update { if (it == FinishShoppingStatus.FINISHING) it else FinishShoppingStatus.CONFIRMING }
     }
 
     fun cancelFinish() {
@@ -125,16 +125,11 @@ class ShoppingListViewModel(
 
     fun confirmFinish() {
         if (!finishStatus.compareAndSet(FinishShoppingStatus.CONFIRMING, FinishShoppingStatus.FINISHING)) return
-        discardFinishFailure()
         sessionOperations.trySend(QueuedSessionOperation.FinishShopping)
     }
 
     fun discardFinishFailure() {
-        _finishFailure.value = null
-    }
-
-    fun discardFinishFailureIfStill(failure: FinishShoppingFailure) {
-        _finishFailure.compareAndSet(failure, null)
+        finishStatus.compareAndSet(FinishShoppingStatus.FAILED, FinishShoppingStatus.NOT_REQUESTED)
     }
 
     fun retry() {
@@ -189,13 +184,15 @@ class ShoppingListViewModel(
         when (val result = finishShopping()) {
             FinishShoppingResult.Finished,
             FinishShoppingResult.NoActiveSession,
-            -> discardUndoTarget()
+            -> {
+                discardUndoTarget()
+                finishStatus.value = FinishShoppingStatus.NOT_REQUESTED
+            }
             is FinishShoppingResult.Unexpected -> {
                 logger.e(result.cause) { "買い物を終えられなかった" }
-                _finishFailure.value = FinishShoppingFailure()
+                finishStatus.value = FinishShoppingStatus.FAILED
             }
         }
-        finishStatus.value = FinishShoppingStatus.NOT_REQUESTED
     }
 
     fun finishPurchaseSaveFailureNotice() {
@@ -233,10 +230,7 @@ sealed interface ShoppingListUiState {
     data object LoadFailed : ShoppingListUiState
 }
 
-enum class FinishShoppingStatus { NOT_REQUESTED, CONFIRMING, FINISHING }
-
-/** 続けて失敗したときに前の失敗と区別できるよう、等しさを中身ではなくインスタンスで決める。 */
-class FinishShoppingFailure
+enum class FinishShoppingStatus { NOT_REQUESTED, CONFIRMING, FINISHING, FAILED }
 
 data class ShoppingListItemUiModel(
     val sessionItemId: SessionItemId,

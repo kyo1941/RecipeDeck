@@ -39,8 +39,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.fail
 
@@ -746,28 +744,26 @@ class ShoppingListViewModelTest {
         viewModel.requestFinish()
         viewModel.confirmFinish()
 
-        assertNotNull(viewModel.finishFailure.value)
+        assertEquals(FinishShoppingStatus.FAILED, viewModel.shown.finishStatus)
         assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
+
+        viewModel.discardFinishFailure()
         assertEquals(FinishShoppingStatus.NOT_REQUESTED, viewModel.shown.finishStatus)
     }
 
     @Test
-    fun 知らせている間にもう一度終えられなければ前の知らせが終わっても新しい失敗は残す() = runTest {
+    fun 失敗を知らせている間にもう一度終えると確かめ直しまた失敗したら知らせ直す() = runTest {
         val viewModel = shownViewModel(negi(isPurchased = false), finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) })
         viewModel.requestFinish()
         viewModel.confirmFinish()
-        val first = assertNotNull(viewModel.finishFailure.value)
 
         viewModel.requestFinish()
+        assertEquals(FinishShoppingStatus.CONFIRMING, viewModel.shown.finishStatus)
+        viewModel.discardFinishFailure()
+        assertEquals(FinishShoppingStatus.CONFIRMING, viewModel.shown.finishStatus)
+
         viewModel.confirmFinish()
-        val second = assertNotNull(viewModel.finishFailure.value)
-        assertNotEquals(first, second)
-
-        viewModel.discardFinishFailureIfStill(first)
-        assertEquals(second, viewModel.finishFailure.value)
-
-        viewModel.discardFinishFailureIfStill(second)
-        assertNull(viewModel.finishFailure.value)
+        assertEquals(FinishShoppingStatus.FAILED, viewModel.shown.finishStatus)
     }
 
     @Test
@@ -779,7 +775,7 @@ class ShoppingListViewModelTest {
         viewModel.confirmFinish()
 
         assertNull(viewModel.undoTarget.value)
-        assertNull(viewModel.finishFailure.value)
+        assertEquals(FinishShoppingStatus.NOT_REQUESTED, viewModel.shown.finishStatus)
     }
 
     @Test
@@ -787,6 +783,24 @@ class ShoppingListViewModelTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
         val viewModel = observedViewModel(results, HeldMarkShoppingListItemPurchased())
         viewModel.requestFinish()
+
+        results.value = ObserveShoppingListResult.NoActiveSession
+        results.value = listed(negi(isPurchased = false))
+
+        assertEquals(FinishShoppingStatus.NOT_REQUESTED, viewModel.shown.finishStatus)
+    }
+
+    @Test
+    fun 失敗を知らせている間にSessionがなくなったら次のSessionでは知らせない() = runTest {
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
+        val viewModel = shoppingListViewModel(
+            observeShoppingList = { results },
+            finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) },
+        )
+        subscribe(viewModel)
+        viewModel.requestFinish()
+        viewModel.confirmFinish()
+        assertEquals(FinishShoppingStatus.FAILED, viewModel.shown.finishStatus)
 
         results.value = ObserveShoppingListResult.NoActiveSession
         results.value = listed(negi(isPurchased = false))
