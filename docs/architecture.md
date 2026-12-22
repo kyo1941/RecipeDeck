@@ -609,7 +609,7 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
 - 未購入の品目があるか（`hasUnpurchasedItems`）は、表示している品目の購入状態から導く
 - 終えられなかったことは、チェックの保存の失敗と違い、利用者が確かめたうえで頼んだ1回の操作の結果なので、失敗のたびに知らせる
 
-17-7 では、rename で別の Item と一致したときの統合（merge）の UseCase を作った。画面はまだない。
+17-7 では、rename で別の Item と一致したときの統合（merge）の UseCase を作った。画面からはまだ行えない。
 UseCase は次のように分けた。
 
 - `FindRegisteredItemUseCase`：打った表示名と完全に一致する登録済みの Item を返す。入力中に知らせるために使う。前後の空白を除いて比べる規則を UI に持たせないため、部分一致の `SearchItemsUseCase` の結果を UI で比べる形は採らない。rename では、名前を変える Item 自身を除く。入力中に知らせても、保存までに同じ名前の Item ができうるので、作成と rename の UseCase は保存のときに確かめ直して `AlreadyExists` を返す
