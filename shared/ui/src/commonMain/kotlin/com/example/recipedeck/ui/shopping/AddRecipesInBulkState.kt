@@ -125,18 +125,18 @@ data class AddRecipesInBulkState(
     fun editingFinished(): AddRecipesInBulkState? = when (val editingPage = page) {
         is AddRecipesInBulkPage.Editing.ChoosableRecipe -> {
             val loaded = editingPage.load as? AddRecipesInBulkEditorLoad.Loaded ?: return this
-            when (val outcome = loaded.editor.completed()) {
-                is SessionRecipeEditorOutcome.Continue -> copy(page = editingPage.copy(load = loaded.copy(editor = outcome.editor)))
-                SessionRecipeEditorOutcome.Finish -> {
+            when (val status = loaded.editor.completed()) {
+                is SessionRecipeEditorStatus.InProgress -> copy(page = editingPage.copy(load = loaded.copy(editor = status.editor)))
+                SessionRecipeEditorStatus.Finished -> {
                     val entry = loaded.editor.form.toMultipliedCartEntry(editingPage.recipeId, loaded.multiplier.multiplierToApply) ?: return null
                     val placed = contents.placed(entry) ?: return null
                     copy(contents = placed, page = AddRecipesInBulkPage.Choosing())
                 }
             }
         }
-        is AddRecipesInBulkPage.Editing.CartEntry -> when (val outcome = editingPage.editor.completed()) {
-            is SessionRecipeEditorOutcome.Continue -> copy(page = editingPage.copy(editor = outcome.editor))
-            SessionRecipeEditorOutcome.Finish -> {
+        is AddRecipesInBulkPage.Editing.CartEntry -> when (val status = editingPage.editor.completed()) {
+            is SessionRecipeEditorStatus.InProgress -> copy(page = editingPage.copy(editor = status.editor))
+            SessionRecipeEditorStatus.Finished -> {
                 val entry = contents.entries.find { it.recipeId == editingPage.recipeId } ?: return editingCancelled()
                 val updated = editingPage.editor.form.toCartEntry(entry.recipeId, entry.appliedMultiplier)
                 copy(contents = contents.replaced(updated), page = AddRecipesInBulkPage.Cart())

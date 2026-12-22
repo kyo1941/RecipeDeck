@@ -51,8 +51,8 @@ import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.unitText
-import com.example.recipedeck.ui.navigation.ModalBackHandler
-import com.example.recipedeck.ui.navigation.ModalCloseButton
+import com.example.recipedeck.ui.navigation.CloseBackHandler
+import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.leftover_edit
 import com.example.recipedeck.ui.resources.leftover_reflect
@@ -168,13 +168,13 @@ private fun RecipeEditorFrame(
     topBarActions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
-    ModalBackHandler(onCloseRequest = actions::requestClose)
+    CloseBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
+                navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
                 actions = topBarActions,
             )
         },
@@ -498,7 +498,7 @@ private fun CreateRecipeScreenSaveFailedPreview() {
 @Composable
 private fun CreateRecipeScreenConfirmingDiscardPreview() {
     val editor = RecipeEditorUiState.startingWith(RecipeForm.empty()).withFormChanged { it.copy(name = "生姜焼き") }
-    val confirming = checkNotNull((editor.closeRequested() as? RecipeEditorOutcome.Continue)?.editor) { "変更があるときは、閉じる前に確認するはず" }
+    val confirming = checkNotNull((editor.closeRequested() as? RecipeEditorStatus.InProgress)?.editor) { "変更があるときは、閉じる前に確認するはず" }
     ScreenPreview {
         CreateRecipeScreen(CreateRecipeUiState.Editing(confirming), PreviewRecipeEditorActions)
     }

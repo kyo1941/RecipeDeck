@@ -7,16 +7,16 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.modal_cancel
+import com.example.recipedeck.ui.resources.close_label
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal actual fun ModalCloseButton(onCloseRequest: () -> Unit, enabled: Boolean) {
-    TextButton(onClick = onCloseRequest, enabled = enabled) { Text(stringResource(Res.string.modal_cancel)) }
+internal actual fun CloseButton(onCloseRequest: () -> Unit, enabled: Boolean) {
+    TextButton(onClick = onCloseRequest, enabled = enabled) { Text(stringResource(Res.string.close_label)) }
 }
 
 @Composable
-internal actual fun ModalBackHandler(onCloseRequest: () -> Unit) {
+internal actual fun CloseBackHandler(onCloseRequest: () -> Unit) {
     // iOS では戻る操作でモーダルを閉じないが、ここで消費しないと下の NavDisplay に抜けて閉じてしまう。
     NavigationBackHandler(state = rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = {})
 }

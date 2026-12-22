@@ -10,9 +10,9 @@ interface ItemEditorActions {
     fun keepEditing()
 }
 
-sealed interface ItemEditorOutcome {
-    data class Continue(val editor: ItemEditorUiState) : ItemEditorOutcome
-    data object Finish : ItemEditorOutcome
+sealed interface ItemEditorStatus {
+    data class InProgress(val editor: ItemEditorUiState) : ItemEditorStatus
+    data object Finished : ItemEditorStatus
 }
 
 data class ItemEditorUiState(
@@ -38,10 +38,10 @@ data class ItemEditorUiState(
 
     fun saveFailed(): ItemEditorUiState = copy(phase = ItemEditorPhase.SaveFailed)
 
-    fun closeRequested(): ItemEditorOutcome = when {
-        phase == ItemEditorPhase.Saving -> ItemEditorOutcome.Continue(this)
-        displayName != initialDisplayName -> ItemEditorOutcome.Continue(copy(phase = ItemEditorPhase.ConfirmingDiscard))
-        else -> ItemEditorOutcome.Finish
+    fun closeRequested(): ItemEditorStatus = when {
+        phase == ItemEditorPhase.Saving -> ItemEditorStatus.InProgress(this)
+        displayName != initialDisplayName -> ItemEditorStatus.InProgress(copy(phase = ItemEditorPhase.ConfirmingDiscard))
+        else -> ItemEditorStatus.Finished
     }
 
     fun discardCanceled(): ItemEditorUiState =

@@ -7,16 +7,16 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.modal_close
+import com.example.recipedeck.ui.resources.close_symbol
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal actual fun ModalCloseButton(onCloseRequest: () -> Unit, enabled: Boolean) {
-    TextButton(onClick = onCloseRequest, enabled = enabled) { Text(stringResource(Res.string.modal_close)) }
+internal actual fun CloseButton(onCloseRequest: () -> Unit, enabled: Boolean) {
+    TextButton(onClick = onCloseRequest, enabled = enabled) { Text(stringResource(Res.string.close_symbol)) }
 }
 
 @Composable
-internal actual fun ModalBackHandler(onCloseRequest: () -> Unit) {
+internal actual fun CloseBackHandler(onCloseRequest: () -> Unit) {
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
         onBackCompleted = onCloseRequest,

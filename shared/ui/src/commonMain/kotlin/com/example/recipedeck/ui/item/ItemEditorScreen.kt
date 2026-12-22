@@ -26,8 +26,8 @@ import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
-import com.example.recipedeck.ui.navigation.ModalBackHandler
-import com.example.recipedeck.ui.navigation.ModalCloseButton
+import com.example.recipedeck.ui.navigation.CloseBackHandler
+import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.item_create_title
@@ -194,13 +194,13 @@ private fun ItemEditorFrame(
     topBarActions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
-    ModalBackHandler(onCloseRequest = actions::requestClose)
+    CloseBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                navigationIcon = { ModalCloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
+                navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
                 actions = topBarActions,
             )
         },
