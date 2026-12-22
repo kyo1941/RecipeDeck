@@ -21,6 +21,7 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
 
 class RoomRecipeRepository(private val database: RecipeDeckDatabase) : RecipeRepository {
     private val dao = database.recipeDao()
@@ -30,6 +31,7 @@ class RoomRecipeRepository(private val database: RecipeDeckDatabase) : RecipeRep
             database.withWriteTransaction {
                 dao.saveRecipe(
                     id = recipe.id.value,
+                    createdAtEpochMillis = recipe.createdAt.toEpochMilliseconds(),
                     name = recipe.name.value,
                     status = recipe.status.storedValue,
                     photoRef = recipe.photoRef,
@@ -95,6 +97,7 @@ private val RecipeStatus.storedValue: String
 
 private fun RecipeEntity.toRecipe(ingredients: List<RecipeIngredientEntity>): Recipe = Recipe(
     id = RecipeId(id),
+    createdAt = Instant.fromEpochMilliseconds(createdAtEpochMillis),
     name = storedNotBlankStringOf(name) { "Recipe $id の名前" },
     status = storedEnumOf(status, RecipeStatus.entries, RecipeStatus::storedValue) { "Recipe $id の状態" },
     photoRef = photoRef,

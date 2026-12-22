@@ -54,6 +54,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
 
     private val mapoTofu = Recipe(
         id = RecipeId("recipe-mapo-tofu"),
+        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
         name = notBlankStringOrFail("麻婆豆腐"),
         status = RecipeStatus.READY,
         photoRef = null,
@@ -342,6 +343,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
 
     private val misoSoup = Recipe(
         id = RecipeId("recipe-miso-soup"),
+        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
         name = notBlankStringOrFail("味噌汁"),
         status = RecipeStatus.READY,
         photoRef = null,

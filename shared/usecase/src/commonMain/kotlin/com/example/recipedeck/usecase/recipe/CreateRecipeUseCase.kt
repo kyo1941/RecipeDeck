@@ -16,6 +16,7 @@ import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.typedDisplayNames
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlin.time.Clock
 
 fun interface CreateRecipeUseCase {
     suspend operator fun invoke(
@@ -30,6 +31,7 @@ fun CreateRecipeUseCase(
     recipeRepository: RecipeRepository,
     itemRepository: ItemRepository,
     transactionRunner: TransactionRunner,
+    clock: Clock,
 ): CreateRecipeUseCase = object : CreateRecipeUseCase {
     override suspend fun invoke(
         name: String,
@@ -61,6 +63,7 @@ fun CreateRecipeUseCase(
 
             val recipe = Recipe(
                 id = RecipeId.generate(),
+                createdAt = clock.now(),
                 name = recipeName,
                 status = status,
                 photoRef = null,

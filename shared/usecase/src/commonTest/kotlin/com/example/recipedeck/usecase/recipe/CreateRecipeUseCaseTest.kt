@@ -21,12 +21,22 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class CreateRecipeUseCaseTest {
     private val recipeRepository = FakeRecipeRepository()
     private val itemRepository = FakeItemRepository()
     private val transactionRunner = FakeTransactionRunner()
-    private val createRecipe = CreateRecipeUseCase(recipeRepository, itemRepository, transactionRunner)
+    private val now = Instant.parse("2026-12-11T10:00:00Z")
+    private val createRecipe = CreateRecipeUseCase(
+        recipeRepository,
+        itemRepository,
+        transactionRunner,
+        clock = object : Clock {
+            override fun now() = this@CreateRecipeUseCaseTest.now
+        },
+    )
 
     private val groundMeat = Item(ItemId("item-1"), notBlankStringOrFail("ひき肉"))
     private val tofu = Item(ItemId("item-2"), notBlankStringOrFail("豆腐"))
@@ -46,6 +56,13 @@ class CreateRecipeUseCaseTest {
         assertEquals("麻婆豆腐", saved.name.value)
         assertEquals(RecipeStatus.READY, saved.status)
         assertEquals(emptyList(), saved.ingredients)
+    }
+
+    @Test
+    fun 作った日時を作成日時として保存する() = runTest {
+        createRecipe(name = "麻婆豆腐", status = RecipeStatus.DRAFT, memo = "", ingredients = emptyList())
+
+        assertEquals(now, recipeRepository.savedRecipes.single().createdAt)
     }
 
     @Test

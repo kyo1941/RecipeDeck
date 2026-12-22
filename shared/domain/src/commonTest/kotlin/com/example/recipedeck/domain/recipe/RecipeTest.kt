@@ -10,6 +10,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Instant
 
 class RecipeTest {
     private val greenOnion = ItemId("green-onion")
@@ -18,6 +19,7 @@ class RecipeTest {
         ingredients: ImmutableList<RecipeIngredient> = persistentListOf(),
     ) = Recipe(
         id = RecipeId("mapo-tofu"),
+        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
         name = notBlankStringOrFail("麻婆豆腐"),
         status = RecipeStatus.DRAFT,
         photoRef = null,

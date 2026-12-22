@@ -23,6 +23,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Instant
 
 class RecipeFormTest {
     private fun notBlank(raw: String): NotBlankString = NotBlankString.of(raw) ?: fail("空白になっている")
@@ -34,6 +35,7 @@ class RecipeFormTest {
     private fun found(status: RecipeStatus, vararg ingredients: Pair<Item, Amount?>) = ObserveRecipeResult.Found(
         recipe = Recipe(
             id = RecipeId("recipe"),
+            createdAt = Instant.parse("2026-10-04T10:00:00Z"),
             name = notBlank("生姜焼き"),
             status = status,
             photoRef = null,

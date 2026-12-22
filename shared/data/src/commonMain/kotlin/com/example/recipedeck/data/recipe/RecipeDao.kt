@@ -8,15 +8,17 @@ import androidx.room3.Query
 internal interface RecipeDao {
     @Query(
         """
-        INSERT INTO recipe (id, name, status, photo_ref, memo) VALUES (:id, :name, :status, :photoRef, :memo)
+        INSERT INTO recipe (id, created_at_epoch_millis, name, status, photo_ref, memo)
+        VALUES (:id, :createdAtEpochMillis, :name, :status, :photoRef, :memo)
         ON CONFLICT(id) DO UPDATE SET
+            created_at_epoch_millis = excluded.created_at_epoch_millis,
             name = excluded.name,
             status = excluded.status,
             photo_ref = excluded.photo_ref,
             memo = excluded.memo
         """,
     )
-    suspend fun saveRecipe(id: String, name: String, status: String, photoRef: String?, memo: String?)
+    suspend fun saveRecipe(id: String, createdAtEpochMillis: Long, name: String, status: String, photoRef: String?, memo: String?)
 
     @Query("DELETE FROM recipe_ingredient WHERE recipe_id = :recipeId")
     suspend fun deleteIngredients(recipeId: String)

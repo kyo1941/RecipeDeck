@@ -53,7 +53,7 @@ class RoomRecipeRepositoryTest {
     fun 一覧の監視は材料を並び順で組み立てる() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val dao = database.recipeDao()
-        dao.saveRecipe("recipe-1", "生姜焼き", "ready", null, null)
+        dao.saveRecipe("recipe-1", recipeCreatedAt.toEpochMilliseconds(), "生姜焼き", "ready", null, null)
         val noAmount = AmountColumns(null, null, null, null)
         dao.insertIngredients(
             listOf(
@@ -265,7 +265,7 @@ class RoomRecipeRepositoryTest {
 
     @Test
     fun 読み戻した名前が空白だけなら失敗を返す() = runTestWithRecipeDeckDatabase { database ->
-        database.recipeDao().saveRecipe("recipe-1", " ", "ready", null, null)
+        database.recipeDao().saveRecipe("recipe-1", recipeCreatedAt.toEpochMilliseconds(), " ", "ready", null, null)
 
         assertIs<Outcome.Failure<RecipeRepositoryFailure.Unexpected>>(RoomRecipeRepository(database).findById(RecipeId("recipe-1")))
     }
@@ -273,8 +273,8 @@ class RoomRecipeRepositoryTest {
     @Test
     fun 読み戻した名前やメモの前後に空白があれば失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         val dao = database.recipeDao()
-        dao.saveRecipe("recipe-1", "生姜焼き ", "ready", null, null)
-        dao.saveRecipe("recipe-2", "生姜焼き", "ready", null, " 強火で焼く")
+        dao.saveRecipe("recipe-1", recipeCreatedAt.toEpochMilliseconds(), "生姜焼き ", "ready", null, null)
+        dao.saveRecipe("recipe-2", recipeCreatedAt.toEpochMilliseconds(), "生姜焼き", "ready", null, " 強火で焼く")
         val repository = RoomRecipeRepository(database)
 
         assertIs<Outcome.Failure<RecipeRepositoryFailure.Unexpected>>(repository.findById(RecipeId("recipe-1")))
@@ -283,7 +283,7 @@ class RoomRecipeRepositoryTest {
 
     @Test
     fun 読み戻した状態が知らない値なら失敗を返す() = runTestWithRecipeDeckDatabase { database ->
-        database.recipeDao().saveRecipe("recipe-1", "生姜焼き", "archived", null, null)
+        database.recipeDao().saveRecipe("recipe-1", recipeCreatedAt.toEpochMilliseconds(), "生姜焼き", "archived", null, null)
 
         assertIs<Outcome.Failure<RecipeRepositoryFailure.Unexpected>>(RoomRecipeRepository(database).findById(RecipeId("recipe-1")))
     }
@@ -312,7 +312,7 @@ class RoomRecipeRepositoryTest {
     private suspend fun saveStoredIngredient(database: RecipeDeckDatabase, amount: AmountColumns) {
         saveItems(database)
         val dao = database.recipeDao()
-        dao.saveRecipe("recipe-1", "生姜焼き", "ready", null, null)
+        dao.saveRecipe("recipe-1", recipeCreatedAt.toEpochMilliseconds(), "生姜焼き", "ready", null, null)
         dao.insertIngredients(listOf(RecipeIngredientEntity("recipe-1", 0, salt.id.value, amount)))
     }
 

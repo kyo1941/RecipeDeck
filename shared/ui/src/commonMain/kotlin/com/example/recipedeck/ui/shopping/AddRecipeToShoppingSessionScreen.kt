@@ -77,6 +77,7 @@ import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 @Composable
 fun AddRecipeToShoppingSessionScreenHolder(
@@ -363,6 +364,7 @@ private val previewForm: SessionRecipeForm
             ObserveRecipeResult.Found(
                 recipe = Recipe(
                     id = RecipeId("recipe-1"),
+                    createdAt = Instant.parse("2026-10-04T10:00:00Z"),
                     name = notBlank("麻婆豆腐"),
                     status = RecipeStatus.READY,
                     photoRef = null,

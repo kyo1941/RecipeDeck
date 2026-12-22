@@ -25,6 +25,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Instant
 
 class AddRecipesInBulkStateTest {
     private val mapoTofu = RecipeId("recipe-mapo-tofu")
@@ -37,6 +38,7 @@ class AddRecipesInBulkStateTest {
     private fun foundOf(recipeId: RecipeId, vararg ingredients: ObserveRecipeResult.Found.Ingredient): ObserveRecipeResult.Found {
         val recipe = Recipe(
             recipeId,
+            createdAt = Instant.parse("2026-10-04T10:00:00Z"),
             NotBlankString.of(recipeId.value) ?: fail("空白になっている"),
             RecipeStatus.READY,
             photoRef = null,

@@ -41,6 +41,7 @@ class PlanAddingRecipesToShoppingSessionUseCaseTest {
     private val tofu = Item(ItemId("item-tofu"), notBlankStringOrFail("豆腐"))
     private val mapoTofu = Recipe(
         id = RecipeId("recipe-mapo-tofu"),
+        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
         name = notBlankStringOrFail("麻婆豆腐"),
         status = RecipeStatus.READY,
         photoRef = null,

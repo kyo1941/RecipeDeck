@@ -98,6 +98,7 @@ import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 @Composable
 fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed: () -> Unit, modifier: Modifier = Modifier) {
@@ -461,6 +462,7 @@ private fun previewRecipeFound(): ObserveRecipeResult.Found {
     return ObserveRecipeResult.Found(
         recipe = Recipe(
             id = RecipeId("recipe-1"),
+            createdAt = Instant.parse("2026-10-04T10:00:00Z"),
             name = notBlank("麻婆豆腐"),
             status = RecipeStatus.READY,
             photoRef = null,

@@ -35,6 +35,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.fail
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RecipeViewModelTest {
@@ -58,6 +59,7 @@ class RecipeViewModelTest {
         ObserveRecipeResult.Found(
             recipe = Recipe(
                 id = RecipeId("recipe-1"),
+                createdAt = Instant.parse("2026-10-04T10:00:00Z"),
                 name = notBlank("生姜焼き"),
                 status = status,
                 photoRef = null,

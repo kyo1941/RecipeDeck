@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Instant
 
 class ObserveRecipeListUseCaseTest {
     private val recipeRepository = FakeRecipeRepository()
@@ -22,6 +23,7 @@ class ObserveRecipeListUseCaseTest {
 
     private fun recipe(id: String, name: String) = Recipe(
         id = RecipeId(id),
+        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
         name = notBlankStringOrFail(name),
         status = RecipeStatus.READY,
         photoRef = null,
