@@ -147,7 +147,6 @@ class AddRecipesInBulkViewModelTest {
         id = ShoppingListItemSourceId(id),
         sessionRecipeId = sessionRecipeId,
         recipeName = notBlank("麻婆豆腐"),
-        multiplier = multiplier(1),
         amount = Amount(quantity(pieces), QuantityNotation.DECIMAL, AmountUnit.PIECE),
         isExcluded = false,
         isPurchased = isPurchased,

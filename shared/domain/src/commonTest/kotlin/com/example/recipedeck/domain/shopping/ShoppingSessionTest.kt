@@ -192,13 +192,13 @@ class ShoppingSessionTest {
         assertEquals(listOf(greenOnionId, null), shoppingList.map { it.itemId })
         assertEquals(
             listOf<ShoppingListItemSource>(
-                ShoppingListItemSource.FromRecipe(mapoTofuGreenOnion, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), onePiece, isExcluded = false, isPurchased = false),
-                ShoppingListItemSource.FromRecipe(friedRiceGreenOnion, friedRiceRecipeId, notBlankStringOrFail("炒飯"), multiplierOrFail(1), halfPiece, isExcluded = false, isPurchased = false),
+                ShoppingListItemSource.FromRecipe(mapoTofuGreenOnion, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), onePiece, isExcluded = false, isPurchased = false),
+                ShoppingListItemSource.FromRecipe(friedRiceGreenOnion, friedRiceRecipeId, notBlankStringOrFail("炒飯"), halfPiece, isExcluded = false, isPurchased = false),
             ),
             shoppingList[0].sources,
         )
         assertEquals(
-            listOf<ShoppingListItemSource>(ShoppingListItemSource.FromRecipe(mapoTofuDoubanjiang, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), amount = null, isExcluded = false, isPurchased = false)),
+            listOf<ShoppingListItemSource>(ShoppingListItemSource.FromRecipe(mapoTofuDoubanjiang, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), amount = null, isExcluded = false, isPurchased = false)),
             shoppingList[1].sources,
         )
     }
@@ -213,7 +213,7 @@ class ShoppingSessionTest {
         val sources = session.toShoppingList(purchasedSourceIds = emptySet()).single().sources
 
         assertEquals(
-            listOf<ShoppingListItemSource>(ShoppingListItemSource.FromRecipe(excludedGreenOnion, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), onePiece, isExcluded = true, isPurchased = false)),
+            listOf<ShoppingListItemSource>(ShoppingListItemSource.FromRecipe(excludedGreenOnion, mapoTofuRecipeId, notBlankStringOrFail("麻婆豆腐"), onePiece, isExcluded = true, isPurchased = false)),
             sources,
         )
     }
@@ -240,7 +240,7 @@ class ShoppingSessionTest {
 
         assertEquals(
             listOf(
-                ShoppingListItemSource.FromRecipe(ShoppingListItemSourceId("mapo-tofu-green-onion"), SessionRecipeId("mapo-tofu-recipe"), notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), amount = null, isExcluded = false, isPurchased = false),
+                ShoppingListItemSource.FromRecipe(ShoppingListItemSourceId("mapo-tofu-green-onion"), SessionRecipeId("mapo-tofu-recipe"), notBlankStringOrFail("麻婆豆腐"), amount = null, isExcluded = false, isPurchased = false),
                 ShoppingListItemSource.Manual(manualAddition.id, onePiece, isPurchased = true),
             ),
             sources,

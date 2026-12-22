@@ -35,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
-import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.shopping.SessionItemId
@@ -254,7 +253,6 @@ private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?)
         id = ShoppingListItemSourceId(id),
         sessionRecipeId = SessionRecipeId("session-recipe-$recipeName"),
         recipeName = checkNotNull(NotBlankString.of(recipeName)) { "空白でない名前を渡している" },
-        multiplier = checkNotNull(Multiplier.of(1)) { "1 は倍率になる" },
         amount = amount,
         isExcluded = false,
         isPurchased = false,
