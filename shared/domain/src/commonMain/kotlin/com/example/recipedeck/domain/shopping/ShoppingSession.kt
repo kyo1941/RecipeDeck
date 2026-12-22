@@ -62,7 +62,7 @@ data class ShoppingSession private constructor(
         val referencedItemIds = remainingRecipes.flatMap { recipe -> recipe.ingredients.map { it.sessionItemId } }.toSet()
         val remainingItems = items.filter { it.id in referencedItemIds || it.manualAddition != null }.toImmutableList()
         return if (remainingRecipes.isEmpty() && remainingItems.isEmpty()) {
-            RecipesRemoved.BecameEmpty(removedSourceIds)
+            RecipesRemoved.BecameEmpty
         } else {
             RecipesRemoved.Remaining(
                 session = copy(recipes = remainingRecipes, items = remainingItems),
@@ -77,7 +77,7 @@ data class ShoppingSession private constructor(
             val removedSourceIds: Set<ShoppingListItemSourceId>,
         ) : RecipesRemoved
 
-        data class BecameEmpty(val removedSourceIds: Set<ShoppingListItemSourceId>) : RecipesRemoved
+        data object BecameEmpty : RecipesRemoved
 
         data object NotFound : RecipesRemoved
     }

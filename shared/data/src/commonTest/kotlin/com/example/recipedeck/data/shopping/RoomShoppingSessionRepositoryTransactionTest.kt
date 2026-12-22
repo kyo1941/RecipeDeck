@@ -36,25 +36,6 @@ class RoomShoppingSessionRepositoryTransactionTest {
     ).session
 
     @Test
-    fun 同じトランザクションで購入の記録を消してからSessionを消せる() = runTestWithRecipeDeckFileDatabase { database ->
-        val sessionRepository = RoomShoppingSessionRepository(database)
-        val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
-        val session = sessionWithMapoTofu()
-        val purchased = session.recipes.single().ingredients.map { it.id }.toSet()
-        sessionRepository.save(session)
-        purchaseRecordRepository.record(session.id, purchased, isPurchased = true)
-
-        val result = RoomTransactionRunner(database).run {
-            purchaseRecordRepository.record(session.id, purchased, isPurchased = false)
-            sessionRepository.delete(session.id)
-        }
-
-        assertEquals(Outcome.Success(Outcome.Success(Unit)), result)
-        assertEquals(Outcome.Success(null), sessionRepository.findActive())
-        assertEquals(Outcome.Success(emptySet()), purchaseRecordRepository.findPurchasedSourceIds(session.id))
-    }
-
-    @Test
     fun 取り消すと購入の記録もSessionも残る() = runTestWithRecipeDeckFileDatabase { database ->
         val sessionRepository = RoomShoppingSessionRepository(database)
         val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
@@ -64,7 +45,6 @@ class RoomShoppingSessionRepositoryTransactionTest {
         purchaseRecordRepository.record(session.id, purchased, isPurchased = true)
 
         RoomTransactionRunner(database).run {
-            purchaseRecordRepository.record(session.id, purchased, isPurchased = false)
             sessionRepository.delete(session.id)
             rollback(Unit)
         }

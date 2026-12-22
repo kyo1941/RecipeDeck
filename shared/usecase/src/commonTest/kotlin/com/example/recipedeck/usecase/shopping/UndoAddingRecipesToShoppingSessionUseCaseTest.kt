@@ -96,32 +96,17 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
-    fun 全てのRecipeを外して空になったときは購入記録を消してSessionごと削除する() = runTest {
+    fun 全てのRecipeを外して空になったときはSessionごと削除する() = runTest {
         val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         val second = first.session.addRecipe("recipe-2", "炒飯", ingredient("卵"))
         shoppingSessionRepository.save(second.session)
-        val allSourceIds = second.session.recipes.flatMap { recipe -> recipe.ingredients.map { it.id } }.toSet()
-        purchaseRecordRepository.purchasedSourceIds[second.session.id] = allSourceIds
 
         val result = useCase(listOf(first.sessionRecipeId, second.sessionRecipeId))
 
         assertEquals(UndoAddingRecipesToShoppingSessionResult.Undone, result)
         assertEquals(listOf(second.session.id), shoppingSessionRepository.deletedSessionIds)
         assertTrue(shoppingSessionRepository.savedSessions.isEmpty())
-        assertEquals(emptySet(), purchaseRecordRepository.purchasedSourceIds[second.session.id])
         assertFalse(transactionRunner.rolledBack)
-    }
-
-    @Test
-    fun 材料のないRecipeだけを外して空になったときは購入記録に触れずSessionを削除する() = runTest {
-        val added = sessionWithRecipe("recipe-1", "麻婆豆腐")
-        shoppingSessionRepository.save(added.session)
-        purchaseRecordRepository.recordFailure = PurchaseRecordRepositoryFailure.Unexpected(IllegalStateException())
-
-        val result = useCase(listOf(added.sessionRecipeId))
-
-        assertEquals(UndoAddingRecipesToShoppingSessionResult.Undone, result)
-        assertEquals(listOf(added.session.id), shoppingSessionRepository.deletedSessionIds)
     }
 
     @Test
@@ -137,7 +122,8 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
     @Test
     fun 購入記録の削除に失敗したらロールバックしてUnexpectedを返す() = runTest {
-        val added = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
+        val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
+        val added = first.session.addRecipe("recipe-2", "炒飯", ingredient("卵"))
         shoppingSessionRepository.save(added.session)
         val cause = IllegalStateException("record failed")
         purchaseRecordRepository.recordFailure = PurchaseRecordRepositoryFailure.Unexpected(cause)
@@ -146,7 +132,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
         assertEquals(UndoAddingRecipesToShoppingSessionResult.Unexpected(cause), result)
         assertTrue(transactionRunner.rolledBack)
-        assertTrue(shoppingSessionRepository.deletedSessionIds.isEmpty())
+        assertTrue(shoppingSessionRepository.savedSessions == listOf(added.session))
     }
 
     @Test

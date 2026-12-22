@@ -340,23 +340,22 @@ class ShoppingSessionTest {
     }
 
     @Test
-    fun 全てのRecipeを外して品目も残らなければ空になったことと外した内訳のIDを返す() {
+    fun 全てのRecipeを外して品目も残らなければ空になったことを返す() {
         val addedFirst = ShoppingSession.createWithRecipe(createdAt, mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
         val addedSecond = addedFirst.session.withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(doubanjiang)))
-        val allSourceIds = addedSecond.session.recipes.flatMap { recipe -> recipe.ingredients.map { it.id } }.toSet()
 
         val result = addedSecond.session.withoutRecipes(setOf(addedFirst.sessionRecipeId, addedSecond.sessionRecipeId))
 
-        assertEquals(ShoppingSession.RecipesRemoved.BecameEmpty(allSourceIds), result)
+        assertEquals(ShoppingSession.RecipesRemoved.BecameEmpty, result)
     }
 
     @Test
-    fun 材料のないRecipeだけを外すと空になったことと空の内訳のIDを返す() {
+    fun 材料のないRecipeだけを外すと空になったことを返す() {
         val added = ShoppingSession.createWithRecipe(createdAt, mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(1), emptyList())
 
         val result = added.session.withoutRecipes(setOf(added.sessionRecipeId))
 
-        assertEquals(ShoppingSession.RecipesRemoved.BecameEmpty(emptySet()), result)
+        assertEquals(ShoppingSession.RecipesRemoved.BecameEmpty, result)
     }
 
     @Test

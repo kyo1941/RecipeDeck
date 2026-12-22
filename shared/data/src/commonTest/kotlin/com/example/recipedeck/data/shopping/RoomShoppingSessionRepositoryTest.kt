@@ -212,7 +212,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
-    fun 購入の記録が残っているSessionを消すと失敗しSessionの中身も残る() = runTestWithRecipeDeckDatabase { database ->
+    fun Sessionを消すと購入の記録も消える() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
         val session = sessionWithMapoTofu()
@@ -220,9 +220,8 @@ class RoomShoppingSessionRepositoryTest {
         val purchased = session.recipes.single().ingredients.map { it.id }.toSet()
         purchaseRecordRepository.record(session.id, purchased, isPurchased = true)
 
-        assertIs<Outcome.Failure<ShoppingSessionRepositoryFailure.Unexpected>>(repository.delete(session.id))
-        assertEquals(Outcome.Success(session), repository.findActive())
-        assertEquals(Outcome.Success(purchased), purchaseRecordRepository.findPurchasedSourceIds(session.id))
+        assertEquals(Outcome.Success(Unit), repository.delete(session.id))
+        assertEquals(Outcome.Success(emptySet()), purchaseRecordRepository.findPurchasedSourceIds(session.id))
     }
 
     @Test
