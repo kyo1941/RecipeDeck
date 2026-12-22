@@ -25,6 +25,9 @@
   - ドライバは、Android・iOS とも、アプリに同梱する SQLite（`BundledSQLiteDriver`）を使う。OS の SQLite を使うドライバ（`AndroidSQLiteDriver`）では、Room 2 と同じく、トランザクションをスレッドに縛る Android だけの経路になり（「データ層の方針」）、SQLite の版も OS の版で変わる（minSdk 24 の端末では古い）。代わりに、アプリのサイズが同梱の SQLite の分だけ増える
 - 残った編集（「UI の方針」）は、型付きの DataStore（`datastore-core-okio`）に JSON で書く。版は 1.2.1
 - ログは Kermit を使う。共通のコードから Android の Logcat と iOS の OSLog の両方へ出せるためである（「UI の方針」）
+- 規約の一部は detekt で確かめ、CI でも流す。既定の規則は使わず、`config/detekt/detekt.yml` に書いた規則だけを使う。既定の規則には、規約で決めていない上限（1行の長さ、関数の数など）や、Composable の名前と Preview を誤って指摘するものが多いためである
+  - 版は 2.0.0-alpha.7 にする。安定版（1.23.8）は Kotlin 2.0 向けで、今の Kotlin に合わないためである。版ごとに対応する Kotlin が決まっているので、Kotlin を上げるときは detekt の版も合わせる
+  - 調べるのは製品のコードだけにする。そのうち `iosMain` は調べられない。使う規則には型の情報が要るものがあり、detekt が型を調べられるのは JVM と Android のターゲットだけのためである
 - 画面遷移は Navigation 3（JetBrains の `navigation3-ui`）を使う。積み重ね（戻る操作で戻れる画面の並び）は、ライブラリではなくアプリが持つリストである
   - 版は Material 3 と同じく、Compose Multiplatform の対応表にあるもの（今は `1.2.0-rc01`）にする。JetBrains 版の `1.2.0` は Compose Multiplatform 1.13.0 の対応表の版なので、Compose Multiplatform を上げるときに一緒に上げる。対応表の3列目（「Navigation3 1.2.0」）は、元にした Google 版の版で、書く版ではない
   - 経路は1つの sealed にする。画面の書き漏れをコンパイルで見つけられ、積み重ねを保存するときに、iOS でも経路の多相の登録（`SerializersModule`）が要らないためである。登録が要るのは、`rememberNavBackStack` で `NavKey` のまま保存するときである
