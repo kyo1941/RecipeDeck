@@ -35,7 +35,9 @@ class EditRecipeViewModel(
     init {
         viewModelScope.launch { load() }
         viewModelScope.launch {
-            itemCandidateSearcher.searchWhenQueried(editors.map { it.itemQuery }) { found -> updateEditor { it.copy(foundItems = found) } }
+            itemCandidateSearcher.foundItems(editors.map { it.itemQuery }).collect { found ->
+                updateEditor { it.copy(foundItems = found) }
+            }
         }
         leftoverEditKeeper.keepSaving(viewModelScope, editors.map { it.leftoverToKeep })
     }

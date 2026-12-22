@@ -127,7 +127,7 @@ class AddRecipesInBulkViewModel(
 
     init {
         viewModelScope.launch {
-            itemCandidateSearcher.searchWhenQueried(itemQueries) { found ->
+            itemCandidateSearcher.foundItems(itemQueries).collect { found ->
                 updateEditor { it.copy(foundItems = found) }
             }
         }
