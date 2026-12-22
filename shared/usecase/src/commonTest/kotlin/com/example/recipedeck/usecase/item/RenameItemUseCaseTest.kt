@@ -22,7 +22,7 @@ class RenameItemUseCaseTest {
         val result = renameItem(kanjiOnion.id, "たまねぎ")
 
         val renamedItem = Item(kanjiOnion.id, notBlankStringOrFail("たまねぎ"))
-        assertEquals(RenameItemResult.Renamed(renamedItem), result)
+        assertEquals(RenameItemResult.Renamed, result)
         assertEquals(listOf(renamedItem), itemRepository.savedItems)
     }
 
@@ -33,7 +33,7 @@ class RenameItemUseCaseTest {
         val result = renameItem(kanjiOnion.id, "　たまねぎ \n")
 
         val renamedItem = Item(kanjiOnion.id, notBlankStringOrFail("たまねぎ"))
-        assertEquals(RenameItemResult.Renamed(renamedItem), result)
+        assertEquals(RenameItemResult.Renamed, result)
         assertEquals(listOf(renamedItem), itemRepository.savedItems)
     }
 
@@ -63,7 +63,7 @@ class RenameItemUseCaseTest {
 
         val result = renameItem(kanjiOnion.id, " 玉葱　")
 
-        assertEquals(RenameItemResult.Renamed(kanjiOnion), result)
+        assertEquals(RenameItemResult.Renamed, result)
         assertEquals(listOf(kanjiOnion), itemRepository.savedItems)
     }
 
