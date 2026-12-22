@@ -221,7 +221,7 @@ class SessionRecipeFormTest {
             .withExtraIngredientChanged(keys[1]) { it.withName("   ").withUnit(AmountUnit.PIECE) }
             .withExtraIngredientChanged(keys[2]) { it.withName(" 生姜 ").withQuantity(TextFieldValue("/120")).withUnit(AmountUnit.GRAM) }
             .withExtraIngredientChanged(keys[3]) { it.withItemSelected(greenOnion).withQuantity(TextFieldValue("1/2")).withUnit(AmountUnit.PIECE) }
-            // keys[4] は空行のまま
+        // keys[4] は空行のまま
 
         val entry = edited.toCartEntry(recipeId, multiplier(1))
         val reopened = SessionRecipeForm.of(entry)

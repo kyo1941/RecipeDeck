@@ -7,10 +7,10 @@ import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
+import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
-import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
@@ -30,7 +30,8 @@ class AddRecipeToShoppingSessionViewModel(
     private val addRecipesToShoppingSession: AddRecipesToShoppingSessionUseCase,
     private val itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
-) : ViewModel(), SessionRecipeEditorActions {
+) : ViewModel(),
+    SessionRecipeEditorActions {
     private val _uiState = MutableStateFlow<AddRecipeToShoppingSessionUiState>(AddRecipeToShoppingSessionUiState.Loading)
     val uiState: StateFlow<AddRecipeToShoppingSessionUiState> = _uiState.asStateFlow()
 
@@ -156,8 +157,9 @@ class AddRecipeToShoppingSessionViewModel(
                 multiplier = MultiplierSelectionState.startingWith(),
             )
             ObserveRecipeResult.RecipeNoLongerExists -> AddRecipeToShoppingSessionUiState.NoLongerExists
-            is ObserveRecipeResult.Unexpected -> AddRecipeToShoppingSessionUiState.LoadFailed
-                .also { logger.e(result.cause) { "Session に追加する Recipe を読み込めなかった" } }
+            is ObserveRecipeResult.Unexpected ->
+                AddRecipeToShoppingSessionUiState.LoadFailed
+                    .also { logger.e(result.cause) { "Session に追加する Recipe を読み込めなかった" } }
         }
         if (_uiState.value == AddRecipeToShoppingSessionUiState.Loading) _uiState.value = next
     }
