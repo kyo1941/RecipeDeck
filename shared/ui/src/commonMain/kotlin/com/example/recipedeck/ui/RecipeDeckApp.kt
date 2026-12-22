@@ -17,7 +17,10 @@ import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
+import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.ui.item.CreateItemScreenHolder
+import com.example.recipedeck.ui.item.RenameItemScreenHolder
 import com.example.recipedeck.ui.navigation.RecipeDeckNavigation
 import com.example.recipedeck.ui.navigation.Route
 import com.example.recipedeck.ui.navigation.TopLevelDestination
@@ -25,7 +28,6 @@ import com.example.recipedeck.ui.navigation.rememberRecipeDeckNavigation
 import com.example.recipedeck.ui.navigation.withoutAnimationOnDestinationChange
 import com.example.recipedeck.ui.recipe.CreateRecipeScreenHolder
 import com.example.recipedeck.ui.recipe.EditRecipeScreenHolder
-import com.example.recipedeck.ui.recipe.RecipeListScreenHolder
 import com.example.recipedeck.ui.recipe.RecipeScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipesInBulkScreenHolder
@@ -50,10 +52,13 @@ fun RecipeDeckApp(viewModels: ScreenViewModels) {
 }
 
 private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: RecipeDeckNavigation): NavEntry<Route> = when (route) {
-    Route.RecipeList -> NavEntry(route) {
-        RecipeListScreenHolder(
-            viewModel = viewModel { viewModels.recipeListViewModel },
+    Route.RecipesAndItems -> NavEntry(route) {
+        RecipesAndItemsScreenHolder(
+            recipeListViewModel = viewModel { viewModels.recipeListViewModel },
+            itemListViewModel = viewModel { viewModels.itemListViewModel },
             onRecipeClick = { recipeId -> navigation.open(Route.Recipe(recipeId.value)) },
+            onItemClick = { itemId -> navigation.open(Route.RenameItem(itemId.value)) },
+            onCreateItemClick = { navigation.open(Route.CreateItem) },
             onCreateRecipeClick = { navigation.open(Route.CreateRecipe()) },
             onResumeLeftoverClick = { navigation.open(Route.CreateRecipe(resumesLeftover = true)) },
         )
@@ -81,6 +86,15 @@ private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: Rec
     is Route.EditRecipe -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
         EditRecipeScreenHolder(
             viewModel = viewModel { viewModels.editRecipeViewModelFactory.create(RecipeId(route.recipeId)) },
+            onClosed = navigation::goBack,
+        )
+    }
+    Route.CreateItem -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+        CreateItemScreenHolder(viewModel = viewModel { viewModels.createItemViewModel }, onClosed = navigation::goBack)
+    }
+    is Route.RenameItem -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+        RenameItemScreenHolder(
+            viewModel = viewModel { viewModels.renameItemViewModelFactory.create(ItemId(route.itemId)) },
             onClosed = navigation::goBack,
         )
     }

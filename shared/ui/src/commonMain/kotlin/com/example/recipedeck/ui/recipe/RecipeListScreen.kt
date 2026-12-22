@@ -3,13 +3,10 @@ package com.example.recipedeck.ui.recipe
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,7 +20,6 @@ import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.leftover_new_recipe
 import com.example.recipedeck.ui.resources.leftover_resume
-import com.example.recipedeck.ui.resources.recipe_list_create
 import com.example.recipedeck.ui.resources.recipe_list_draft
 import com.example.recipedeck.ui.resources.recipe_list_load_failed
 import com.example.recipedeck.ui.resources.recipe_list_no_recipes
@@ -34,7 +30,6 @@ import org.jetbrains.compose.resources.stringResource
 fun RecipeListScreenHolder(
     viewModel: RecipeListViewModel,
     onRecipeClick: (RecipeId) -> Unit,
-    onCreateRecipeClick: () -> Unit,
     onResumeLeftoverClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -45,7 +40,6 @@ fun RecipeListScreenHolder(
         uiState = uiState,
         hasLeftoverNewRecipe = hasLeftoverNewRecipe,
         onRecipeClick = onRecipeClick,
-        onCreateRecipeClick = onCreateRecipeClick,
         onResumeLeftoverClick = onResumeLeftoverClick,
         onDiscardLeftoverClick = viewModel::discardLeftoverNewRecipe,
         onRetry = viewModel::retry,
@@ -58,29 +52,21 @@ fun RecipeListScreen(
     uiState: RecipeListUiState,
     hasLeftoverNewRecipe: Boolean,
     onRecipeClick: (RecipeId) -> Unit,
-    onCreateRecipeClick: () -> Unit,
     onResumeLeftoverClick: () -> Unit,
     onDiscardLeftoverClick: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(
-        modifier = modifier,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onCreateRecipeClick) { Text(stringResource(Res.string.recipe_list_create)) }
-        },
-    ) { innerPadding ->
-        Column(Modifier.padding(innerPadding)) {
-            if (hasLeftoverNewRecipe) {
-                LeftoverEditBanner(
-                    message = stringResource(Res.string.leftover_new_recipe),
-                    useLabel = stringResource(Res.string.leftover_resume),
-                    onUse = onResumeLeftoverClick,
-                    onDiscard = onDiscardLeftoverClick,
-                )
-            }
-            RecipeListContent(uiState, onRetry, onRecipeClick, Modifier.weight(1f))
+    Column(modifier) {
+        if (hasLeftoverNewRecipe) {
+            LeftoverEditBanner(
+                message = stringResource(Res.string.leftover_new_recipe),
+                useLabel = stringResource(Res.string.leftover_resume),
+                onUse = onResumeLeftoverClick,
+                onDiscard = onDiscardLeftoverClick,
+            )
         }
+        RecipeListContent(uiState, onRetry, onRecipeClick, Modifier.weight(1f))
     }
 }
 
@@ -156,7 +142,6 @@ private fun RecipeListScreenPreview(uiState: RecipeListUiState, hasLeftoverNewRe
         uiState = uiState,
         hasLeftoverNewRecipe = hasLeftoverNewRecipe,
         onRecipeClick = {},
-        onCreateRecipeClick = {},
         onResumeLeftoverClick = {},
         onDiscardLeftoverClick = {},
         onRetry = {},

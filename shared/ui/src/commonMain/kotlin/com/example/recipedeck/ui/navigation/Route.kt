@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface Route : NavKey {
     @Serializable
-    data object RecipeList : Route
+    data object RecipesAndItems : Route
 
     @Serializable
     data object ShoppingList : Route
@@ -19,6 +19,12 @@ sealed interface Route : NavKey {
 
     @Serializable
     data class EditRecipe(val recipeId: String) : Route
+
+    @Serializable
+    data object CreateItem : Route
+
+    @Serializable
+    data class RenameItem(val itemId: String) : Route
 
     @Serializable
     data class AddRecipeToShoppingSession(val recipeId: String) : Route
