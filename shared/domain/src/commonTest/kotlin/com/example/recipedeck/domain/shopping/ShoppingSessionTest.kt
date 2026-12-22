@@ -1,12 +1,12 @@
 package com.example.recipedeck.domain.shopping
 
+import com.example.recipedeck.domain.NotBlankString
+import com.example.recipedeck.domain.StoredAggregateRestoration
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.amount.multiplierOrFail
 import com.example.recipedeck.domain.amount.quantityOrFail
-import com.example.recipedeck.domain.NotBlankString
-import com.example.recipedeck.domain.StoredAggregateRestoration
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.notBlankStringOrFail
 import com.example.recipedeck.domain.recipe.RecipeId

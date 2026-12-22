@@ -199,13 +199,15 @@ private fun ObserveShoppingListResult.toUiState(purchases: Map<ShoppingListItemS
 }
 
 private fun ShoppingListItem.withPurchases(purchases: Map<ShoppingListItemSourceId, Boolean>): ShoppingListItem =
-    copy(sources = sources.map { source ->
-        val isPurchased = purchases[source.id] ?: source.isPurchased
-        when (source) {
-            is ShoppingListItemSource.FromRecipe -> source.copy(isPurchased = isPurchased)
-            is ShoppingListItemSource.Manual -> source.copy(isPurchased = isPurchased)
-        }
-    }.toImmutableList())
+    copy(
+        sources = sources.map { source ->
+            val isPurchased = purchases[source.id] ?: source.isPurchased
+            when (source) {
+                is ShoppingListItemSource.FromRecipe -> source.copy(isPurchased = isPurchased)
+                is ShoppingListItemSource.Manual -> source.copy(isPurchased = isPurchased)
+            }
+        }.toImmutableList(),
+    )
 
 private fun ShoppingListItem.toUiModelOrNull(): ShoppingListItemUiModel? {
     val sources = sourcesToBuy

@@ -25,7 +25,8 @@ class EditRecipeViewModel(
     private val editRecipe: EditRecipeUseCase,
     private val itemCandidateSearcher: ItemCandidateSearcher,
     private val leftoverEditKeeper: LeftoverRecipeEditKeeper,
-) : ViewModel(), RecipeEditorActions {
+) : ViewModel(),
+    RecipeEditorActions {
     private val _uiState = MutableStateFlow<EditRecipeUiState>(EditRecipeUiState.Loading)
     val uiState: StateFlow<EditRecipeUiState> = _uiState.asStateFlow()
 
@@ -83,13 +84,15 @@ class EditRecipeViewModel(
         _uiState.value = EditRecipeUiState.Editing(saving)
         viewModelScope.launch {
             val form = saving.form
-            when (val result = editRecipe(
-                recipeId = recipeId,
-                name = form.name,
-                status = form.status,
-                memo = form.memo,
-                ingredients = form.ingredients.toInputs(),
-            )) {
+            when (
+                val result = editRecipe(
+                    recipeId = recipeId,
+                    name = form.name,
+                    status = form.status,
+                    memo = form.memo,
+                    ingredients = form.ingredients.toInputs(),
+                )
+            ) {
                 is EditRecipeResult.Saved -> applyOutcome { it.saved() }
                 EditRecipeResult.NameRequired, is EditRecipeResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 // TODO: Recipe の削除を作るときに、入力を新しいレシピとして保存するかを尋ねる動線を足す（spec の未確定事項）。今は入力が失われる。
@@ -129,8 +132,9 @@ class EditRecipeViewModel(
             is ObserveRecipeResult.Found ->
                 EditRecipeUiState.Editing(RecipeEditorUiState.startingWith(RecipeForm.of(result)).copy(offeredLeftover = leftoverEditKeeper.read()))
             ObserveRecipeResult.RecipeNoLongerExists -> EditRecipeUiState.NoLongerExists
-            is ObserveRecipeResult.Unexpected -> EditRecipeUiState.LoadFailed
-                .also { logger.e(result.cause) { "編集する Recipe を読み込めなかった" } }
+            is ObserveRecipeResult.Unexpected ->
+                EditRecipeUiState.LoadFailed
+                    .also { logger.e(result.cause) { "編集する Recipe を読み込めなかった" } }
         }
         if (_uiState.value != EditRecipeUiState.Loading) return
         if (next == EditRecipeUiState.NoLongerExists) showNoLongerExists() else _uiState.value = next

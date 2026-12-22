@@ -20,7 +20,8 @@ class CreateRecipeViewModel(
     private val itemCandidateSearcher: ItemCandidateSearcher,
     private val leftoverEditKeeper: LeftoverRecipeEditKeeper,
     private val resumesLeftover: Boolean,
-) : ViewModel(), RecipeEditorActions {
+) : ViewModel(),
+    RecipeEditorActions {
     private val _uiState = MutableStateFlow<CreateRecipeUiState>(CreateRecipeUiState.Loading)
     val uiState: StateFlow<CreateRecipeUiState> = _uiState.asStateFlow()
 
@@ -68,12 +69,14 @@ class CreateRecipeViewModel(
         _uiState.value = CreateRecipeUiState.Editing(saving)
         viewModelScope.launch {
             val form = saving.form
-            when (val result = createRecipe(
-                name = form.name,
-                status = form.status,
-                memo = form.memo,
-                ingredients = form.ingredients.toInputs(),
-            )) {
+            when (
+                val result = createRecipe(
+                    name = form.name,
+                    status = form.status,
+                    memo = form.memo,
+                    ingredients = form.ingredients.toInputs(),
+                )
+            ) {
                 is CreateRecipeResult.Created -> applyOutcome { it.saved() }
                 CreateRecipeResult.NameRequired, is CreateRecipeResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 is CreateRecipeResult.Unexpected -> {

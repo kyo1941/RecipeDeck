@@ -74,7 +74,8 @@ class AddRecipesInBulkViewModel(
     private val getPlannedShoppingList: GetPlannedShoppingListUseCase,
     itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
-) : ViewModel(), AddRecipesInBulkActions {
+) : ViewModel(),
+    AddRecipesInBulkActions {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val previewRetryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val status = MutableStateFlow<AddRecipesInBulkStatus>(AddRecipesInBulkStatus.InProgress(AddRecipesInBulkState()))
