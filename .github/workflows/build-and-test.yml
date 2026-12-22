@@ -1,4 +1,4 @@
-name: Gradle Checks
+name: Build and Test
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: gradle-checks-${{ github.event.pull_request.number || github.sha }}
+  group: build-and-test-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 permissions:
