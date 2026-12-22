@@ -458,10 +458,227 @@ class AddRecipesInBulkStateTest {
         assertEquals(multiplier(2), placed.multiplierToApplyOf(mapoTofu))
         assertEquals(multiplier(3), placed.withPlaced(listOf(mapoTofu)).contents.entries.single().appliedMultiplier)
     }
+
+    @Test
+    fun 倍率は選択肢の小さい方の端より先へも進まない() {
+        val lowest = (1..5).fold(AddRecipesInBulkState()) { state, _ -> state.withMultiplierDecreased(mapoTofu) }
+
+        assertEquals(MultiplierChoices.ALL.first(), lowest.multiplierToApplyOf(mapoTofu))
+        assertFalse(lowest.canDecreaseMultiplier(mapoTofu))
+        assertTrue(lowest.canIncreaseMultiplier(mapoTofu))
+        assertEquals(lowest, lowest.withMultiplierDecreased(mapoTofu))
+    }
+
+    @Test
+    fun 行の倍率を変えてもカートに入れた分は変わらない() {
+        val placed = AddRecipesInBulkState().withPlaced(listOf(mapoTofu, misoSoup))
+
+        val changed = placed.withMultiplierIncreased(mapoTofu)
+
+        assertEquals(placed.contents, changed.contents)
+        assertEquals(placed.page, changed.page)
+    }
+
     @Test
     fun 入れ始めていないRecipeを入れ終えた知らせでは何も変えない() {
         assertEquals(AddRecipesInBulkState(), AddRecipesInBulkState().placementFinished(mapoTofu, foundOf(mapoTofu)))
     }
+
+    @Test
+    fun 複数のRecipeを入れている途中に1つを入れ終えてもほかは入れている途中のままにする() {
+        val placing = assertNotNull(assertNotNull(AddRecipesInBulkState().placementStarted(mapoTofu)).placementStarted(misoSoup))
+
+        val oneFinished = placing.placementFinished(misoSoup, foundOf(misoSoup)).cartOpened()
+
+        assertTrue(oneFinished.isPlacing(mapoTofu))
+        assertFalse(oneFinished.isPlacing(misoSoup))
+        assertFalse(oneFinished.canAddToShoppingList)
+        assertTrue(oneFinished.placementFinished(mapoTofu, foundOf(mapoTofu)).canAddToShoppingList)
+    }
+
+    @Test
+    fun 掛けた分量があふれるRecipeは入れずに入れている途中から外す() {
+        val placing = assertNotNull(AddRecipesInBulkState().withMultiplierIncreased(mapoTofu).placementStarted(mapoTofu))
+
+        val finished = placing.placementFinished(mapoTofu, foundOf(mapoTofu, tofuOf(Long.MAX_VALUE)))
+
+        assertEquals(AddRecipesInBulkState().withMultiplierIncreased(mapoTofu), finished)
+    }
+
+    @Test
+    fun 破棄を確かめている間に入れ終えても確認を閉じない() {
+        val placing = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(misoSoup)).placementStarted(mapoTofu))
+        val confirming = assertIs<AddRecipesInBulkStatus.InProgress>(placing.closeRequested()).state
+
+        val placed = confirming.placementFinished(mapoTofu, foundOf(mapoTofu))
+
+        assertEquals(confirming.page, placed.page)
+        assertEquals(listOf(misoSoup, mapoTofu), placed.contents.entries.map { it.recipeId })
+    }
+
+    @Test
+    fun カートの1件を編集している間にほかのRecipeを入れ終えても編集を続けられ確定しても入れた分を消さない() {
+        val editing = assertNotNull(AddRecipesInBulkState().withPlaced(listOf(misoSoup)).placementStarted(mapoTofu))
+            .cartOpened()
+            .cartEntryEditingStarted(misoSoup)
+
+        val placed = editing.placementFinished(mapoTofu, foundOf(mapoTofu))
+
+        assertEquals(editing.page, placed.page)
+        assertEquals(placed.contents, assertNotNull(placed.editingFinished()).contents)
+        assertEquals(listOf(misoSoup, mapoTofu), placed.contents.entries.map { it.recipeId })
+    }
+
+    @Test
+    fun ページを移ってもカートの見せ方と行の倍率は変わらない() {
+        val cart = cartPage.withMultiplierIncreased(mapoTofu).copy(view = RecipeCartView.RECIPES)
+
+        val moved = cart.cartEntryEditingStarted(mapoTofu).editingCancelled().backToChoosingRequested().cartOpened()
+
+        assertEquals(cart, moved)
+    }
+
+    @Test
+    fun カートの外では外せずカートにないRecipeを外そうとしても何も変えない() {
+        val choosing = AddRecipesInBulkState().withPlaced(listOf(mapoTofu))
+        val cart = choosing.cartOpened()
+
+        assertEquals(choosing, choosing.removed(mapoTofu))
+        assertEquals(cart, cart.removed(misoSoup))
+    }
+
+    @Test
+    fun すべて外してもカートに留まり元に戻すまで買い物リストへの追加を始めない() {
+        val emptied = AddRecipesInBulkState().withPlaced(listOf(mapoTofu)).cartOpened().removed(mapoTofu)
+
+        assertIs<AddRecipesInBulkPage.Cart>(emptied.page)
+        assertFalse(emptied.canAddToShoppingList)
+        assertEquals(emptied, emptied.shoppingListAdditionRequested())
+        assertTrue(emptied.removalUndone().canAddToShoppingList)
+    }
+
+    @Test
+    fun 追加の確認をやめるとカートの中身も元に戻す対象も変えない() {
+        val removed = cartPage.removed(mapoTofu)
+
+        assertEquals(removed, removed.shoppingListAdditionRequested().shoppingListAdditionCancelled())
+    }
+
+    @Test
+    fun 追加に失敗した後も外して元に戻せもう一度追加できる() {
+        val failed = assertNotNull(cartPage.shoppingListAdditionRequested().shoppingListAdditionConfirmed()).shoppingListAdditionFailed()
+
+        val undone = failed.removed(mapoTofu).removalUndone()
+        val retried = assertNotNull(undone.shoppingListAdditionRequested().shoppingListAdditionConfirmed())
+
+        assertEquals(failed, undone)
+        assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Saving), retried.page)
+    }
+
+    @Test
+    fun 保存していないときに届いた追加の結果では状態を変えない() {
+        assertEquals(AddRecipesInBulkStatus.InProgress(cartPage), cartPage.addedToShoppingList())
+        assertEquals(cartPage, cartPage.shoppingListAdditionFailed())
+    }
+
+    @Test
+    fun 破棄を確かめていなければ破棄しても閉じない() {
+        val choosing = AddRecipesInBulkState().withPlaced(listOf(mapoTofu))
+
+        assertEquals(AddRecipesInBulkStatus.InProgress(choosing), choosing.discardConfirmed())
+        assertEquals(AddRecipesInBulkStatus.InProgress(cartPage), cartPage.discardConfirmed())
+    }
+
+    @Test
+    fun 材料の調整を閉じた後やほかのRecipeの調整中に届いた読み込みの結果は使わない() {
+        val loading = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+        val closed = loading.editingCloseRequested()
+        val editingOther = assertNotNull(closed.choosableRecipeEditingStarted(misoSoup))
+
+        assertEquals(closed, closed.editorLoadFinished(mapoTofu, foundOf(mapoTofu)))
+        assertEquals(editingOther, editingOther.editorLoadFinished(mapoTofu, foundOf(mapoTofu)))
+    }
+
+    @Test
+    fun 読み終えた材料の調整にもう一度読み込みの結果が届いても入力を消さない() {
+        val edited = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+            .editorLoadFinished(mapoTofu, foundOf(mapoTofu))
+            .withEditorMultiplierSelected(multiplier(3))
+            .withEditorChanged { editor -> editor.withFormChanged { it.withExtraIngredientAdded() } }
+
+        assertEquals(edited, edited.editorLoadFinished(mapoTofu, foundOf(mapoTofu)))
+    }
+
+    @Test
+    fun Recipeが見つからない調整は読み直せず確かめずに選ぶ一覧に戻る() {
+        val missing = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+            .editorLoadFinished(mapoTofu, ObserveRecipeResult.RecipeNoLongerExists)
+
+        assertNull(missing.editorLoadRetried())
+        assertEquals(AddRecipesInBulkState(), missing.editingCloseRequested())
+    }
+
+    @Test
+    fun 材料の調整で倍率を選んでも選ぶ一覧の行の倍率は変えない() {
+        val placed = assertNotNull(
+            assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+                .editorLoadFinished(mapoTofu, foundOf(mapoTofu))
+                .withEditorMultiplierSelected(multiplier(3))
+                .editingFinished(),
+        )
+
+        assertEquals(MultiplierChoices.DEFAULT, placed.multiplierToApplyOf(mapoTofu))
+    }
+
+    @Test
+    fun 選ぶ一覧からの調整で名前がなく分量がある材料があればカートに入れず選んだ倍率と入力を残す() {
+        val editing = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+            .editorLoadFinished(mapoTofu, foundOf(mapoTofu))
+            .withEditorMultiplierSelected(multiplier(2))
+            .withEditorChanged { editor ->
+                editor.withFormChanged { form ->
+                    val added = form.withExtraIngredientAdded()
+                    added.withExtraIngredientChanged(added.extraIngredients.rows.single().key) { it.withQuantity(TextFieldValue("1")) }
+                }
+            }
+
+        val rejected = assertNotNull(editing.editingFinished())
+
+        assertTrue(rejected.contents.isEmpty)
+        assertEquals(editing.loadedChoosableEditor.multiplier, rejected.loadedChoosableEditor.multiplier)
+        assertEquals(editing.loadedChoosableEditor.editor.form, rejected.loadedChoosableEditor.editor.form)
+        assertEquals(1, rejected.loadedChoosableEditor.editor.extraIngredientKeysRequiringName.size)
+    }
+
+    @Test
+    fun 選ぶ一覧からの調整で掛けた分量があふれるならカートに入れない() {
+        val editing = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+            .editorLoadFinished(mapoTofu, foundOf(mapoTofu, tofuOf(Long.MAX_VALUE)))
+            .withEditorMultiplierSelected(multiplier(2))
+
+        assertNull(editing.editingFinished())
+    }
+
+    @Test
+    fun カートの1件の調整をやめるとカートの中身を変えずにカートに戻る() {
+        val edited = cartPage.cartEntryEditingStarted(mapoTofu)
+            .withEditorChanged { editor -> editor.withFormChanged { it.withExtraIngredientAdded() } }
+
+        assertEquals(cartPage, edited.editingCloseRequested().editingCancelled())
+    }
+
+    @Test
+    fun 材料を調整していないページでは調整の操作で何も変えない() {
+        for (state in listOf(AddRecipesInBulkState().withPlaced(listOf(mapoTofu)), cartPage)) {
+            assertEquals(state, state.withEditorChanged { fail("調整していないのに入力を変えようとした") })
+            assertEquals(state, state.withEditorMultiplierSelected(multiplier(2)))
+            assertEquals(state, state.editingFinished())
+            assertEquals(state, state.editingCloseRequested())
+            assertEquals(state, state.editingCancelled())
+            assertNull(state.editorLoadRetried())
+        }
+    }
+
     private fun tofuOf(pieces: Long) =
         ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(pieces), QuantityNotation.DECIMAL, AmountUnit.PIECE))
 
