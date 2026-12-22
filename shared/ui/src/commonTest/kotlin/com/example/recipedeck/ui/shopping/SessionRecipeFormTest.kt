@@ -216,7 +216,6 @@ class SessionRecipeFormTest {
             .withExtraIngredientAdded()
             .withExtraIngredientAdded()
         val keys = form.extraIngredients.rows.map { it.key }
-        // keys[4] は空行のまま
         val edited = form
             .withExtraIngredientChanged(keys[0]) { it.withQuantity(TextFieldValue("/120")).withUnit(AmountUnit.GRAM) }
             .withExtraIngredientChanged(keys[1]) { it.withName("   ").withUnit(AmountUnit.PIECE) }
