@@ -61,7 +61,7 @@ class SessionRecipeEditorUiStateTest {
         assertEquals(saving, saving.withExtraIngredientNameChanged(extraKey, "長ねぎ"))
         assertEquals(saving, saving.withExtraItemSelected(extraKey, greenOnion))
         assertEquals(saving, saving.discardConfirmationRequested())
-        assertEquals(SessionRecipeEditorOutcome.Continue(saving), saving.completed())
+        assertEquals(SessionRecipeEditorStatus.InProgress(saving), saving.completed())
         assertNull(saving.saveRequested())
     }
 
@@ -69,12 +69,12 @@ class SessionRecipeEditorUiStateTest {
     fun 保存していないときに届いた保存の結果では状態を変えない() {
         assertEquals(opened, opened.saveRejected())
         assertEquals(opened, opened.saveFailed())
-        assertEquals(SessionRecipeEditorOutcome.Continue(opened), opened.saved())
+        assertEquals(SessionRecipeEditorStatus.InProgress(opened), opened.saved())
     }
 
     @Test
     fun 保存できたら終える() {
-        assertEquals(SessionRecipeEditorOutcome.Finish, opened.saving().saved())
+        assertEquals(SessionRecipeEditorStatus.Finished, opened.saving().saved())
     }
 
     @Test
@@ -105,7 +105,7 @@ class SessionRecipeEditorUiStateTest {
     fun 名前の不足は確定を試すまで示さず名前を打つと示さなくなる() {
         val editor = opened.withExtraQuantity("1")
 
-        val rejected = assertIs<SessionRecipeEditorOutcome.Continue>(editor.completed()).editor
+        val rejected = assertIs<SessionRecipeEditorStatus.InProgress>(editor.completed()).editor
         val named = rejected.withExtraIngredientNameChanged(extraKey, "長ねぎ")
 
         assertTrue(editor.extraIngredientKeysRequiringName.isEmpty())
@@ -113,12 +113,12 @@ class SessionRecipeEditorUiStateTest {
         assertEquals(editor.form, rejected.form)
         assertEquals(SaveStatus.Idle, rejected.saveStatus)
         assertTrue(named.extraIngredientKeysRequiringName.isEmpty())
-        assertEquals(SessionRecipeEditorOutcome.Finish, named.completed())
+        assertEquals(SessionRecipeEditorStatus.Finished, named.completed())
     }
 
     @Test
     fun 名前も分量もない行があっても確定できる() {
-        assertEquals(SessionRecipeEditorOutcome.Finish, opened.completed())
+        assertEquals(SessionRecipeEditorStatus.Finished, opened.completed())
     }
 
     @Test

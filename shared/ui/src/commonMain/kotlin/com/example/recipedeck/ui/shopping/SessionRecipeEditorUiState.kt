@@ -26,10 +26,10 @@ interface SessionRecipeEditorActions {
     fun keepEditing()
 }
 
-sealed interface SessionRecipeEditorOutcome {
-    data class Continue(val editor: SessionRecipeEditorUiState) : SessionRecipeEditorOutcome
+sealed interface SessionRecipeEditorStatus {
+    data class InProgress(val editor: SessionRecipeEditorUiState) : SessionRecipeEditorStatus
 
-    data object Finish : SessionRecipeEditorOutcome
+    data object Finished : SessionRecipeEditorStatus
 }
 
 data class SessionRecipeEditorUiState(
@@ -78,10 +78,10 @@ data class SessionRecipeEditorUiState(
         if (saveStatus == SaveStatus.Saving) null else copy(isSaveRequested = true, saveStatus = SaveStatus.Saving)
 
     /** 保存しないので、名前がなく分量がある材料は、保存の結果を待たずにここで弾き、その欄を示す。 */
-    fun completed(): SessionRecipeEditorOutcome = when {
-        saveStatus == SaveStatus.Saving -> SessionRecipeEditorOutcome.Continue(this)
-        form.extraIngredients.toInputs().any { it.requiresDisplayName } -> SessionRecipeEditorOutcome.Continue(copy(isSaveRequested = true))
-        else -> SessionRecipeEditorOutcome.Finish
+    fun completed(): SessionRecipeEditorStatus = when {
+        saveStatus == SaveStatus.Saving -> SessionRecipeEditorStatus.InProgress(this)
+        form.extraIngredients.toInputs().any { it.requiresDisplayName } -> SessionRecipeEditorStatus.InProgress(copy(isSaveRequested = true))
+        else -> SessionRecipeEditorStatus.Finished
     }
 
     fun saveRejected(): SessionRecipeEditorUiState = if (saveStatus == SaveStatus.Saving) copy(saveStatus = SaveStatus.Idle) else this
@@ -91,8 +91,8 @@ data class SessionRecipeEditorUiState(
     fun discardConfirmationRequested(): SessionRecipeEditorUiState =
         if (saveStatus == SaveStatus.Saving) this else copy(isConfirmingDiscard = true)
 
-    fun saved(): SessionRecipeEditorOutcome =
-        if (saveStatus == SaveStatus.Saving) SessionRecipeEditorOutcome.Finish else SessionRecipeEditorOutcome.Continue(this)
+    fun saved(): SessionRecipeEditorStatus =
+        if (saveStatus == SaveStatus.Saving) SessionRecipeEditorStatus.Finished else SessionRecipeEditorStatus.InProgress(this)
 
     companion object {
         fun startingWith(form: SessionRecipeForm) = SessionRecipeEditorUiState(form = form, initialForm = form)
