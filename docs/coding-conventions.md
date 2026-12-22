@@ -6,14 +6,6 @@
 既存コードをまねれば同じ形になるもの（UseCase の受け取り方、`ScreenHolder` と `Screen` の分け方、Fake の作り方など）は、ここには書かない。
 規約にないコードの組み立て方は、[Guide to app architecture](https://developer.android.com/topic/architecture) の推奨に合わせる。規約や architecture.md と食い違うときは、規約と architecture.md を優先する。
 
-## lint に任せるもの
-
-書式（import の順、字下げ、空白、改行など）は ktlint で確かめ、レビューでは見ない。この規約のほかの節は、ktlint では確かめられないので、レビューで見る。
-
-- 規則は、`gradle.properties` の `kotlin.code.style=official` に合わせて ktlint の `intellij_idea` を使い、設定は `.editorconfig` に置く
-- 次の規則は使わない。1行の長さの上限を決めていないので、式の本体を宣言と同じ行へ寄せる規則（`function-signature`・`function-expression-body`）は長い行を作るため。`when` の分岐の間に空行を求める規則（`blank-line-between-when-conditions`）は、分岐を詰めて並べる今の書き方と合わないため
-- 関数名を小文字で始める規則は、`@Composable` と `@Test` の関数には当てない。Composable は大文字で始める慣習で、テストの名前は日本語で書くため
-
 ## 命名
 
 - ドメインに触れる識別子は、実装の仕組みではなく、ドメインの仕様や利用者の操作の中でそれが何にあたるかで付け、[spec.md](spec.md#用語) のコード上の名前（`Recipe`、`RecipeIngredient`、`ShoppingSession` など）をそのまま使う

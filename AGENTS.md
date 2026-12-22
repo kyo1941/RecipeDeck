@@ -25,7 +25,7 @@ PR を作るときは、[docs/pull-requests.md](docs/pull-requests.md) の目安
 ./gradlew :androidApp:assembleDebug
 ```
 
-Kotlin のコードと Gradle の設定の書式は ktlint で確かめる。PR を出したときと `main` に入ったときに、CI（`.github/workflows/lint.yml`）でも流れる。崩れは `./gradlew ktlintFormat` で直せる（直せないものは、手で直す）。
+Kotlin のコードと Gradle の設定の書式は ktlint で確かめる。崩れは `./gradlew ktlintFormat` で直す。
 
 ```sh
 ./gradlew ktlintCheck
