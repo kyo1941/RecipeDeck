@@ -104,7 +104,7 @@ class AddRecipeToShoppingSessionViewModel(
             when (val result = addRecipesToShoppingSession(listOf(addition))) {
                 is AddRecipesToShoppingSessionResult.Added -> {
                     undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(recipeId, result.sessionRecipeIds.single()))
-                    updateEditorStatus(transform = { it.saved() }, finished = AddRecipeToShoppingSessionUiState.Closed)
+                    applyEditorStatus(transform = { it.saved() }, finished = AddRecipeToShoppingSessionUiState.Closed)
                 }
                 is AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 is AddRecipesToShoppingSessionResult.RecipeNoLongerExists -> when (val state = _uiState.value) {
@@ -185,7 +185,7 @@ class AddRecipeToShoppingSessionViewModel(
         }
     }
 
-    private fun updateEditorStatus(
+    private fun applyEditorStatus(
         transform: (SessionRecipeEditorUiState) -> SessionRecipeEditorStatus,
         finished: AddRecipeToShoppingSessionUiState,
     ) {

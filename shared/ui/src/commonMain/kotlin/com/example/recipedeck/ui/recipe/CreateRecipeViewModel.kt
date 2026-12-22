@@ -79,7 +79,7 @@ class CreateRecipeViewModel(
                     ingredients = form.ingredients.toInputs(),
                 )
             ) {
-                is CreateRecipeResult.Created -> applyStatus { it.saved() }
+                is CreateRecipeResult.Created -> applyEditorStatus { it.saved() }
                 CreateRecipeResult.NameRequired, is CreateRecipeResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 is CreateRecipeResult.Unexpected -> {
                     logger.e(result.cause) { "Recipe を作成できなかった" }
@@ -91,13 +91,13 @@ class CreateRecipeViewModel(
 
     override fun requestClose() {
         when (val state = _uiState.value) {
-            is CreateRecipeUiState.Editing -> applyStatus(state.editor.closeRequested())
+            is CreateRecipeUiState.Editing -> applyEditorStatus(state.editor.closeRequested())
             CreateRecipeUiState.Loading -> _uiState.value = CreateRecipeUiState.Closed
             CreateRecipeUiState.Closed -> Unit
         }
     }
 
-    override fun discard() = applyStatus { it.discarded() }
+    override fun discard() = applyEditorStatus { it.discarded() }
 
     override fun keepEditing() = updateEditor { it.copy(isConfirmingDiscard = false) }
 
@@ -122,14 +122,14 @@ class CreateRecipeViewModel(
         }
     }
 
-    private fun applyStatus(transform: (RecipeEditorUiState) -> RecipeEditorStatus) {
+    private fun applyEditorStatus(transform: (RecipeEditorUiState) -> RecipeEditorStatus) {
         when (val state = _uiState.value) {
-            is CreateRecipeUiState.Editing -> applyStatus(transform(state.editor))
+            is CreateRecipeUiState.Editing -> applyEditorStatus(transform(state.editor))
             CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> Unit
         }
     }
 
-    private fun applyStatus(status: RecipeEditorStatus) {
+    private fun applyEditorStatus(status: RecipeEditorStatus) {
         when (status) {
             is RecipeEditorStatus.InProgress -> _uiState.value = CreateRecipeUiState.Editing(status.editor)
             is RecipeEditorStatus.Finished -> {
