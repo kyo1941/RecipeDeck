@@ -34,6 +34,8 @@ fun PlanAddingRecipesToShoppingSessionUseCase(
     clock: Clock,
 ): PlanAddingRecipesToShoppingSessionUseCase = object : PlanAddingRecipesToShoppingSessionUseCase {
     override suspend fun invoke(additions: List<RecipeAdditionInput>): PlanAddingRecipesToShoppingSessionResult {
+        if (additions.isEmpty()) return PlanAddingRecipesToShoppingSessionResult.NoRecipesToAdd
+
         for ((additionIndex, addition) in additions.withIndex()) {
             val displayNameRequiredIndexes = addition.ingredients.indices.filter { addition.ingredients[it].ingredient.requiresDisplayName }
             if (displayNameRequiredIndexes.isNotEmpty()) {
@@ -72,13 +74,19 @@ fun PlanAddingRecipesToShoppingSessionUseCase(
         }
 
         val session = when (val found = shoppingSessionRepository.findActive()) {
-            is Outcome.Success -> found.value ?: ShoppingSession.create(clock.now())
+            is Outcome.Success -> found.value
             is Outcome.Failure -> return found.error.toPlanAddingRecipesToShoppingSessionResult()
         }
-        val (updatedSession, sessionRecipeIds) = recipeAdditions.addedTo(session)
+        val firstAdded = recipeAdditions.first().let { first ->
+            session?.withAddedRecipe(first.recipe.id, first.recipe.name, first.multiplier, first.ingredients)
+                ?: ShoppingSession.createWithRecipe(clock.now(), first.recipe.id, first.recipe.name, first.multiplier, first.ingredients)
+        }
+        val added = recipeAdditions.drop(1).runningFold(firstAdded) { previous, addition ->
+            previous.session.withAddedRecipe(addition.recipe.id, addition.recipe.name, addition.multiplier, addition.ingredients)
+        }
         return PlanAddingRecipesToShoppingSessionResult.Planned(
-            session = updatedSession,
-            sessionRecipeIds = sessionRecipeIds,
+            session = added.last().session,
+            sessionRecipeIds = added.map { it.sessionRecipeId }.toImmutableList(),
             matchedExistingItems = matchedExistingItems.toImmutableList(),
         )
     }
@@ -136,22 +144,13 @@ private data class RecipeAddition(
     val ingredients: ImmutableList<AddedRecipeIngredient>,
 )
 
-private fun List<RecipeAddition>.addedTo(session: ShoppingSession): Pair<ShoppingSession, ImmutableList<SessionRecipeId>> {
-    val sessionRecipeIds = mutableListOf<SessionRecipeId>()
-    val added = fold(session) { current, addition ->
-        val (next, sessionRecipeId) = current.withAddedRecipe(addition.recipe.id, addition.recipe.name, addition.multiplier, addition.ingredients)
-        sessionRecipeIds += sessionRecipeId
-        next
-    }
-    return added to sessionRecipeIds.toImmutableList()
-}
-
 sealed interface PlanAddingRecipesToShoppingSessionResult {
     data class Planned(
         val session: ShoppingSession,
         val sessionRecipeIds: ImmutableList<SessionRecipeId>,
         val matchedExistingItems: ImmutableList<Item>,
     ) : PlanAddingRecipesToShoppingSessionResult
+    data object NoRecipesToAdd : PlanAddingRecipesToShoppingSessionResult
     data class RecipeIsDraft(val additionIndex: Int) : PlanAddingRecipesToShoppingSessionResult
     data class RecipeNoLongerExists(val additionIndex: Int) : PlanAddingRecipesToShoppingSessionResult
     data class SelectedItemNoLongerExists(val additionIndex: Int, val ingredientIndexes: ImmutableList<Int>) : PlanAddingRecipesToShoppingSessionResult

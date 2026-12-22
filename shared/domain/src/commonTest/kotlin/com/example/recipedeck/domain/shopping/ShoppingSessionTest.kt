@@ -39,6 +39,9 @@ class ShoppingSessionTest {
         isExcluded: Boolean = false,
     ) = AddedRecipeIngredient(displayName, itemId, amount, isExcluded)
 
+    private fun sessionWithMapoTofu(vararg ingredients: AddedRecipeIngredient) =
+        ShoppingSession.createWithRecipe(createdAt, mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), ingredients.toList()).session
+
     private fun ShoppingSession.withAddedMapoTofu(vararg ingredients: AddedRecipeIngredient) =
         withAddedRecipe(mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), ingredients.toList()).session
 
@@ -54,20 +57,12 @@ class ShoppingSessionTest {
         assertNotNull(restore(recipes, items))
 
     @Test
-    fun 作ったSessionは進行中で中身が空になる() {
-        val session = ShoppingSession.create(createdAt)
-
-        assertEquals(createdAt, session.createdAt)
-        assertEquals(emptyList(), session.recipes)
-        assertEquals(emptyList(), session.items)
-    }
-
-    @Test
-    fun Recipeを足すと元のRecipeと名前と倍率と材料を写したSession内のRecipeができる() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+    fun Recipeからはじめて作ると元のRecipeと名前と倍率と材料を写したSession内のRecipeができる() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId))
 
         val recipe = session.recipes.single()
         val item = session.items.single()
+        assertEquals(createdAt, session.createdAt)
         assertEquals(mapoTofu, recipe.sourceRecipeId)
         assertEquals("麻婆豆腐", recipe.recipeName.value)
         assertEquals(multiplierOrFail(2), recipe.multiplier)
@@ -82,7 +77,7 @@ class ShoppingSessionTest {
 
     @Test
     fun Recipeを足すと足したSession内のRecipeのIDを返す() {
-        val first = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+        val first = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId))
 
         val (session, sessionRecipeId) = first.withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
 
@@ -91,8 +86,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 同じ品目の材料でもSession内の材料はそれぞれ別の内訳のIDを持つ() {
-        val session = ShoppingSession.create(createdAt)
-            .withAddedMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(greenOnion, greenOnionId))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(greenOnion, greenOnionId))
             .withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
 
         val ids = session.recipes.flatMap { recipe -> recipe.ingredients.map { it.id } }
@@ -101,7 +95,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 同じItemの材料が複数あってもSessionItemは1つにまとめる() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(greenOnion, greenOnionId, amount = null))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(greenOnion, greenOnionId, amount = null))
 
         val item = session.items.single()
         assertEquals(listOf(item.id, item.id), session.recipes.single().ingredients.map { it.sessionItemId })
@@ -109,7 +103,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 同じ表示名のSession限定の品目はSessionItemを1つにまとめる() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(doubanjiang), ingredient(doubanjiang))
+        val session = sessionWithMapoTofu(ingredient(doubanjiang), ingredient(doubanjiang))
 
         val item = session.items.single()
         assertEquals(doubanjiang, item.displayName)
@@ -118,8 +112,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 同じItemでも表示名が違えば別のSessionItemにする() {
-        val session = ShoppingSession.create(createdAt)
-            .withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId))
             .withAddedMapoTofu(ingredient(notBlankStringOrFail("白ネギ"), greenOnionId))
 
         assertEquals(listOf("長ネギ", "白ネギ"), session.items.map { it.displayName.value })
@@ -128,14 +121,14 @@ class ShoppingSessionTest {
 
     @Test
     fun 同じ表示名でもItemとSession限定の品目は別のSessionItemにする() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(greenOnion))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(greenOnion))
 
         assertEquals(listOf(greenOnionId, null), session.items.map { it.itemId })
     }
 
     @Test
     fun 同じRecipeを2回足すと別々のSession内のRecipeになり同じ品目のSessionItemを使い回す() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId)).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId)).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
 
         val item = session.items.single()
         assertEquals(2, session.recipes.size)
@@ -145,7 +138,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 除外した材料もSessionItemを指す行として残す() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true))
 
         val recipeIngredient = session.recipes.single().ingredients.single()
         assertEquals(session.items.single().id, recipeIngredient.sessionItemId)
@@ -153,8 +146,8 @@ class ShoppingSessionTest {
     }
 
     @Test
-    fun 材料のないRecipeを足してもSessionItemは増えない() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu()
+    fun 材料のないRecipeだけでもSessionになり品目は空になる() {
+        val session = sessionWithMapoTofu()
 
         assertEquals(1, session.recipes.size)
         assertEquals(emptyList(), session.items)
@@ -163,8 +156,7 @@ class ShoppingSessionTest {
     @Test
     fun 買い物リストはSessionItemごとに項目を作り全てのSession内のRecipeからその品目の材料を内訳として集める() {
         val halfPiece = Amount(quantityOrFail(1, 2), QuantityNotation.FRACTION, AmountUnit.PIECE)
-        val session = ShoppingSession.create(createdAt)
-            .withAddedMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang, amount = null))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang, amount = null))
             .withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId, amount = halfPiece))).session
 
         val (mapoTofuGreenOnion, mapoTofuDoubanjiang) = session.recipes[0].ingredients.map { it.id }
@@ -191,7 +183,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 材料が全て除外された品目も除外した内訳を持つ項目として買い物リストに残す() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true))
 
         val mapoTofuRecipeId = session.recipes.single().id
         val excludedGreenOnion = session.recipes.single().ingredients.single().id
@@ -206,17 +198,12 @@ class ShoppingSessionTest {
 
     @Test
     fun 買い物リストの内訳は購入済みの内訳のIDに含まれるものだけが購入済みになる() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang))
         val (purchasedGreenOnion, _) = session.recipes.single().ingredients.map { it.id }
 
         val shoppingList = session.toShoppingList(purchasedSourceIds = setOf(purchasedGreenOnion))
 
         assertEquals(listOf(true, false), shoppingList.map { it.sources.single().isPurchased })
-    }
-
-    @Test
-    fun 品目のないSessionの買い物リストは空になる() {
-        assertEquals(emptyList(), ShoppingSession.create(createdAt).toShoppingList(purchasedSourceIds = emptySet()))
     }
 
     @Test
@@ -251,9 +238,14 @@ class ShoppingSessionTest {
 
     @Test
     fun 操作で作ったSessionの中身を渡すと同じSessionに戻る() {
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang, isExcluded = true))
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang, isExcluded = true))
 
         assertEquals(session, ShoppingSession.of(session.id, session.createdAt, session.recipes, session.items))
+    }
+
+    @Test
+    fun Recipeも手動追加もなければ戻せない() {
+        assertNull(restore(recipes = emptyList(), items = emptyList()))
     }
 
     @Test
@@ -303,7 +295,7 @@ class ShoppingSessionTest {
 
     @Test
     fun Recipeを外すと外したRecipeと参照されなくなった品目だけを除き外した内訳のIDを返す() {
-        val first = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+        val first = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId))
         val addedSecond = first.withAddedRecipe(
             friedRice,
             notBlankStringOrFail("炒飯"),
@@ -319,7 +311,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 除外した材料から指されている品目はほかのRecipeを外しても残す() {
-        val first = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true))
+        val first = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true))
         val addedSecond = first.withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
         val removedIds = addedSecond.session.recipes[1].ingredients.map { it.id }.toSet()
 
@@ -349,7 +341,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 全てのRecipeを外して品目も残らなければ空になったことと外した内訳のIDを返す() {
-        val addedFirst = ShoppingSession.create(createdAt).withAddedRecipe(mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
+        val addedFirst = ShoppingSession.createWithRecipe(createdAt, mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
         val addedSecond = addedFirst.session.withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(doubanjiang)))
         val allSourceIds = addedSecond.session.recipes.flatMap { recipe -> recipe.ingredients.map { it.id } }.toSet()
 
@@ -360,7 +352,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 材料のないRecipeだけを外すと空になったことと空の内訳のIDを返す() {
-        val added = ShoppingSession.create(createdAt).withAddedRecipe(mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(1), emptyList())
+        val added = ShoppingSession.createWithRecipe(createdAt, mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(1), emptyList())
 
         val result = added.session.withoutRecipes(setOf(added.sessionRecipeId))
 
@@ -369,7 +361,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 材料のない別のRecipeが残っていれば空にならない() {
-        val first = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        val first = sessionWithMapoTofu()
         val addedSecond = first.withAddedRecipe(friedRice, notBlankStringOrFail("炒飯"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
         val removedIds = addedSecond.session.recipes[1].ingredients.map { it.id }.toSet()
 
@@ -380,7 +372,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 同じRecipeを2回足したうち片方だけを外すと残りの1件は残る() {
-        val first = ShoppingSession.create(createdAt).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+        val first = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId))
         val second = first.withAddedRecipe(mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(2), listOf(ingredient(greenOnion, greenOnionId)))
         val removedIds = second.session.recipes[1].ingredients.map { it.id }.toSet()
 
@@ -391,7 +383,7 @@ class ShoppingSessionTest {
 
     @Test
     fun 指定したRecipeのIDが1つでもSessionになければNotFoundを返す() {
-        val added = ShoppingSession.create(createdAt).withAddedRecipe(mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
+        val added = ShoppingSession.createWithRecipe(createdAt, mapoTofu, notBlankStringOrFail("麻婆豆腐"), multiplierOrFail(1), listOf(ingredient(greenOnion, greenOnionId)))
 
         assertEquals(
             ShoppingSession.RecipesRemoved.NotFound,

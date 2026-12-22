@@ -342,7 +342,9 @@ sealed interface RecipeCartPreview {
 }
 
 private fun GetPlannedShoppingListResult?.toPreview(): RecipeCartPreview = when (this) {
-    null -> RecipeCartPreview.Empty
+    null,
+    GetPlannedShoppingListResult.NoRecipesToAdd,
+    -> RecipeCartPreview.Empty
     is GetPlannedShoppingListResult.Listed -> RecipeCartPreview.Shown(
         itemsInCart = items.itemsInCart(sessionRecipeIds.toSet()),
         itemsAfterShoppingListAddition = items.itemsAfterShoppingListAddition(),

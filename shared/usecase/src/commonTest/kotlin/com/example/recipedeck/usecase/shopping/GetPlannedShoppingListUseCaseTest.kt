@@ -104,6 +104,13 @@ class GetPlannedShoppingListUseCaseTest {
     }
 
     @Test
+    fun 足すRecipeがなければ何も読まずにそのことを返す() = runTest {
+        shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(IllegalStateException("読まれないはず"))
+
+        assertEquals(GetPlannedShoppingListResult.NoRecipesToAdd, getPlannedShoppingList(emptyList()))
+    }
+
+    @Test
     fun 追加できないRecipeがあればその位置を返す() = runTest {
         val result = getPlannedShoppingList(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
 

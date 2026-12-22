@@ -23,7 +23,8 @@ class ObserveShoppingListUseCaseTest {
     private val purchaseRecordRepository = FakePurchaseRecordRepository()
     private val observeShoppingList = ObserveShoppingListUseCase(shoppingSessionRepository, purchaseRecordRepository)
 
-    private fun sessionWithMapoTofu() = ShoppingSession.create(Instant.parse("2026-10-12T10:00:00Z")).withAddedRecipe(
+    private fun sessionWithMapoTofu() = ShoppingSession.createWithRecipe(
+        createdAt = Instant.parse("2026-10-12T10:00:00Z"),
         sourceRecipeId = RecipeId("recipe-mapo-tofu"),
         recipeName = notBlankStringOrFail("麻婆豆腐"),
         multiplier = multiplierOrFail(1),

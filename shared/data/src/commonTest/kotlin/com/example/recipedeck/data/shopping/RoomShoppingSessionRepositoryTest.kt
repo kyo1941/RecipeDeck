@@ -43,28 +43,40 @@ class RoomShoppingSessionRepositoryTest {
     private fun added(displayName: String, itemId: ItemId?, amount: Amount?, isExcluded: Boolean = false) =
         AddedRecipeIngredient(notBlankStringOrFail(displayName), itemId, amount, isExcluded)
 
-    private fun ShoppingSession.withAddedMapoTofu() = withAddedRecipe(
+    private val mapoTofuIngredients = listOf(
+        added("長ネギ", greenOnionId, amountOrFail(1, 2, QuantityNotation.FRACTION, AmountUnit.PIECE)),
+        added("豆板醤", itemId = null, amount = null),
+        added("長ネギ", greenOnionId, amount = null, isExcluded = true),
+    )
+    private val friedRiceIngredients = listOf(added("長ネギ", greenOnionId, amountOrFail(10, 1, QuantityNotation.DECIMAL, AmountUnit.GRAM)))
+
+    private fun sessionWithMapoTofu() = ShoppingSession.createWithRecipe(
+        createdAt,
         RecipeId("recipe-mapo-tofu"),
         notBlankStringOrFail("麻婆豆腐"),
         assertNotNull(Multiplier.of(2)),
-        listOf(
-            added("長ネギ", greenOnionId, amountOrFail(1, 2, QuantityNotation.FRACTION, AmountUnit.PIECE)),
-            added("豆板醤", itemId = null, amount = null),
-            added("長ネギ", greenOnionId, amount = null, isExcluded = true),
-        ),
+        mapoTofuIngredients,
+    ).session
+
+    private fun sessionWithFriedRice() = ShoppingSession.createWithRecipe(
+        createdAt,
+        RecipeId("recipe-fried-rice"),
+        notBlankStringOrFail("炒飯"),
+        assertNotNull(Multiplier.of(1, 2)),
+        friedRiceIngredients,
     ).session
 
     private fun ShoppingSession.withAddedFriedRice() = withAddedRecipe(
         RecipeId("recipe-fried-rice"),
         notBlankStringOrFail("炒飯"),
         assertNotNull(Multiplier.of(1, 2)),
-        listOf(added("長ネギ", greenOnionId, amountOrFail(10, 1, QuantityNotation.DECIMAL, AmountUnit.GRAM))),
+        friedRiceIngredients,
     ).session
 
     @Test
     fun 保存した進行中のSessionを読める() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu().withAddedFriedRice()
+        val session = sessionWithMapoTofu().withAddedFriedRice()
 
         assertEquals(Outcome.Success(Unit), repository.save(session))
         assertEquals(Outcome.Success(session), repository.findActive())
@@ -81,7 +93,7 @@ class RoomShoppingSessionRepositoryTest {
     @Test
     fun 進行中のSessionの監視はSessionの中のどの表が変わっても流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
-        repository.save(ShoppingSession.create(createdAt).withAddedMapoTofu())
+        repository.save(sessionWithMapoTofu())
         val values = observedValues(repository.observeActive())
         values.receive()
 
@@ -101,7 +113,7 @@ class RoomShoppingSessionRepositoryTest {
     @Test
     fun 進行中のSessionの監視は読み戻しに失敗しても閉じず次の変更で流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        val session = sessionWithMapoTofu()
         repository.save(session)
         val values = observedValues(repository.observeActive())
         values.receive()
@@ -116,7 +128,7 @@ class RoomShoppingSessionRepositoryTest {
     @Test
     fun 手動追加のある品目を読み戻せる() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
-        val withRecipe = ShoppingSession.create(createdAt).withAddedFriedRice()
+        val withRecipe = sessionWithFriedRice()
         val greenOnion = withRecipe.items.single()
         val manualOnly = greenOnion.copy(
             id = SessionItemId("item-milk"),
@@ -144,7 +156,7 @@ class RoomShoppingSessionRepositoryTest {
     @Test
     fun 同じIDで保存すると中身を上書きする() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        val session = sessionWithMapoTofu()
         repository.save(session)
         val updated = session.withAddedFriedRice()
 
@@ -156,7 +168,7 @@ class RoomShoppingSessionRepositoryTest {
     fun 購入の記録があるSessionを保存し直しても購入の記録は残る() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        val session = sessionWithMapoTofu()
         repository.save(session)
         val purchased = session.recipes.single().ingredients.map { it.id }.toSet()
         purchaseRecordRepository.record(session.id, purchased, isPurchased = true)
@@ -168,9 +180,9 @@ class RoomShoppingSessionRepositoryTest {
     @Test
     fun 進行中のSessionがほかにあると保存に失敗し何も書かない() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
-        val first = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        val first = sessionWithMapoTofu()
         repository.save(first)
-        val second = ShoppingSession.create(createdAt).withAddedFriedRice()
+        val second = sessionWithFriedRice()
 
         assertIs<Outcome.Failure<ShoppingSessionRepositoryFailure.Unexpected>>(repository.save(second))
         assertEquals(Outcome.Success(first), repository.findActive())
@@ -180,7 +192,7 @@ class RoomShoppingSessionRepositoryTest {
     @Test
     fun Sessionを消すと進行中のSessionがなくなり監視もnullを流す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        val session = sessionWithMapoTofu()
         repository.save(session)
         val values = observedValues(repository.observeActive())
         assertEquals(Outcome.Success(session), values.receive())
@@ -203,7 +215,7 @@ class RoomShoppingSessionRepositoryTest {
     fun 購入の記録が残っているSessionを消すと失敗しSessionの中身も残る() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
-        val session = ShoppingSession.create(createdAt).withAddedMapoTofu()
+        val session = sessionWithMapoTofu()
         repository.save(session)
         val purchased = session.recipes.single().ingredients.map { it.id }.toSet()
         purchaseRecordRepository.record(session.id, purchased, isPurchased = true)

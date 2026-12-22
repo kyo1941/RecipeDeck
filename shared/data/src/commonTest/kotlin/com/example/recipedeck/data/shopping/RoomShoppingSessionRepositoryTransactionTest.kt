@@ -20,7 +20,8 @@ import kotlin.time.Instant
 class RoomShoppingSessionRepositoryTransactionTest {
     private val createdAt = Instant.parse("2026-10-29T10:00:00.123Z")
 
-    private fun sessionWithMapoTofu(): ShoppingSession = ShoppingSession.create(createdAt).withAddedRecipe(
+    private fun sessionWithMapoTofu(): ShoppingSession = ShoppingSession.createWithRecipe(
+        createdAt,
         RecipeId("recipe-mapo-tofu"),
         notBlankStringOrFail("麻婆豆腐"),
         assertNotNull(Multiplier.of(1)),

@@ -112,12 +112,18 @@ data class ShoppingSession private constructor(
     }
 
     companion object {
-        fun create(createdAt: Instant): ShoppingSession = ShoppingSession(
+        fun createWithRecipe(
+            createdAt: Instant,
+            sourceRecipeId: RecipeId,
+            recipeName: NotBlankString,
+            multiplier: Multiplier,
+            ingredients: List<AddedRecipeIngredient>,
+        ): RecipeAdded = ShoppingSession(
             id = ShoppingSessionId.generate(),
             createdAt = createdAt,
             recipes = persistentListOf(),
             items = persistentListOf(),
-        )
+        ).withAddedRecipe(sourceRecipeId, recipeName, multiplier, ingredients)
 
         @StoredAggregateRestoration
         fun of(
@@ -131,7 +137,8 @@ data class ShoppingSession private constructor(
             val referencedItemIds = recipeIngredients.map { it.sessionItemId }.toSet()
             val sourceIds = recipeIngredients.map { it.id } + items.mapNotNull { it.manualAddition?.id }
             val satisfiesRules =
-                items.distinctBy { it.displayName to it.itemId }.size == items.size &&
+                (recipes.isNotEmpty() || items.isNotEmpty()) &&
+                    items.distinctBy { it.displayName to it.itemId }.size == items.size &&
                     itemIds.size == items.size &&
                     recipes.distinctBy { it.id }.size == recipes.size &&
                     sourceIds.toSet().size == sourceIds.size &&

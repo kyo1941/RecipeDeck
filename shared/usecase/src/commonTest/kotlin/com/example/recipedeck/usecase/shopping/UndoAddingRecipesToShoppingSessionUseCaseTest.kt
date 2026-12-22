@@ -35,6 +35,9 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     private fun ingredient(displayName: String, itemId: ItemId? = null) =
         AddedRecipeIngredient(notBlankStringOrFail(displayName), itemId, amount = null, isExcluded = false)
 
+    private fun sessionWithRecipe(recipeId: String, name: String, vararg ingredients: AddedRecipeIngredient) =
+        ShoppingSession.createWithRecipe(createdAt, RecipeId(recipeId), notBlankStringOrFail(name), assertNotNull(Multiplier.of(1)), ingredients.toList())
+
     private fun ShoppingSession.addRecipe(recipeId: String, name: String, vararg ingredients: AddedRecipeIngredient) =
         withAddedRecipe(RecipeId(recipeId), notBlankStringOrFail(name), assertNotNull(Multiplier.of(1)), ingredients.toList())
 
@@ -58,7 +61,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
     @Test
     fun 指定したRecipeが1つでもSessionになければ何も変えずSessionRecipeNoLongerExistsを返す() = runTest {
-        val added = ShoppingSession.create(createdAt).addRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
+        val added = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         shoppingSessionRepository.save(added.session)
         val sourceId = added.session.recipes.single().ingredients.single().id
         purchaseRecordRepository.purchasedSourceIds[added.session.id] = setOf(sourceId)
@@ -74,7 +77,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
     @Test
     fun 残るRecipeがあるときは外したRecipeの購入記録を消し残りのSessionを保存する() = runTest {
-        val first = ShoppingSession.create(createdAt).addRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
+        val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         val second = first.session.addRecipe("recipe-2", "炒飯", ingredient("長ネギ", greenOnionId), ingredient("卵"))
         val third = second.session.addRecipe("recipe-3", "味噌汁", ingredient("豆腐"))
         shoppingSessionRepository.save(third.session)
@@ -94,7 +97,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
     @Test
     fun 全てのRecipeを外して空になったときは購入記録を消してSessionごと削除する() = runTest {
-        val first = ShoppingSession.create(createdAt).addRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
+        val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         val second = first.session.addRecipe("recipe-2", "炒飯", ingredient("卵"))
         shoppingSessionRepository.save(second.session)
         val allSourceIds = second.session.recipes.flatMap { recipe -> recipe.ingredients.map { it.id } }.toSet()
@@ -111,7 +114,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
     @Test
     fun 材料のないRecipeだけを外して空になったときは購入記録に触れずSessionを削除する() = runTest {
-        val added = ShoppingSession.create(createdAt).addRecipe("recipe-1", "麻婆豆腐")
+        val added = sessionWithRecipe("recipe-1", "麻婆豆腐")
         shoppingSessionRepository.save(added.session)
         purchaseRecordRepository.recordFailure = PurchaseRecordRepositoryFailure.Unexpected(IllegalStateException())
 
@@ -134,7 +137,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
     @Test
     fun 購入記録の削除に失敗したらロールバックしてUnexpectedを返す() = runTest {
-        val added = ShoppingSession.create(createdAt).addRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
+        val added = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         shoppingSessionRepository.save(added.session)
         val cause = IllegalStateException("record failed")
         purchaseRecordRepository.recordFailure = PurchaseRecordRepositoryFailure.Unexpected(cause)
@@ -148,7 +151,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
     @Test
     fun Sessionの保存に失敗したらロールバックしてUnexpectedを返す() = runTest {
-        val first = ShoppingSession.create(createdAt).addRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
+        val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         val second = first.session.addRecipe("recipe-2", "炒飯", ingredient("卵"))
         shoppingSessionRepository.save(second.session)
         val cause = IllegalStateException("save failed")
@@ -162,7 +165,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
 
     @Test
     fun Sessionの削除に失敗したらロールバックしてUnexpectedを返す() = runTest {
-        val added = ShoppingSession.create(createdAt).addRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
+        val added = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         shoppingSessionRepository.save(added.session)
         val cause = IllegalStateException("delete failed")
         shoppingSessionRepository.deleteFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)

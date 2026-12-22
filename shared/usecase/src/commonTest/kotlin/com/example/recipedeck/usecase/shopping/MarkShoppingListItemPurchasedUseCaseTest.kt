@@ -27,15 +27,24 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     private fun ShoppingSession.withAddedRecipe(recipeName: String, vararg ingredients: AddedRecipeIngredient) =
         withAddedRecipe(RecipeId("recipe-$recipeName"), notBlankStringOrFail(recipeName), multiplierOrFail(1), ingredients.toList()).session
 
-    private fun savedSession(build: ShoppingSession.() -> ShoppingSession): ShoppingSession =
-        ShoppingSession.create(Instant.parse("2026-10-14T10:00:00Z")).build().also { shoppingSessionRepository.savedSessions += it }
+    private fun savedSession(
+        vararg ingredients: AddedRecipeIngredient,
+        build: ShoppingSession.() -> ShoppingSession = { this },
+    ): ShoppingSession =
+        ShoppingSession.createWithRecipe(
+            Instant.parse("2026-10-14T10:00:00Z"),
+            RecipeId("recipe-麻婆豆腐"),
+            notBlankStringOrFail("麻婆豆腐"),
+            multiplierOrFail(1),
+            ingredients.toList(),
+        ).session.build().also { shoppingSessionRepository.savedSessions += it }
 
     private fun ShoppingSession.itemIdOf(displayName: NotBlankString): SessionItemId = items.single { it.displayName == displayName }.id
 
     @Test
     fun 購入済みにすると品目の除外していない内訳をすべて購入済みとして記録する() = runTest {
-        val session = savedSession {
-            withAddedRecipe("麻婆豆腐", ingredient(greenOnion)).withAddedRecipe("炒飯", ingredient(greenOnion), ingredient(greenOnion, isExcluded = true))
+        val session = savedSession(ingredient(greenOnion)) {
+            withAddedRecipe("炒飯", ingredient(greenOnion), ingredient(greenOnion, isExcluded = true))
         }
         val (mapoTofuGreenOnion, friedRiceGreenOnion) = session.recipes.flatMap { it.ingredients }.filterNot { it.isExcluded }.map { it.id }
 
@@ -47,7 +56,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
 
     @Test
     fun 未購入にすると品目の内訳の購入済みの記録を外しほかの品目の記録は残す() = runTest {
-        val session = savedSession { withAddedRecipe("麻婆豆腐", ingredient(greenOnion), ingredient(tofu)) }
+        val session = savedSession(ingredient(greenOnion), ingredient(tofu))
         val (greenOnionSource, tofuSource) = session.recipes.single().ingredients.map { it.id }
         purchaseRecordRepository.purchasedSourceIds[session.id] = setOf(greenOnionSource, tofuSource)
 
@@ -67,7 +76,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
 
     @Test
     fun 進行中のSessionに品目が無ければ何も記録せずにそのことを返す() = runTest {
-        savedSession { withAddedRecipe("麻婆豆腐", ingredient(greenOnion)) }
+        savedSession(ingredient(greenOnion))
 
         val result = markShoppingListItemPurchased(SessionItemId("not-in-session"), isPurchased = true)
 
@@ -77,7 +86,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
 
     @Test
     fun 品目の内訳がすべて除外されていれば何も記録せずにそのことを返す() = runTest {
-        val session = savedSession { withAddedRecipe("麻婆豆腐", ingredient(greenOnion, isExcluded = true)) }
+        val session = savedSession(ingredient(greenOnion, isExcluded = true))
 
         val result = markShoppingListItemPurchased(session.itemIdOf(greenOnion), isPurchased = false)
 
@@ -95,7 +104,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
 
     @Test
     fun 購入の記録の読み込みに失敗したら何も記録せずに原因を持った予期しない失敗を返す() = runTest {
-        val session = savedSession { withAddedRecipe("麻婆豆腐", ingredient(greenOnion)) }
+        val session = savedSession(ingredient(greenOnion))
         val cause = IllegalStateException("保存先から読み込めない")
         purchaseRecordRepository.findFailure = PurchaseRecordRepositoryFailure.Unexpected(cause)
 
@@ -107,7 +116,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
 
     @Test
     fun 購入の記録の書き込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
-        val session = savedSession { withAddedRecipe("麻婆豆腐", ingredient(greenOnion)) }
+        val session = savedSession(ingredient(greenOnion))
         val cause = IllegalStateException("保存先に書き込めない")
         purchaseRecordRepository.recordFailure = PurchaseRecordRepositoryFailure.Unexpected(cause)
 
