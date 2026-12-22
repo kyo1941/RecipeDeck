@@ -46,6 +46,12 @@
 | `iosApp` | iOS アプリの入口。Gradle のモジュールではなく Xcode のプロジェクトで、`:shared:app` の framework を組み込み、その画面を表示する |
 
 DI の組み立てを `:shared:ui` ではなく `:shared:app` に置くのは、データ層の具象（`:shared:data`）を組み立てる側が知る必要があるためである。`:shared:ui` に置くと、画面や ViewModel のコードからもデータ層の具象が見えてしまう。分ければ、`:shared:ui` は `:shared:usecase` にしか依存しないので、UI からデータ層の具象を使うとビルドが落ちる。
+ただし、ビルドの設定に依存を足せば、この向きは破れる。そのため、`checkModuleDependencies` のタスクで、各モジュールが宣言した依存が上の表の向きに合っているかを確かめ、CI でも流す。向きの一覧はルートの `build.gradle.kts` に置く。
+
+- 調べるのは、モジュールどうしの直接の依存だけにする。間接の依存（`:shared:ui` から見える `:shared:domain` など）は、間のモジュールの宣言を調べれば足り、外部のライブラリへの依存は調べない
+- OS ごとやテストのソースセットに足した依存も、同じ向きで調べる
+- 一覧にないモジュールは失敗にする。モジュールを足したときに、向きを決め忘れないようにするためである
+
 `:shared:data` は Room を `api` で公開する。`:shared:app` の DI の組み立てが、データベース（`RecipeDeckDatabase`。Room の `RoomDatabase` を継ぐ）とその作り方（`RoomDatabase.Builder`）を扱うためである。`:shared:ui` は `:shared:data` に依存しないので、画面のコードから Room は見えない。表の形（Entity）と DAO は `:shared:data` の `internal` にして、外に出さない。
 `:shared:app` は `:shared:ui` を `api` で公開する。`AppGraph` が `:shared:ui` の `ScreenViewModels` を継ぐので、`AppGraph` を持つ `:androidApp` にも親の型が見える必要があるためである。
 `:shared:ui` は lifecycle の ViewModel を `api` で公開する。`:shared:app` が ViewModel を組み立てるときに、親の `ViewModel` が見える必要があるためである。

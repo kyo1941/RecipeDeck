@@ -54,6 +54,12 @@ Kotlin のコードと Gradle の設定の書式は ktlint で確かめる。崩
 node .github/scripts/test-cases.js check
 ```
 
+モジュールの依存の向きが [docs/architecture.md](docs/architecture.md#モジュール構成) で決めたとおりかを確かめる。向きを変えるときとモジュールを足すときは、ルートの `build.gradle.kts` の一覧も同じ PR で直す。
+
+```sh
+./gradlew checkModuleDependencies
+```
+
 iOS アプリのビルドは時間がかかるので、PR の前と、ビルドの設定（Gradle・Xcode のプロジェクト・モジュールの構成）を変えたときに流す。
 
 ```sh

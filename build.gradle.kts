@@ -23,3 +23,60 @@ allprojects {
         }
     }
 }
+
+val allowedModuleDependencies = mapOf(
+    ":androidApp" to setOf(":shared:app"),
+    ":shared:app" to setOf(":shared:ui", ":shared:usecase", ":shared:data"),
+    ":shared:ui" to setOf(":shared:usecase"),
+    ":shared:data" to setOf(":shared:domain"),
+    ":shared:usecase" to setOf(":shared:domain"),
+    ":shared:domain" to emptySet(),
+)
+
+abstract class CheckModuleDependencies : DefaultTask() {
+    @get:Input
+    abstract val module: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val allowedDependencies: SetProperty<String>
+
+    @get:Input
+    abstract val declaredDependencies: MapProperty<String, Set<String>>
+
+    @TaskAction
+    fun check() {
+        val allowed = allowedDependencies.orNull
+            ?: throw GradleException("${module.get()} の依存の向きが決まっていません。docs/architecture.md の「モジュール構成」で決め、ルートの build.gradle.kts に足してください。")
+        val violations = declaredDependencies.get().filterKeys { it !in allowed }
+        if (violations.isNotEmpty()) {
+            throw GradleException(
+                violations.entries.joinToString(
+                    separator = "\n",
+                    prefix = "docs/architecture.md の「モジュール構成」で決めた向きに反する依存があります。\n",
+                ) { (dependency, configurations) -> "${module.get()} -> $dependency（${configurations.sorted().joinToString()}）" },
+            )
+        }
+    }
+}
+
+subprojects {
+    if (!buildFile.exists()) return@subprojects
+    val modulePath = path
+    val moduleConfigurations = configurations
+    tasks.register<CheckModuleDependencies>("checkModuleDependencies") {
+        group = "verification"
+        description = "モジュールの依存が、決めた向きに合っているかを確かめる"
+        module = modulePath
+        allowedDependencies = allowedModuleDependencies[modulePath]
+        declaredDependencies = provider {
+            moduleConfigurations
+                .flatMap { configuration ->
+                    configuration.dependencies.withType<ProjectDependency>().map { it.path to configuration.name }
+                }
+                .filter { (dependency, _) -> dependency != modulePath }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { (_, configurations) -> configurations.toSet() }
+        }
+    }
+}

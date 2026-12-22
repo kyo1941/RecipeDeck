@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  ktlint:
+  lint:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -31,5 +31,5 @@ jobs:
             **/gradle-wrapper.properties
             gradle/*.versions.toml
             .github/workflows/lint.yml
-      - name: Run ktlint
-        run: ./gradlew ktlintCheck --continue
+      - name: Run ktlint and check module dependencies
+        run: ./gradlew ktlintCheck checkModuleDependencies --continue
