@@ -421,7 +421,7 @@ class ShoppingSessionTest {
         val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang))
         val leekId = ItemId("leek")
 
-        val replaced = session.withItemLinkReplaced(mergedItemId = greenOnionId, remainingItemId = leekId)
+        val replaced = session.withItemLinkReplaced(itemIdToRemove = greenOnionId, itemIdToKeep = leekId)
 
         assertEquals(listOf(session.items[0].copy(itemId = leekId), session.items[1]), replaced.items)
         assertEquals(session.recipes, replaced.recipes)
@@ -436,7 +436,7 @@ class ShoppingSessionTest {
             ingredient(doubanjiang, greenOnionId),
         )
 
-        val replaced = session.withItemLinkReplaced(mergedItemId = greenOnionId, remainingItemId = leekId)
+        val replaced = session.withItemLinkReplaced(itemIdToRemove = greenOnionId, itemIdToKeep = leekId)
 
         assertEquals(listOf(greenOnionId, leekId, leekId), replaced.items.map { it.itemId })
         assertNotNull(restore(replaced.recipes, replaced.items))

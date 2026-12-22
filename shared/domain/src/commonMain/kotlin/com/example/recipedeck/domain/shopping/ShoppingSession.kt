@@ -77,13 +77,13 @@ data class ShoppingSession private constructor(
         data object NotFound : RecipesRemoved
     }
 
-    fun withItemLinkReplaced(mergedItemId: ItemId, remainingItemId: ItemId): ShoppingSession {
-        val displayNamesAlreadyLinkedToRemainingItem = items.filter { it.itemId == remainingItemId }.map { it.displayName }.toSet()
+    fun withItemLinkReplaced(itemIdToRemove: ItemId, itemIdToKeep: ItemId): ShoppingSession {
+        val displayNamesAlreadyLinkedToItemToKeep = items.filter { it.itemId == itemIdToKeep }.map { it.displayName }.toSet()
         return copy(
             items = items
                 .map {
-                    if (it.itemId == mergedItemId && it.displayName !in displayNamesAlreadyLinkedToRemainingItem) {
-                        it.copy(itemId = remainingItemId)
+                    if (it.itemId == itemIdToRemove && it.displayName !in displayNamesAlreadyLinkedToItemToKeep) {
+                        it.copy(itemId = itemIdToKeep)
                     } else {
                         it
                     }

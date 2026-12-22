@@ -12,7 +12,7 @@ import com.example.recipedeck.domain.shopping.ShoppingSessionRepository
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
 
 fun interface MergeItemsUseCase {
-    suspend operator fun invoke(mergedItemId: ItemId, remainingItemId: ItemId): MergeItemsResult
+    suspend operator fun invoke(itemIdToRemove: ItemId, itemIdToKeep: ItemId): MergeItemsResult
 }
 
 fun MergeItemsUseCase(
@@ -21,21 +21,22 @@ fun MergeItemsUseCase(
     shoppingSessionRepository: ShoppingSessionRepository,
     transactionRunner: TransactionRunner,
 ): MergeItemsUseCase = object : MergeItemsUseCase {
-    override suspend fun invoke(mergedItemId: ItemId, remainingItemId: ItemId): MergeItemsResult {
-        if (mergedItemId == remainingItemId) return MergeItemsResult.SameItem
+    override suspend fun invoke(itemIdToRemove: ItemId, itemIdToKeep: ItemId): MergeItemsResult {
+        if (itemIdToRemove == itemIdToKeep) return MergeItemsResult.SameItem
 
+        val itemIds = setOf(itemIdToRemove, itemIdToKeep)
         val outcome = transactionRunner.run {
-            when (val found = itemRepository.findByIds(setOf(mergedItemId, remainingItemId))) {
-                is Outcome.Success -> if (found.value.size < 2) rollback(MergeItemsResult.ItemNoLongerExists)
+            when (val found = itemRepository.findByIds(itemIds)) {
+                is Outcome.Success -> if (found.value.size < itemIds.size) rollback(MergeItemsResult.ItemNoLongerExists)
                 is Outcome.Failure -> rollback(found.error.toMergeItemsResult())
             }
 
-            val recipes = when (val found = recipeRepository.findUsingItem(mergedItemId)) {
+            val recipes = when (val found = recipeRepository.findUsingItem(itemIdToRemove)) {
                 is Outcome.Success -> found.value
                 is Outcome.Failure -> rollback(found.error.toMergeItemsResult())
             }
             recipes.forEach { recipe ->
-                when (val saved = recipeRepository.save(recipe.withItemReplaced(mergedItemId, remainingItemId))) {
+                when (val saved = recipeRepository.save(recipe.withItemReplaced(itemIdToRemove, itemIdToKeep))) {
                     is Outcome.Success -> Unit
                     is Outcome.Failure -> rollback(saved.error.toMergeItemsResult())
                 }
@@ -45,7 +46,7 @@ fun MergeItemsUseCase(
                 is Outcome.Success -> found.value
                 is Outcome.Failure -> rollback(found.error.toMergeItemsResult())
             }
-            val relinkedSession = session?.withItemLinkReplaced(mergedItemId, remainingItemId)
+            val relinkedSession = session?.withItemLinkReplaced(itemIdToRemove, itemIdToKeep)
             if (relinkedSession != null && relinkedSession != session) {
                 when (val saved = shoppingSessionRepository.save(relinkedSession)) {
                     is Outcome.Success -> Unit
@@ -53,7 +54,7 @@ fun MergeItemsUseCase(
                 }
             }
 
-            when (val deleted = itemRepository.delete(mergedItemId)) {
+            when (val deleted = itemRepository.delete(itemIdToRemove)) {
                 is Outcome.Success -> MergeItemsResult.Merged
                 is Outcome.Failure -> rollback(deleted.error.toMergeItemsResult())
             }

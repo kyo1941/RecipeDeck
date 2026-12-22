@@ -64,7 +64,7 @@ class MergeItemsUseCaseTest {
     fun まとめられるItemを使うすべてのRecipeを付け替えてからItemを消す() = runTest {
         recipeRepository.savedRecipes += listOf(recipe("recipe-1", misspelledOnion), recipe("recipe-2", misspelledOnion), recipe("recipe-3", tofu))
 
-        val result = mergeItems(mergedItemId = misspelledOnion.id, remainingItemId = onion.id)
+        val result = mergeItems(itemIdToRemove = misspelledOnion.id, itemIdToKeep = onion.id)
 
         assertEquals(MergeItemsResult.Merged, result)
         assertEquals(
@@ -78,7 +78,7 @@ class MergeItemsUseCaseTest {
     fun 進行中のSessionは表示名を変えずにItemへのつながりだけを付け替える() = runTest {
         shoppingSessionRepository.savedSessions += sessionWith(misspelledOnion)
 
-        mergeItems(mergedItemId = misspelledOnion.id, remainingItemId = onion.id)
+        mergeItems(itemIdToRemove = misspelledOnion.id, itemIdToKeep = onion.id)
 
         val sessionItem = shoppingSessionRepository.savedSessions.last().items.single()
         assertEquals(misspelledOnion.displayName, sessionItem.displayName)
