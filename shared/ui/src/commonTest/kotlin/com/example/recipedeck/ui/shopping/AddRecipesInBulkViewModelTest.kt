@@ -54,6 +54,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddRecipesInBulkViewModelTest {
@@ -80,6 +81,7 @@ class AddRecipesInBulkViewModelTest {
         ObserveRecipeResult.Found(
             recipe = Recipe(
                 id = RecipeId(id),
+                createdAt = Instant.parse("2026-10-04T10:00:00Z"),
                 name = notBlank(name),
                 status = status,
                 photoRef = null,

@@ -91,6 +91,7 @@ erDiagram
 
     Recipe {
         RecipeId id
+        Instant createdAt
         NotBlankString name
         string photoRef
         NotBlankString memo

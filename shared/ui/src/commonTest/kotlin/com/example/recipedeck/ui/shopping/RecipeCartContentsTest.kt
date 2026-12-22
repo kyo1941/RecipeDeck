@@ -24,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.fail
+import kotlin.time.Instant
 
 class RecipeCartContentsTest {
     private fun notBlank(raw: String): NotBlankString = NotBlankString.of(raw) ?: fail("空白になっている")
@@ -53,6 +54,7 @@ class RecipeCartContentsTest {
     private fun foundMapoTofu(vararg ingredients: ObserveRecipeResult.Found.Ingredient): ObserveRecipeResult.Found {
         val recipe = Recipe(
             mapoTofuId,
+            createdAt = Instant.parse("2026-10-04T10:00:00Z"),
             notBlank("麻婆豆腐"),
             RecipeStatus.READY,
             photoRef = null,
@@ -63,7 +65,7 @@ class RecipeCartContentsTest {
     }
 
     private fun misoSoup(appliedMultiplier: Multiplier = multiplier(1)): RecipeCartEntry {
-        val recipe = Recipe(misoSoupId, notBlank("味噌汁"), RecipeStatus.READY, photoRef = null, memo = null, persistentListOf())
+        val recipe = Recipe(misoSoupId, createdAt = Instant.parse("2026-10-04T10:00:00Z"), notBlank("味噌汁"), RecipeStatus.READY, photoRef = null, memo = null, persistentListOf())
         return assertNotNull(RecipeCartEntry.of(ObserveRecipeResult.Found(recipe, persistentListOf()), appliedMultiplier))
     }
 

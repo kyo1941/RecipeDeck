@@ -22,6 +22,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RecipeListViewModelTest {
@@ -37,6 +38,7 @@ class RecipeListViewModelTest {
 
     private fun recipe(id: String, name: String, status: RecipeStatus = RecipeStatus.READY) = Recipe(
         id = RecipeId(id),
+        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
         name = NotBlankString.of(name) ?: fail("名前が空白になっている"),
         status = status,
         photoRef = null,

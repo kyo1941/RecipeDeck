@@ -25,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class EditRecipeUseCaseTest {
     private val recipeRepository = FakeRecipeRepository()
@@ -37,6 +38,7 @@ class EditRecipeUseCaseTest {
 
     private val recipe = Recipe(
         id = RecipeId("recipe-1"),
+        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
         name = notBlankStringOrFail("麻婆豆腐"),
         status = RecipeStatus.DRAFT,
         photoRef = "photo-1",
@@ -72,7 +74,7 @@ class EditRecipeUseCaseTest {
     }
 
     @Test
-    fun 写真は変えずに保存する() = runTest {
+    fun 作成日時と写真は変えずに保存する() = runTest {
         recipeRepository.savedRecipes += recipe
 
         editRecipe(
@@ -85,6 +87,7 @@ class EditRecipeUseCaseTest {
 
         val saved = recipeRepository.savedRecipes.last()
         assertEquals(recipe.id, saved.id)
+        assertEquals(recipe.createdAt, saved.createdAt)
         assertEquals(recipe.photoRef, saved.photoRef)
     }
 

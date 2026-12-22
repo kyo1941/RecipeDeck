@@ -39,6 +39,7 @@ class MergeItemsUseCaseTest {
 
     private fun recipe(id: String, item: Item) = Recipe(
         id = RecipeId(id),
+        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
         name = notBlankStringOrFail("味噌汁"),
         status = RecipeStatus.READY,
         photoRef = null,

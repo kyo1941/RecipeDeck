@@ -26,6 +26,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Instant
 
 class SessionRecipeFormTest {
     private fun notBlank(raw: String): NotBlankString = NotBlankString.of(raw) ?: fail("空白になっている")
@@ -40,6 +41,7 @@ class SessionRecipeFormTest {
         val found = ObserveRecipeResult.Found(
             recipe = Recipe(
                 id = recipeId,
+                createdAt = Instant.parse("2026-10-04T10:00:00Z"),
                 name = notBlank("麻婆豆腐"),
                 status = RecipeStatus.READY,
                 photoRef = null,

@@ -165,7 +165,8 @@ interface AppGraph : ScreenViewModels {
         recipeRepository: RecipeRepository,
         itemRepository: ItemRepository,
         transactionRunner: TransactionRunner,
-    ): CreateRecipeUseCase = CreateRecipeUseCase(recipeRepository, itemRepository, transactionRunner)
+        clock: Clock,
+    ): CreateRecipeUseCase = CreateRecipeUseCase(recipeRepository, itemRepository, transactionRunner, clock)
 
     @Provides
     fun provideEditRecipeUseCase(
