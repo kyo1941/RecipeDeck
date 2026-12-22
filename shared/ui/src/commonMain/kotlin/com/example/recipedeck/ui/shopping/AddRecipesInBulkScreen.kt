@@ -482,7 +482,8 @@ private val previewChoosableRecipes = persistentListOf(
 private val previewState: AddRecipesInBulkState
     get() {
         val recipeId = RecipeId("recipe-1")
-        return AddRecipesInBulkState().withMultiplierIncreased(recipeId).placementFinished(recipeId, previewRecipeFound())
+        val placing = checkNotNull(AddRecipesInBulkState().withMultiplierIncreased(recipeId).placementStarted(recipeId)) { "選ぶ一覧では入れ始められる" }
+        return placing.placementFinished(recipeId, previewRecipeFound())
     }
 
 @Preview
