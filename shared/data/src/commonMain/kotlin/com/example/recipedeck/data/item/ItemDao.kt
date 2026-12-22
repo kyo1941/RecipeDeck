@@ -17,6 +17,12 @@ internal interface ItemDao {
     )
     suspend fun save(id: String, displayName: String)
 
+    @Query("DELETE FROM item WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("SELECT * FROM item")
+    suspend fun findAll(): List<ItemEntity>
+
     @Query("SELECT * FROM item WHERE id = :id")
     suspend fun findById(id: String): ItemEntity?
 

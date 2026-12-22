@@ -1,6 +1,7 @@
 package com.example.recipedeck.domain.shopping
 
 import com.example.recipedeck.domain.StoredAggregateRestoration
+import com.example.recipedeck.domain.item.ItemId
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -74,6 +75,21 @@ data class ShoppingSession private constructor(
         data object BecameEmpty : RecipesRemoved
 
         data object NotFound : RecipesRemoved
+    }
+
+    fun withItemLinkReplaced(itemIdToRemove: ItemId, itemIdToKeep: ItemId): ShoppingSession {
+        val displayNamesAlreadyLinkedToItemToKeep = items.filter { it.itemId == itemIdToKeep }.map { it.displayName }.toSet()
+        return copy(
+            items = items
+                .map {
+                    if (it.itemId == itemIdToRemove && it.displayName !in displayNamesAlreadyLinkedToItemToKeep) {
+                        it.copy(itemId = itemIdToKeep)
+                    } else {
+                        it
+                    }
+                }
+                .toImmutableList(),
+        )
     }
 
     fun toShoppingList(purchasedSourceIds: Set<ShoppingListItemSourceId>): ImmutableList<ShoppingListItem> {

@@ -7,7 +7,9 @@ import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepository
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.update
 class FakeItemRepository : ItemRepository {
     val savedItems = mutableListOf<Item>()
     var saveFailure: ItemRepositoryFailure? = null
+    var deleteFailure: ItemRepositoryFailure? = null
     var findFailure: ItemRepositoryFailure? = null
     private val saveCount = MutableStateFlow(0)
 
@@ -27,11 +30,21 @@ class FakeItemRepository : ItemRepository {
         return Outcome.Success(Unit)
     }
 
+    override suspend fun delete(id: ItemId): Outcome<Unit, ItemRepositoryFailure> {
+        deleteFailure?.let { return Outcome.Failure(it) }
+        savedItems.removeAll { it.id == id }
+        saveCount.update { it + 1 }
+        return Outcome.Success(Unit)
+    }
+
     override suspend fun findById(id: ItemId): Outcome<Item?, ItemRepositoryFailure> =
         find { items -> items.firstOrNull { it.id == id } }
 
     override suspend fun findByIds(ids: Set<ItemId>): Outcome<ImmutableList<Item>, ItemRepositoryFailure> =
         find { items -> items.filter { it.id in ids }.toImmutableList() }
+
+    override fun observeAll(): Flow<Outcome<ImmutableSet<Item>, ItemRepositoryFailure>> =
+        saveCount.map { find { items -> items.toImmutableSet() } }
 
     override fun observeByIds(ids: Set<ItemId>): Flow<Outcome<ImmutableList<Item>, ItemRepositoryFailure>> =
         saveCount.map { find { items -> items.filter { it.id in ids }.toImmutableList() } }

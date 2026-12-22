@@ -30,6 +30,9 @@ internal interface RecipeDao {
     @Query("SELECT * FROM recipe_ingredient WHERE recipe_id = :recipeId ORDER BY position")
     suspend fun findIngredients(recipeId: String): List<RecipeIngredientEntity>
 
+    @Query("SELECT * FROM recipe WHERE id IN (SELECT recipe_id FROM recipe_ingredient WHERE item_id = :itemId)")
+    suspend fun findUsingItem(itemId: String): List<RecipeEntity>
+
     @Query("SELECT * FROM recipe")
     suspend fun findAll(): List<RecipeEntity>
 

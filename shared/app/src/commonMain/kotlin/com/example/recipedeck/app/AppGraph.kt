@@ -33,6 +33,10 @@ import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.item.CreateItemUseCase
 import com.example.recipedeck.usecase.item.DuplicateCandidateFinder
 import com.example.recipedeck.usecase.item.FindDuplicateCandidatesUseCase
+import com.example.recipedeck.usecase.item.FindRegisteredItemUseCase
+import com.example.recipedeck.usecase.item.GetItemUseCase
+import com.example.recipedeck.usecase.item.MergeItemsUseCase
+import com.example.recipedeck.usecase.item.ObserveItemListUseCase
 import com.example.recipedeck.usecase.item.RenameItemUseCase
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.CreateRecipeUseCase
@@ -59,6 +63,10 @@ interface AppGraph : ScreenViewModels {
     val searchItemsUseCase: SearchItemsUseCase
     val createItemUseCase: CreateItemUseCase
     val renameItemUseCase: RenameItemUseCase
+    val mergeItemsUseCase: MergeItemsUseCase
+    val observeItemListUseCase: ObserveItemListUseCase
+    val getItemUseCase: GetItemUseCase
+    val findRegisteredItemUseCase: FindRegisteredItemUseCase
     val createRecipeUseCase: CreateRecipeUseCase
     val editRecipeUseCase: EditRecipeUseCase
     val observeRecipeListUseCase: ObserveRecipeListUseCase
@@ -127,6 +135,25 @@ interface AppGraph : ScreenViewModels {
     @Provides
     fun provideRenameItemUseCase(itemRepository: ItemRepository): RenameItemUseCase =
         RenameItemUseCase(itemRepository)
+
+    @Provides
+    fun provideMergeItemsUseCase(
+        itemRepository: ItemRepository,
+        recipeRepository: RecipeRepository,
+        shoppingSessionRepository: ShoppingSessionRepository,
+        transactionRunner: TransactionRunner,
+    ): MergeItemsUseCase = MergeItemsUseCase(itemRepository, recipeRepository, shoppingSessionRepository, transactionRunner)
+
+    @Provides
+    fun provideObserveItemListUseCase(itemRepository: ItemRepository): ObserveItemListUseCase =
+        ObserveItemListUseCase(itemRepository)
+
+    @Provides
+    fun provideGetItemUseCase(itemRepository: ItemRepository): GetItemUseCase = GetItemUseCase(itemRepository)
+
+    @Provides
+    fun provideFindRegisteredItemUseCase(itemRepository: ItemRepository): FindRegisteredItemUseCase =
+        FindRegisteredItemUseCase(itemRepository)
 
     @Provides
     fun provideCreateRecipeUseCase(

@@ -39,4 +39,21 @@ class RecipeTest {
 
         assertEquals(ingredients, recipe(ingredients = ingredients).ingredients)
     }
+
+    @Test
+    fun Itemを差し替えるとそのItemの材料だけが分量と並びを保って新しいItemを指す() {
+        val leek = ItemId("leek")
+        val tofu = ItemId("tofu")
+        val half = Amount(quantityOrFail(1, 2), QuantityNotation.FRACTION, AmountUnit.PIECE)
+        val original = recipe(
+            persistentListOf(RecipeIngredient(greenOnion, half), RecipeIngredient(tofu, null), RecipeIngredient(leek, null), RecipeIngredient(greenOnion, null)),
+        )
+
+        val replaced = original.withItemReplaced(replacedItemId = greenOnion, newItemId = leek)
+
+        assertEquals(
+            recipe(persistentListOf(RecipeIngredient(leek, half), RecipeIngredient(tofu, null), RecipeIngredient(leek, null), RecipeIngredient(leek, null))),
+            replaced,
+        )
+    }
 }

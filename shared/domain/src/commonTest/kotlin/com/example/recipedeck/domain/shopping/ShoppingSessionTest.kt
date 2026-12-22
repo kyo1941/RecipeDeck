@@ -415,4 +415,30 @@ class ShoppingSessionTest {
             added.session.withoutRecipes(setOf(added.sessionRecipeIds.single(), SessionRecipeId("missing"))),
         )
     }
+
+    @Test
+    fun Itemへのつながりを付け替えてもつながり以外は変わらない() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang))
+        val leekId = ItemId("leek")
+
+        val replaced = session.withItemLinkReplaced(itemIdToRemove = greenOnionId, itemIdToKeep = leekId)
+
+        assertEquals(listOf(session.items[0].copy(itemId = leekId), session.items[1]), replaced.items)
+        assertEquals(session.recipes, replaced.recipes)
+    }
+
+    @Test
+    fun 付け替えると同じ品目が2つになるならその品目のつながりは変えない() {
+        val leekId = ItemId("leek")
+        val session = sessionWithMapoTofu(
+            ingredient(greenOnion, greenOnionId),
+            ingredient(greenOnion, leekId),
+            ingredient(doubanjiang, greenOnionId),
+        )
+
+        val replaced = session.withItemLinkReplaced(itemIdToRemove = greenOnionId, itemIdToKeep = leekId)
+
+        assertEquals(listOf(greenOnionId, leekId, leekId), replaced.items.map { it.itemId })
+        assertNotNull(restore(replaced.recipes, replaced.items))
+    }
 }
