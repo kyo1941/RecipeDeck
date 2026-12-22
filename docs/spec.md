@@ -383,6 +383,14 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
   - Android：タブの中で積んだ画面を1つずつ戻る。開始のタブ以外のタブの最初の画面で戻ると、開始のタブへ移り、開始のタブで積んだ画面をそのまま見せる。開始のタブの最初の画面で戻ると、アプリを閉じる（開始の画面を通って閉じる。[Principles of navigation](https://developer.android.com/guide/navigation/principles) の Fixed start destination、[Multiple back stacks recipe](https://developer.android.com/guide/navigation/navigation-3/recipes/multiple-backstacks)）。フルスクリーンダイアログは、戻る操作と上部の「×」で閉じる
   - iOS：左端のスワイプは、タブの中で積んだ画面を戻るだけで、タブは移らない（[interactivePopGestureRecognizer](https://developer.apple.com/documentation/uikit/uinavigationcontroller/interactivepopgesturerecognizer) はナビゲーションの積み重ねを戻す。[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) では、タブはアプリの最上位の区分で、それぞれの状態を保つ）。iOS では戻る操作でアプリを閉じることはなく、アプリが自分を終わらせる API もない（[QA1561](https://developer.apple.com/library/archive/qa/qa1561/_index.html)）。フルスクリーンダイアログは、左端のスワイプでは閉じず、上部の「キャンセル」で閉じる
 - Recipe の一覧には、下書きも含めてすべての Recipe を出す。1行の中身、並び、下書きの見せ方は仮で、画面を見ながら決める
+- 「レシピ」のタブの最初の画面は、Recipe の一覧と Item の一覧を、画面の上部のタブ（「レシピ」「品目」）で切り替える（仮の見せ方）。Item を使う Recipe がなくても、Item を探して名前を直せるようにするためである。画面の文言では Item を「品目」と呼ぶ
+  - 下部の「＋」を押すと、「レシピを作る」「品目を作る」を選ぶメニューを出す。どちらのタブを見ていても、同じ2つから選ぶ
+  - Item の一覧は表示名の順に並べる。行を押すと、名前を変える画面を開く
+- Item の作成と、名前を変える画面（rename）は、フッターを覆うフルスクリーンダイアログで開く。閉じ方、入力を破棄する前の確認、保存に失敗したときの扱いは、Recipe の作成・編集と同じにする。途中でアプリが終わった入力は残さない。打つのは名前だけで、やり直しが軽いためである
+  - 入力の手が止まったときに、同じ表示名の Item（rename では自分自身を除く）が登録済みかを確かめ、登録済みなら入力欄の下に赤い文字で知らせる。確かめられなかったときは何も出さず、保存のときの確かめに任せる
+  - 作成で登録済みなら、保存を押しても作らず、登録済みであることを示したままにする
+  - rename で登録済みなら、保存を押したときに「登録済みの「玉ねぎ」にまとめますか？」と確かめる。「まとめる」で1つにまとめて閉じ（[表示名変更（Rename）と同一性統合（Merge）](#表示名変更renameと同一性統合merge)）、「まとめない」で何も変えずに入力へ戻る
+  - rename の画面には、その Item を使うすべての Recipe で名前が変わることを書き添える。影響する Recipe の名前は出さない。主な用途の誤字の修正では、すべての Recipe で直ってよく、伝える必要があるのは全体に効くという規則のためである
 - 読み込みに失敗した画面には、再試行の導線を置く
 - Recipe の作成・編集で材料の名前を打っている間は、表示名の部分一致で探した既存の Item（[Item](#item)）を、候補として出す。候補を選べばその Item を使い、選ばずに保存すれば、打った名前で今までどおり保存する
   - 探せなかったときは候補を出さず、利用者にも知らせない。候補は入力を助けるためのもので、なくても保存の規則は変わらないため
