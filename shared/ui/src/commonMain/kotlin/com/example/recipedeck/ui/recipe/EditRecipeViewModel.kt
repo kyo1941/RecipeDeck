@@ -95,7 +95,7 @@ class EditRecipeViewModel(
                     ingredients = form.ingredients.toInputs(),
                 )
             ) {
-                is EditRecipeResult.Saved -> applyOutcome { it.saved() }
+                is EditRecipeResult.Saved -> applyStatus { it.saved() }
                 EditRecipeResult.NameRequired, is EditRecipeResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 // TODO: Recipe の削除を作るときに、入力を新しいレシピとして保存するかを尋ねる動線を足す（spec の未確定事項）。今は入力が失われる。
                 EditRecipeResult.RecipeNoLongerExists -> when (val state = _uiState.value) {
@@ -116,7 +116,7 @@ class EditRecipeViewModel(
 
     override fun requestClose() {
         when (val state = _uiState.value) {
-            is EditRecipeUiState.Editing -> applyOutcome(state.editor.closeRequested())
+            is EditRecipeUiState.Editing -> applyStatus(state.editor.closeRequested())
             EditRecipeUiState.Loading,
             EditRecipeUiState.LoadFailed,
             EditRecipeUiState.NoLongerExists,
@@ -125,7 +125,7 @@ class EditRecipeViewModel(
         }
     }
 
-    override fun discard() = applyOutcome { it.discarded() }
+    override fun discard() = applyStatus { it.discarded() }
 
     override fun keepEditing() = updateEditor { it.copy(isConfirmingDiscard = false) }
 
@@ -160,9 +160,9 @@ class EditRecipeViewModel(
         }
     }
 
-    private fun applyOutcome(transform: (RecipeEditorUiState) -> RecipeEditorOutcome) {
+    private fun applyStatus(transform: (RecipeEditorUiState) -> RecipeEditorStatus) {
         when (val state = _uiState.value) {
-            is EditRecipeUiState.Editing -> applyOutcome(transform(state.editor))
+            is EditRecipeUiState.Editing -> applyStatus(transform(state.editor))
             EditRecipeUiState.Loading,
             EditRecipeUiState.LoadFailed,
             EditRecipeUiState.NoLongerExists,
@@ -171,12 +171,12 @@ class EditRecipeViewModel(
         }
     }
 
-    private fun applyOutcome(outcome: RecipeEditorOutcome) {
-        when (outcome) {
-            is RecipeEditorOutcome.Continue -> _uiState.value = EditRecipeUiState.Editing(outcome.editor)
-            is RecipeEditorOutcome.Finish -> {
+    private fun applyStatus(status: RecipeEditorStatus) {
+        when (status) {
+            is RecipeEditorStatus.InProgress -> _uiState.value = EditRecipeUiState.Editing(status.editor)
+            is RecipeEditorStatus.Finished -> {
                 _uiState.value = EditRecipeUiState.Closed
-                leftoverEditKeeper.finish(viewModelScope, outcome.leftoverToKeep)
+                leftoverEditKeeper.finish(viewModelScope, status.leftoverToKeep)
             }
         }
     }

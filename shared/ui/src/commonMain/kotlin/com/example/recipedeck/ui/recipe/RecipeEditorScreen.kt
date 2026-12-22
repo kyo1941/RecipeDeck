@@ -498,7 +498,7 @@ private fun CreateRecipeScreenSaveFailedPreview() {
 @Composable
 private fun CreateRecipeScreenConfirmingDiscardPreview() {
     val editor = RecipeEditorUiState.startingWith(RecipeForm.empty()).withFormChanged { it.copy(name = "生姜焼き") }
-    val confirming = checkNotNull((editor.closeRequested() as? RecipeEditorOutcome.Continue)?.editor) { "変更があるときは、閉じる前に確認するはず" }
+    val confirming = checkNotNull((editor.closeRequested() as? RecipeEditorStatus.InProgress)?.editor) { "変更があるときは、閉じる前に確認するはず" }
     ScreenPreview {
         CreateRecipeScreen(CreateRecipeUiState.Editing(confirming), PreviewRecipeEditorActions)
     }

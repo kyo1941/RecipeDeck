@@ -58,7 +58,7 @@ class RecipeEditorUiStateTest {
     fun 保存していないときに届いた保存の結果では状態を変えない() {
         assertEquals(opened, opened.saveRejected())
         assertEquals(opened, opened.saveFailed())
-        assertEquals(RecipeEditorOutcome.Continue(opened), opened.saved())
+        assertEquals(RecipeEditorStatus.InProgress(opened), opened.saved())
     }
 
     @Test
@@ -85,9 +85,9 @@ class RecipeEditorUiStateTest {
     fun 保存に失敗した後に閉じようとすると変更があれば確かめる() {
         val failed = opened.withFormChanged { it.copy(name = "生姜焼き") }.saving().saveFailed()
 
-        val outcome = assertIs<RecipeEditorOutcome.Continue>(failed.closeRequested())
+        val status = assertIs<RecipeEditorStatus.InProgress>(failed.closeRequested())
 
-        assertTrue(outcome.editor.isConfirmingDiscard)
+        assertTrue(status.editor.isConfirmingDiscard)
     }
 
     @Test
@@ -153,6 +153,6 @@ class RecipeEditorUiStateTest {
     fun 破棄すると残った編集を示していても残さずに閉じる() {
         val editor = opened.copy(offeredLeftover = leftover).withFormChanged { it.copy(name = "生姜焼き") }
 
-        assertEquals(RecipeEditorOutcome.Finish(leftoverToKeep = null), editor.discarded())
+        assertEquals(RecipeEditorStatus.Finished(leftoverToKeep = null), editor.discarded())
     }
 }

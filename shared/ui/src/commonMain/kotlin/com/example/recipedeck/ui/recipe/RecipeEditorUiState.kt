@@ -25,10 +25,10 @@ interface RecipeEditorActions {
     fun keepEditing()
 }
 
-sealed interface RecipeEditorOutcome {
-    data class Continue(val editor: RecipeEditorUiState) : RecipeEditorOutcome
+sealed interface RecipeEditorStatus {
+    data class InProgress(val editor: RecipeEditorUiState) : RecipeEditorStatus
 
-    data class Finish(val leftoverToKeep: RecipeForm?) : RecipeEditorOutcome
+    data class Finished(val leftoverToKeep: RecipeForm?) : RecipeEditorStatus
 }
 
 data class RecipeEditorUiState(
@@ -82,16 +82,16 @@ data class RecipeEditorUiState(
 
     fun saveFailed(): RecipeEditorUiState = afterSaving { copy(saveStatus = SaveStatus.Failed) }
 
-    fun closeRequested(): RecipeEditorOutcome = when {
-        saveStatus == SaveStatus.Saving -> RecipeEditorOutcome.Continue(this)
-        hasUnsavedChanges -> RecipeEditorOutcome.Continue(copy(isConfirmingDiscard = true))
-        else -> RecipeEditorOutcome.Finish(leftoverToKeep = offeredLeftover)
+    fun closeRequested(): RecipeEditorStatus = when {
+        saveStatus == SaveStatus.Saving -> RecipeEditorStatus.InProgress(this)
+        hasUnsavedChanges -> RecipeEditorStatus.InProgress(copy(isConfirmingDiscard = true))
+        else -> RecipeEditorStatus.Finished(leftoverToKeep = offeredLeftover)
     }
 
-    fun discarded(): RecipeEditorOutcome = RecipeEditorOutcome.Finish(leftoverToKeep = null)
+    fun discarded(): RecipeEditorStatus = RecipeEditorStatus.Finished(leftoverToKeep = null)
 
-    fun saved(): RecipeEditorOutcome =
-        if (saveStatus == SaveStatus.Saving) RecipeEditorOutcome.Finish(leftoverToKeep = null) else RecipeEditorOutcome.Continue(this)
+    fun saved(): RecipeEditorStatus =
+        if (saveStatus == SaveStatus.Saving) RecipeEditorStatus.Finished(leftoverToKeep = null) else RecipeEditorStatus.InProgress(this)
 
     private fun afterSaving(transform: RecipeEditorUiState.() -> RecipeEditorUiState): RecipeEditorUiState =
         if (saveStatus == SaveStatus.Saving) transform() else this

@@ -79,7 +79,7 @@ class CreateRecipeViewModel(
                     ingredients = form.ingredients.toInputs(),
                 )
             ) {
-                is CreateRecipeResult.Created -> applyOutcome { it.saved() }
+                is CreateRecipeResult.Created -> applyStatus { it.saved() }
                 CreateRecipeResult.NameRequired, is CreateRecipeResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
                 is CreateRecipeResult.Unexpected -> {
                     logger.e(result.cause) { "Recipe を作成できなかった" }
@@ -91,13 +91,13 @@ class CreateRecipeViewModel(
 
     override fun requestClose() {
         when (val state = _uiState.value) {
-            is CreateRecipeUiState.Editing -> applyOutcome(state.editor.closeRequested())
+            is CreateRecipeUiState.Editing -> applyStatus(state.editor.closeRequested())
             CreateRecipeUiState.Loading -> _uiState.value = CreateRecipeUiState.Closed
             CreateRecipeUiState.Closed -> Unit
         }
     }
 
-    override fun discard() = applyOutcome { it.discarded() }
+    override fun discard() = applyStatus { it.discarded() }
 
     override fun keepEditing() = updateEditor { it.copy(isConfirmingDiscard = false) }
 
@@ -122,19 +122,19 @@ class CreateRecipeViewModel(
         }
     }
 
-    private fun applyOutcome(transform: (RecipeEditorUiState) -> RecipeEditorOutcome) {
+    private fun applyStatus(transform: (RecipeEditorUiState) -> RecipeEditorStatus) {
         when (val state = _uiState.value) {
-            is CreateRecipeUiState.Editing -> applyOutcome(transform(state.editor))
+            is CreateRecipeUiState.Editing -> applyStatus(transform(state.editor))
             CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> Unit
         }
     }
 
-    private fun applyOutcome(outcome: RecipeEditorOutcome) {
-        when (outcome) {
-            is RecipeEditorOutcome.Continue -> _uiState.value = CreateRecipeUiState.Editing(outcome.editor)
-            is RecipeEditorOutcome.Finish -> {
+    private fun applyStatus(status: RecipeEditorStatus) {
+        when (status) {
+            is RecipeEditorStatus.InProgress -> _uiState.value = CreateRecipeUiState.Editing(status.editor)
+            is RecipeEditorStatus.Finished -> {
                 _uiState.value = CreateRecipeUiState.Closed
-                leftoverEditKeeper.finish(viewModelScope, outcome.leftoverToKeep)
+                leftoverEditKeeper.finish(viewModelScope, status.leftoverToKeep)
             }
         }
     }
