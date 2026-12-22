@@ -7,12 +7,12 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.close_cancel
+import com.example.recipedeck.ui.resources.close_label
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal actual fun CloseButton(onCloseRequest: () -> Unit, enabled: Boolean) {
-    TextButton(onClick = onCloseRequest, enabled = enabled) { Text(stringResource(Res.string.close_cancel)) }
+    TextButton(onClick = onCloseRequest, enabled = enabled) { Text(stringResource(Res.string.close_label)) }
 }
 
 @Composable
