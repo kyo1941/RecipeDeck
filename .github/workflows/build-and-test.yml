@@ -24,6 +24,14 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
+          # 既定のキーはジョブを区別せず、先に保存した別のジョブの、要るものが足りないキャッシュを使い続けるため、
+          # 既定の対象に、実行するタスクを書いたこのファイルを足す。
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle.properties
+            **/gradle-wrapper.properties
+            gradle/*.versions.toml
+            .github/workflows/build-and-test.yml
       - name: Run JVM tests and build the Android app
         run: >-
           ./gradlew --continue
@@ -48,6 +56,14 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
+          # 既定のキーはジョブを区別せず、先に保存した別のジョブの、要るものが足りないキャッシュを使い続けるため、
+          # 既定の対象に、実行するタスクを書いたこのファイルを足す。
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle.properties
+            **/gradle-wrapper.properties
+            gradle/*.versions.toml
+            .github/workflows/build-and-test.yml
       - name: Run iOS simulator tests and compile for iOS devices
         run: >-
           ./gradlew --continue
