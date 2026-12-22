@@ -2,7 +2,9 @@ root = true
 
 [*.{kt,kts}]
 ktlint_code_style = intellij_idea
+# when の分岐を詰めて並べる書き方と合わないため、分岐の間に空行を求めない
 ktlint_standard_blank-line-between-when-conditions = disabled
+# 1行の長さの上限を決めておらず、本体を宣言と同じ行へ寄せると長い行ができるため、寄せさせない
 ktlint_standard_function-expression-body = disabled
 ktlint_standard_function-signature = disabled
 ktlint_function_naming_ignore_when_annotated_with = Composable, Test
