@@ -84,15 +84,17 @@ data class ShoppingSession private constructor(
         data object NotFound : RecipesRemoved
     }
 
-    /**
-     * 付け替えると同じ品目が2つになる場合は、その品目のつながりを変えない。
-     * 品目をまとめると、内訳や手動追加という Session の中身まで Item の変更で変わるため。
-     */
-    fun withItemLinkReplaced(replacedItemId: ItemId, newItemId: ItemId): ShoppingSession {
-        val displayNamesOfNewItem = items.filter { it.itemId == newItemId }.map { it.displayName }.toSet()
+    fun withItemLinkReplaced(mergedItemId: ItemId, remainingItemId: ItemId): ShoppingSession {
+        val displayNamesAlreadyLinkedToRemainingItem = items.filter { it.itemId == remainingItemId }.map { it.displayName }.toSet()
         return copy(
             items = items
-                .map { if (it.itemId == replacedItemId && it.displayName !in displayNamesOfNewItem) it.copy(itemId = newItemId) else it }
+                .map {
+                    if (it.itemId == mergedItemId && it.displayName !in displayNamesAlreadyLinkedToRemainingItem) {
+                        it.copy(itemId = remainingItemId)
+                    } else {
+                        it
+                    }
+                }
                 .toImmutableList(),
         )
     }
