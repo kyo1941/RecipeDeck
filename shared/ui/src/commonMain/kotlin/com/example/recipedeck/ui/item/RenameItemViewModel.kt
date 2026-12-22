@@ -105,9 +105,9 @@ class RenameItemViewModel(
 
     override fun requestClose() {
         _uiState.value = when (val state = _uiState.value) {
-            is RenameItemUiState.Editing -> when (val outcome = state.editor.closeRequested()) {
-                is ItemEditorOutcome.Continue -> RenameItemUiState.Editing(outcome.editor)
-                ItemEditorOutcome.Finish -> RenameItemUiState.Closed
+            is RenameItemUiState.Editing -> when (val status = state.editor.closeRequested()) {
+                is ItemEditorStatus.InProgress -> RenameItemUiState.Editing(status.editor)
+                ItemEditorStatus.Finished -> RenameItemUiState.Closed
             }
             is RenameItemUiState.ConfirmingMerge -> state
             RenameItemUiState.Loading,

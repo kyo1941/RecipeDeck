@@ -37,16 +37,16 @@ class ItemEditorUiStateTest {
 
         assertEquals(saving, saving.withDisplayNameChanged("豆腐"))
         assertNull(saving.saveRequested())
-        assertEquals(ItemEditorOutcome.Continue(saving), saving.closeRequested())
+        assertEquals(ItemEditorStatus.InProgress(saving), saving.closeRequested())
     }
 
     @Test
     fun 変更がなければそのまま閉じあれば破棄するかを確かめる() {
-        assertEquals(ItemEditorOutcome.Finish, editor.closeRequested())
+        assertEquals(ItemEditorStatus.Finished, editor.closeRequested())
 
         val changed = editor.withDisplayNameChanged("玉ねぎ")
         val confirming = changed.copy(phase = ItemEditorPhase.ConfirmingDiscard)
-        assertEquals(ItemEditorOutcome.Continue(confirming), changed.closeRequested())
+        assertEquals(ItemEditorStatus.InProgress(confirming), changed.closeRequested())
         assertEquals(changed, confirming.discardCanceled())
     }
 }

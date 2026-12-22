@@ -52,9 +52,9 @@ class CreateItemViewModel(
 
     override fun requestClose() {
         when (val state = _uiState.value) {
-            is CreateItemUiState.Editing -> _uiState.value = when (val outcome = state.editor.closeRequested()) {
-                is ItemEditorOutcome.Continue -> CreateItemUiState.Editing(outcome.editor)
-                ItemEditorOutcome.Finish -> CreateItemUiState.Closed
+            is CreateItemUiState.Editing -> _uiState.value = when (val status = state.editor.closeRequested()) {
+                is ItemEditorStatus.InProgress -> CreateItemUiState.Editing(status.editor)
+                ItemEditorStatus.Finished -> CreateItemUiState.Closed
             }
             CreateItemUiState.Closed -> Unit
         }
