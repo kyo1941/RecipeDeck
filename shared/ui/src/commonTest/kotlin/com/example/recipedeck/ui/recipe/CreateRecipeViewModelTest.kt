@@ -2,9 +2,9 @@ package com.example.recipedeck.ui.recipe
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Quantity
-import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId

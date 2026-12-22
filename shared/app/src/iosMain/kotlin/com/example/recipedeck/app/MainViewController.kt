@@ -27,4 +27,5 @@ private fun applicationSupportPath(): String {
     return requireNotNull(directory?.path) { "Application Support のフォルダを開けない" }
 }
 
+@Suppress("ktlint:standard:function-naming")
 fun MainViewController() = ComposeUIViewController { App(appGraph) }
