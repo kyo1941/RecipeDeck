@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 interface RecipeRepository {
     suspend fun save(recipe: Recipe): Outcome<Unit, RecipeRepositoryFailure>
     suspend fun findById(id: RecipeId): Outcome<Recipe?, RecipeRepositoryFailure>
-    suspend fun findByItemId(itemId: ItemId): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure>
+    suspend fun findUsingItem(itemId: ItemId): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure>
     fun observeAll(): Flow<Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure>>
     fun observeById(id: RecipeId): Flow<Outcome<Recipe?, RecipeRepositoryFailure>>
 }

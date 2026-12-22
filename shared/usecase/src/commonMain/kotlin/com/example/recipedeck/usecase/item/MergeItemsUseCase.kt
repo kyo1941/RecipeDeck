@@ -30,7 +30,7 @@ fun MergeItemsUseCase(
                 is Outcome.Failure -> rollback(found.error.toMergeItemsResult())
             }
 
-            val recipes = when (val found = recipeRepository.findByItemId(mergedItemId)) {
+            val recipes = when (val found = recipeRepository.findUsingItem(mergedItemId)) {
                 is Outcome.Success -> found.value
                 is Outcome.Failure -> rollback(found.error.toMergeItemsResult())
             }

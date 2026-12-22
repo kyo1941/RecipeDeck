@@ -328,7 +328,7 @@ class RoomRecipeRepositoryTest {
         val saltedPork = recipe(id = "recipe-3", name = "塩豚", ingredients = listOf(RecipeIngredient(pork.id, null), RecipeIngredient(salt.id, null)))
         listOf(gingerPork, salad, saltedPork).forEach { repository.save(it) }
 
-        assertEquals(setOf(gingerPork, salad), repository.findByItemId(onion.id).recipesOrFail())
+        assertEquals(setOf(gingerPork, salad), repository.findUsingItem(onion.id).recipesOrFail())
     }
 
     @Test

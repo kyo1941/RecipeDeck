@@ -56,10 +56,10 @@ class RoomRecipeRepository(private val database: RecipeDeckDatabase) : RecipeRep
             }
         }
 
-    override suspend fun findByItemId(itemId: ItemId): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure> =
+    override suspend fun findUsingItem(itemId: ItemId): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure> =
         outcomeOf(RecipeRepositoryFailure::Unexpected) {
             database.withReadTransaction {
-                dao.findByItemId(itemId.value).map { it.toRecipe(dao.findIngredients(it.id)) }.toImmutableSet()
+                dao.findUsingItem(itemId.value).map { it.toRecipe(dao.findIngredients(it.id)) }.toImmutableSet()
             }
         }
 
