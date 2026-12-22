@@ -1,0 +1,178 @@
+package com.example.recipedeck.ui.shopping
+
+import androidx.compose.ui.text.input.TextFieldValue
+import com.example.recipedeck.domain.NotBlankString
+import com.example.recipedeck.domain.amount.Multiplier
+import com.example.recipedeck.domain.item.Item
+import com.example.recipedeck.domain.item.ItemId
+import com.example.recipedeck.ui.recipe.FoundItems
+import com.example.recipedeck.ui.recipe.IngredientForm
+import com.example.recipedeck.ui.recipe.IngredientListForm
+import com.example.recipedeck.ui.recipe.ItemQuery
+import com.example.recipedeck.ui.recipe.SaveStatus
+import kotlinx.collections.immutable.persistentListOf
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+class SessionRecipeEditorUiStateTest {
+    private fun notBlank(raw: String): NotBlankString = NotBlankString.of(raw) ?: fail("空白になっている")
+
+    private val pork = Item(ItemId("item-pork"), notBlank("豚ひき肉"))
+    private val greenOnion = Item(ItemId("item-green-onion"), notBlank("長ねぎ"))
+
+    private val opened = SessionRecipeEditorUiState.startingWith(
+        SessionRecipeForm(
+            recipeName = notBlank("麻婆豆腐"),
+            recipeIngredients = persistentListOf(RecipeIngredientForm.of(key = 0, pork, amount = null, isExcluded = false)),
+            extraIngredients = IngredientListForm.of(listOf(IngredientForm.empty())),
+        ),
+    )
+
+    private val extraKey = opened.form.extraIngredients.rows.single().key
+
+    private fun SessionRecipeEditorUiState.saving(): SessionRecipeEditorUiState = saveRequested() ?: fail("保存を始められない")
+
+    private fun SessionRecipeEditorUiState.found(keyword: String): SessionRecipeEditorUiState =
+        copy(foundItems = FoundItems(ItemQuery(extraKey, keyword), persistentListOf(greenOnion)))
+
+    private fun SessionRecipeEditorUiState.withExtraQuantity(text: String): SessionRecipeEditorUiState =
+        withFormChanged { form -> form.withExtraIngredientChanged(extraKey) { it.withQuantity(TextFieldValue(text)) } }
+
+    @Test
+    fun 開いたときと同じ中身に戻せば行を足して消していても変更なしとする() {
+        val added = opened.withFormChanged { it.withExtraIngredientAdded() }
+
+        assertFalse(opened.hasUnsavedChanges)
+        assertTrue(added.hasUnsavedChanges)
+        assertFalse(added.withFormChanged { it.withExtraIngredientRemoved(extraKey) }.hasUnsavedChanges)
+    }
+
+    @Test
+    fun 保存している間は入力の変更と材料の名前の変更とItemの選択と閉じる確認ともう一度の保存を受け付けない() {
+        val saving = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").saving()
+
+        assertEquals(saving, saving.withFormChanged { it.withExtraIngredientAdded() })
+        assertEquals(saving, saving.withExtraIngredientNameChanged(extraKey, "長ねぎ"))
+        assertEquals(saving, saving.withExtraItemSelected(extraKey, greenOnion))
+        assertEquals(saving, saving.discardConfirmationRequested())
+        assertEquals(SessionRecipeEditorOutcome.Continue(saving), saving.completed())
+        assertNull(saving.saveRequested())
+    }
+
+    @Test
+    fun 保存していないときに届いた保存の結果では状態を変えない() {
+        assertEquals(opened, opened.saveRejected())
+        assertEquals(opened, opened.saveFailed())
+        assertEquals(SessionRecipeEditorOutcome.Continue(opened), opened.saved())
+    }
+
+    @Test
+    fun 保存できたら終える() {
+        assertEquals(SessionRecipeEditorOutcome.Finish, opened.saving().saved())
+    }
+
+    @Test
+    fun 保存を拒まれたら入力と不足の表示を残してもう一度保存できる() {
+        val saving = opened.withExtraQuantity("1").saving()
+
+        val rejected = saving.saveRejected()
+
+        assertEquals(SaveStatus.Idle, rejected.saveStatus)
+        assertEquals(saving.form, rejected.form)
+        assertEquals(setOf(extraKey), rejected.extraIngredientKeysRequiringName)
+        assertNotNull(rejected.saveRequested())
+    }
+
+    @Test
+    fun 保存に失敗したら入力を残して続けて編集しもう一度保存できる() {
+        val edited = opened.withExtraIngredientNameChanged(extraKey, "ねぎ")
+
+        val failed = edited.saving().saveFailed()
+
+        assertEquals(SaveStatus.Failed, failed.saveStatus)
+        assertEquals(edited.form, failed.form)
+        assertTrue(failed.withExtraQuantity("1").form != failed.form)
+        assertEquals(SaveStatus.Saving, failed.saving().saveStatus)
+    }
+
+    @Test
+    fun 名前の不足は確定を試すまで示さず名前を打つと示さなくなる() {
+        val editor = opened.withExtraQuantity("1")
+
+        val rejected = assertIs<SessionRecipeEditorOutcome.Continue>(editor.completed()).editor
+        val named = rejected.withExtraIngredientNameChanged(extraKey, "長ねぎ")
+
+        assertTrue(editor.extraIngredientKeysRequiringName.isEmpty())
+        assertEquals(setOf(extraKey), rejected.extraIngredientKeysRequiringName)
+        assertEquals(editor.form, rejected.form)
+        assertEquals(SaveStatus.Idle, rejected.saveStatus)
+        assertTrue(named.extraIngredientKeysRequiringName.isEmpty())
+        assertEquals(SessionRecipeEditorOutcome.Finish, named.completed())
+    }
+
+    @Test
+    fun 名前も分量もない行があっても確定できる() {
+        assertEquals(SessionRecipeEditorOutcome.Finish, opened.completed())
+    }
+
+    @Test
+    fun 候補を探した行を選ぶか消すかすると候補を出さない() {
+        val editor = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ")
+
+        val selected = editor.withExtraItemSelected(extraKey, greenOnion)
+
+        assertNotNull(editor.shownFoundItems)
+        assertNull(selected.shownFoundItems)
+        assertNull(selected.itemQuery)
+        assertEquals(greenOnion.id, selected.form.extraIngredients.rows.single().ingredient.selectedItemId)
+        assertNull(editor.withFormChanged { it.withExtraIngredientRemoved(extraKey) }.shownFoundItems)
+    }
+
+    @Test
+    fun 名前を打ち直すと前の名前で探した候補を出さず元の名前に戻すとまた出す() {
+        val editor = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ")
+
+        val retyped = editor.withExtraIngredientNameChanged(extraKey, "ねぎま")
+
+        assertNull(retyped.shownFoundItems)
+        assertEquals(persistentListOf(greenOnion), retyped.withExtraIngredientNameChanged(extraKey, "ねぎ").shownFoundItems?.items)
+    }
+
+    @Test
+    fun 分量を変えても探した候補を出し続ける() {
+        val editor = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ")
+
+        assertEquals(editor.shownFoundItems, editor.withExtraQuantity("1").shownFoundItems)
+    }
+
+    @Test
+    fun 保存している間は候補を出さず失敗した後はまた出す() {
+        val saving = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ").saving()
+
+        assertNull(saving.shownFoundItems)
+        assertNotNull(saving.saveFailed().shownFoundItems)
+    }
+
+    @Test
+    fun 閉じる確認を出しても入力は変えない() {
+        val editor = opened.withExtraQuantity("1")
+
+        assertEquals(editor.copy(isConfirmingDiscard = true), editor.discardConfirmationRequested())
+    }
+
+    @Test
+    fun 倍率は開いたときと違えば変更ありとし戻せば変更なしとする() {
+        val initial = MultiplierSelectionState.startingWith(MultiplierChoices.DEFAULT)
+        val changed = initial.withSelected(Multiplier.of(1, 4) ?: fail("倍率が作れない"))
+
+        assertFalse(initial.hasUnsavedChanges)
+        assertTrue(changed.hasUnsavedChanges)
+        assertEquals(initial, changed.withSelected(MultiplierChoices.DEFAULT))
+    }
+}

@@ -21,8 +21,10 @@ import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 class SessionRecipeFormTest {
@@ -346,6 +348,71 @@ class SessionRecipeFormTest {
             Amount(quantity(Long.MAX_VALUE), QuantityNotation.DECIMAL, AmountUnit.GRAM),
             restored.withQuantity(TextFieldValue("9223372036854775808")).confirmedAmount(),
         )
+    }
+
+    @Test
+    fun 今回は不要にした材料も分量を保ったまま倍率を掛けて渡す() {
+        val form = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM))
+        val excluded = form.withRecipeIngredientChanged(form.recipeIngredients.single().key) { it.withExcluded(true) }
+
+        val input = assertNotNull(excluded.toMultipliedInputs(multiplier(2))).single()
+        val ingredient = assertNotNull(excluded.toMultipliedCartEntry(recipeId, multiplier(2))).recipeIngredients.single()
+
+        assertEquals(porkInput(quantity(200)).copy(isExcluded = true), input)
+        assertTrue(ingredient.isExcluded)
+        assertEquals(quantity(200), ingredient.amount?.quantity)
+    }
+
+    @Test
+    fun 分量のない材料は倍率を掛けても分量なしのままにする() {
+        val form = formWith(amount = null)
+
+        assertNull(assertNotNull(form.toMultipliedInputs(multiplier(2))).single().ingredient.quantity)
+        assertNull(assertNotNull(form.toMultipliedCartEntry(recipeId, multiplier(2))).recipeIngredients.single().amount)
+    }
+
+    @Test
+    fun 倍率を掛けた分量があふれるなら追加にもカートにも渡さない() {
+        val form = formWith(Amount(quantity(Long.MAX_VALUE), QuantityNotation.DECIMAL, AmountUnit.GRAM))
+
+        assertNull(form.toMultipliedInputs(multiplier(2)))
+        assertNull(form.toMultipliedCartEntry(recipeId, multiplier(2)))
+    }
+
+    @Test
+    fun Recipeの材料の行を変えてもほかの行と今回だけ足す材料は変えずない行では何も変えない() {
+        val form = SessionRecipeForm.of(
+            RecipeCartEntry(
+                recipeId = recipeId,
+                recipeName = notBlank("麻婆豆腐"),
+                appliedMultiplier = multiplier(1),
+                recipeIngredients = persistentListOf(
+                    RecipeCartEntry.RecipeIngredient(pork, amount = null, isExcluded = false),
+                    RecipeCartEntry.RecipeIngredient(greenOnion, amount = null, isExcluded = false),
+                ),
+            ),
+        ).withExtraIngredientAdded()
+        val (first, second) = form.recipeIngredients
+
+        val changed = form.withRecipeIngredientChanged(second.key) { it.withQuantity(TextFieldValue("2")) }
+
+        assertEquals(first, changed.recipeIngredients.first())
+        assertEquals("2", changed.recipeIngredients.last().quantity.text)
+        assertEquals(form.extraIngredients, changed.extraIngredients)
+        assertEquals(form, form.withRecipeIngredientChanged(second.key + 100) { it.withExcluded(true) })
+    }
+
+    @Test
+    fun 今回は不要の切り替えと今回だけ足す行の増減で中身が変わり元に戻せば同じ中身になる() {
+        val form = formWith(amount = null)
+        val key = form.recipeIngredients.single().key
+        val excluded = form.withRecipeIngredientChanged(key) { it.withExcluded(true) }
+        val added = form.withExtraIngredientAdded()
+
+        assertFalse(excluded.hasSameContentAs(form))
+        assertFalse(added.hasSameContentAs(form))
+        assertTrue(excluded.withRecipeIngredientChanged(key) { it.withExcluded(false) }.hasSameContentAs(form))
+        assertTrue(added.withExtraIngredientRemoved(added.extraIngredients.rows.single().key).hasSameContentAs(form))
     }
 
     private fun formFromCart(amount: Amount?): SessionRecipeForm = SessionRecipeForm.of(
