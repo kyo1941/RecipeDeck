@@ -184,7 +184,7 @@ erDiagram
 - Recipe 由来の参照も手動追加の指定も存在しない SessionItem は保持しない（除外設定された材料行からの参照も有効な参照としてカウントする）
 - SessionRecipe・SessionItem の ID、および内訳の ID（Session 内の材料と手動追加）は、それぞれ Session 全体で重複しない
 - 完了日時は作成日時より過去であってはならない。完了の操作はまだ無い。端末の時計を戻すと正しい操作でも破れうるので、完了を拒むか時刻をそろえるかは、完了の操作を作るときに決める
-- ShoppingSession は `create`（空の進行中の Session）・`withAddedRecipe`（Recipe を追加した Session）・`withoutRecipes`（指定した Session 内の Recipe と、参照されなくなり手動追加もない品目を外した結果）でしか作れず、これらの操作が上の規則を満たすように組み立てる。`withoutRecipes` は、外した内訳の ID とあわせて、残る Session（`Remaining`）・空になったこと（`BecameEmpty`）・対象の Recipe が無いこと（`NotFound`）を型で返し、空になったかどうかの判定を集約に閉じ込める。手動追加と完了の操作はまだ無いので、手動追加のある Session と完了した Session は、操作では今は作られない
+- ShoppingSession は `create`（空の進行中の Session）・`withAddedRecipe`（Recipe を追加した Session）・`withoutRecipes`（指定した Session 内の Recipe と、参照されなくなり手動追加もない品目を外した結果）・`withItemLinkReplaced`（品目の Item へのつながりを、別の Item に付け替えた Session）でしか作れず、これらの操作が上の規則を満たすように組み立てる。`withoutRecipes` は、外した内訳の ID とあわせて、残る Session（`Remaining`）・空になったこと（`BecameEmpty`）・対象の Recipe が無いこと（`NotFound`）を型で返し、空になったかどうかの判定を集約に閉じ込める。手動追加と完了の操作はまだ無いので、手動追加のある Session と完了した Session は、操作では今は作られない
 - 保存先から読み戻すときだけは、生成関数 `ShoppingSession.of` を使う。中身（ID・状態・作成日時・Session 内の Recipe・品目）を受け取って上の規則を確かめ、満たせば集約を作り、満たさなければ null を返す。確かめるのは、品目の一意、材料が指す品目が同じ Session にあること、指されない品目がないこと、ID の重複がないこと、完了日時が作成日時より前でないこと。表示名が空白だけでないことは `NotBlankString` が型で守る。どの規則に反したかは返さない。受け取る側（data）の扱いが変わらないためである。内訳の ID は購入済みチェックの鍵なので、読んだ値をそのまま使い、読み戻しても変わらない
   - `of` には `@StoredAggregateRestoration`（`@RequiresOptIn`、エラー）を付け、使う側が明示的に受け入れないとコンパイルできないようにする。data から呼ぶために公開しているが、UseCase が集約を操作を通さずに作るのを、取り決めではなくコンパイラで防ぐためである。付けるのは、集約の規則を持つ集約の、読み戻しのためだけの入口に限る（今は `ShoppingSession.of` だけ）。部品の型（`SessionRecipe` など）は自由に作れても、`of` を通らなければ Session に入らないので、付けない
 - 「active な Session は最大1件」という不変条件は複数 Session にまたがる制約であるため、単一集約の境界内では担保できない。Repository より下の層（データ層）で保証する。UseCase は Session の ID を受け取らず、進行中の Session を探して使う
@@ -220,9 +220,10 @@ erDiagram
   - `IngredientInput` は、Recipe の作成・編集と、Session への Recipe の追加で共通して使う
   - 材料の品目は、既存の Item を選んだか（`ItemInput.Selected`）、文字を打ったか（`ItemInput.Typed`。空白もありうる）を、入力のまま受け取る。打たれた文字は UseCase の中で `NotBlankString` にし、名前も分量もない材料は、そこで記録から外す。名前がなく分量がある材料は、記録から外さずに不正として返す（[spec.md](spec.md#材料の-item-参照)）
   - 入力の段階で名前を確かめない（名前がない行を null で受け取らない）のは、null が「何もない」ではなく「空白を打った」という経緯を背負い、既存の Item を選んだか名前を打ったかの区別に紛れ込むためである
-- 1つのトランザクションでは、1つの集約だけを変更することを原則とする。例外は次の2つで、`TransactionRunner` で1つのトランザクションにまとめる
+- 1つのトランザクションでは、1つの集約だけを変更することを原則とする。例外は次の3つで、`TransactionRunner` で1つのトランザクションにまとめる
   - Recipe の作成・編集：材料の入力と同時に新しい Item を作るという UI の都合から、新しい Item と Recipe をまとめる。集約の境界は変えない（Item は複数の Recipe や Session から共有され、寿命も Recipe と異なるため）
   - Session への Recipe 追加の元に戻す（`UndoAddingRecipesToShoppingSessionUseCase`）：外した内訳の購入の記録を消すことと、残る Session の保存（または空になった Session の削除）をまとめる。購入の記録は Session とは別の集約だが、同じデータベースに置いている（「データ層の方針」）ので1つのトランザクションで整合を保てる
+  - Item の統合（`MergeItemsUseCase`）：なくす Item を使うすべての Recipe の付け替え、進行中の Session の品目のつながりの付け替え、Item の削除をまとめる。一部だけが残ると、同じものを指す材料が2つの Item に分かれたままになるため。Item の削除を最後にするのは、材料から Item への外部キー（「データ層の方針」）が、付け替え漏れのある削除を拒むためである
   - 取り消すかどうかは、使う側が `TransactionScope.rollback` で指示する。Repository は失敗を例外ではなく `Outcome.Failure` で返すため、`TransactionRunner` が結果を見て自動で取り消すことはしない
   - `TransactionRunner` 自体の失敗（データベースを開けない、トランザクションを始められない、確定できない）は、`Outcome.Failure`（`TransactionRunnerFailure`）で返す。Repository と同じく、外部のライブラリの例外を UseCase に漏らさず、扱い漏れをコンパイラで見つけるためである。`rollback` で取り消したときの結果は、ブロックが返した結果と同じく `Outcome.Success` で返す。取り消しは使う側が選んだ結果で、失敗ではないため
   - 「Recipe の保存に失敗したら、そのとき作った Item も残さない」（[spec.md](spec.md#材料の-item-参照)）は、同じトランザクションにして守る。保存は Item を先、Recipe を後にする。仮に同じトランザクションにできない不具合があっても、残るのは単独の Item だけになり、存在しない Item を参照する Recipe は残らないようにするため。同じトランザクションにできないと分かったら、「データ層の方針」の `TransactionRunner` の項のとおり再検討する
@@ -260,7 +261,7 @@ erDiagram
   - Item は `item` 表で、ID を主キーにし、表示名に一意制約を張る（「集約と不変条件」）
   - Recipe は `recipe` 表、材料は `recipe_ingredient` 表に置く。材料の行の主キーは（Recipe の ID, 並び順）（「永続化との対応」）
   - 材料の行から Recipe への外部キーは `CASCADE` にする。材料の行は Recipe と寿命が同じためである
-  - 材料の行から Item への外部キーは `RESTRICT` にし、`item_id` に索引を張る。Recipe が使っている Item だけが消えることを、データベースが拒む形で守る（[spec.md](spec.md#item)）。Item の削除は今はないので、削除を作るときに、使われている Item の扱いとあわせて見直す。存在しない Item を指す Recipe の保存も、データベースが拒んで `Unexpected` になる
+  - 材料の行から Item への外部キーは `RESTRICT` にし、`item_id` に索引を張る。Recipe が使っている Item だけが消えることを、データベースが拒む形で守る（[spec.md](spec.md#item)）。Item を消すのは統合（`MergeItemsUseCase`）だけで、使う Recipe をすべて付け替えてから消す。Item を単独で消す操作は今はないので、作るときに、使われている Item の扱いとあわせて見直す。存在しない Item を指す Recipe の保存も、データベースが拒んで `Unexpected` になる
   - 分量（`Amount?`）は、数量の分子・分母・入力形式・単位の4つの列に開く（`AmountColumns`）。分量なしは4つとも空。Session の表でも同じ列の形を使う
   - ShoppingSession は `shopping_session` 表、Session 内の Recipe は `session_recipe` 表、品目は `session_item` 表、Session 内の材料は `session_recipe_ingredient` 表に置く。どの行も domain の ID を持つので、ID を主キーにする（「永続化との対応」の、行が ID を持つ場合）。並び順の列（`position`）は、Session 内の Recipe（追加した順）、品目（初めて Session に入った順。買い物リストの並び）、Session 内の材料（Recipe の中の材料の順）に置く
   - Session の中の行から親（Session、Session 内の Recipe）への外部キーは `CASCADE` にする。Session と寿命が同じためである。Session 内の材料から品目への外部キーは、親子ではなく集約の中の行どうしのつながりなので、`CASCADE` にしない。外部キーの子の列には索引を張る
@@ -385,7 +386,7 @@ Item 作成 UseCase は、重複候補をいつユーザーに見せるか（入
 倍率の計算はこの UseCase の外（追加の画面に出す分量を作るところ）で行い、UseCase は倍率を記録として残すだけである。
 倍率の計算（`Quantity.times`）は、桁あふれすると null を返す。17-4 で、追加の画面の入力の型（`SessionRecipeForm`）が、追加するときに Recipe の材料の欄の数量へ `Quantity.times` を掛けることにした。今回だけ足す材料には掛けない。入力形式と単位は欄の値のまま引き継ぐ。倍率は決まった選択肢（[spec.md](spec.md#画面の構成)）から選び、数量の入力の上限と合わせて桁はあふれないので、あふれたときは掛ける前の数量を渡す。
 追加のたびに Session 内の Recipe を1つ作り、同じ品目の SessionItem は使い回す。この組み立ては `ShoppingSession.withAddedRecipe` が行い、新しい Session と一緒に、追加した Session 内の Recipe の ID を返す（17-4 で、元に戻す対象を指すために足した）。ID は操作の中で作るので、Session の中で重なることはない。UseCase は入力の検証、Recipe の取得、名前と既存の Item との照合、保存を受け持つ。
-既存の Item を選んだ材料は、Item から表示名を写す。選んだ Item が見つからなければ、何も追加せずに材料の位置を返す（今は Item の削除がないので起きない）。
+既存の Item を選んだ材料は、Item から表示名を写す。選んだ Item が見つからなければ、何も追加せずに材料の位置を返す（Item が消えるのは統合したときだけで、追加の画面を開いている間は統合できないので、今は起きない）。
 
 11 は、進行中の Session の買い物リストを返す UseCase（`ObserveShoppingListUseCase`。当時の名前は `ShowShoppingListUseCase`）を実装済み。
 進行中の Session がなければ、他に何も読まずに `NoActiveSession` を返す。
@@ -436,7 +437,7 @@ spec の「既知の安全な候補」（別名で解決できた候補）と「
 13 で検討して採らなかった形と、その理由：
 
 - 保存の UseCase の中で判定する形（候補があれば保存せずに候補を返し、ユーザーが新規作成を選んだら「候補を確認した」を伝える引数を付けて呼び直す）
-  - この形が構造で防ぐのは、候補を確かめずに新しい Item を作ること。その被害は重複した Item が1つできることで、何も黙って消えず、後から1つにまとめられる（merge は今は設けていない）。UI が「確認した」を常に付ければ同じ失敗になるので、防げる範囲も限られる
+  - この形が構造で防ぐのは、候補を確かめずに新しい Item を作ること。その被害は重複した Item が1つできることで、何も黙って消えず、後から rename で1つにまとめられる（[spec.md](spec.md#表示名変更renameと同一性統合merge)）。UI が「確認した」を常に付ければ同じ失敗になるので、防げる範囲も限られる
   - 判定が遅いときや失敗したときに、保存まで巻き込まれる。入力中に候補を見せ終えていても、保存のたびに判定が走る
   - 保存の操作が候補を返して保存を止め、ユーザーに選ばせてから呼び直させる流れは、体験がかなり悪い。UI が保存ボタンを押したときに候補の UseCase を呼ぶこと（[spec.md](spec.md#item-重複判定と-ai) の「保存時」）を否定するものではない
   - 保存の UseCase に判定を入れることになるのは、候補を見ずに新規作成することを構造で防ぐと決めた場合か、別名（alias）を完全一致と同じく確認なしで既存の Item に結び付けると決めた場合だけである。後者をどう扱うかは、別名を作るときに決める（[spec.md](spec.md#別名aliasと既知知識)）
@@ -448,8 +449,8 @@ spec の「既知の安全な候補」（別名で解決できた候補）と「
   - ユーザーが選んだ Item の表示名が出ず、古い表示名のまま表示される。Session を Item から独立したスナップショットとし、rename を Session に反映しない方針（[spec.md](spec.md#shoppingsession)）とも合わない
   - Item へのつながりのない Session 限定の品目は、この条件では1つに決まらないので、結局は品目を選ぶ入力が要る
 
-14 は、Item の表示名を変える UseCase（`RenameItemUseCase`）を実装した。merge は作っていない。
-変える Item を ID で、新しい表示名の Item を表示名で読み、表示名が完全一致する別の Item があるかを確かめる。別の Item と一致したら保存せずに `AlreadyExists` でその Item を返し、変える Item がなければ `ItemNoLongerExists` を返す（今は Item の削除がないので起きない）。
+14 は、Item の表示名を変える UseCase（`RenameItemUseCase`）を実装した。merge は 17-7 で作った。
+変える Item を ID で、新しい表示名の Item を表示名で読み、表示名が完全一致する別の Item があるかを確かめる。別の Item と一致したら保存せずに `AlreadyExists` でその Item を返し、変える Item がなければ `ItemNoLongerExists` を返す（Item が消えるのは統合したときだけで、その Item の rename の画面は統合と同時に閉じるので、今は起きない）。
 `ItemRepository.save` は、Recipe の保存と同じく、同じ ID の Item があれば上書きする。rename はこれを使う。
 Session には rename を反映しない（[spec.md](spec.md#shoppingsession)）ので、UseCase は Session を読まない。
 rename の画面で重複候補を求めるときは、`FindDuplicateCandidatesUseCase` に名前を変える Item の ID（`renamingItemId`）を渡し、`DuplicateCandidateFinder.findItems` はその Item を候補から除く（`excludedItemId`）。新しい名前に最も似ているのは名前を変える Item 自身なので、除かないと候補の先頭に自分が出る。
@@ -457,28 +458,14 @@ Item の作成と、Recipe の作成・編集の材料では渡さない。材�
 
 14 で検討して採らなかった形と、その理由：
 
-- 14 で merge まで作る形（rename で別の Item と一致したら、確認のうえ1つにまとめる）
-  - まとめられない間に起きるのは、同じものが別の Item として買い物リストの別の行に出ることで、どちらも画面に出ている。品目が消えたり、黙って数量が狂ったりはしない。いちばんの欠点は、Item を消せないので、残った Item が検索や候補に出続けること
-  - 後から merge を足しても rename は変わらない。rename が一致した Item を `AlreadyExists` で返すので、確認の後に merge の UseCase を呼べば繋がる
-  - merge は、旧 Item を指すすべての Recipe を書き換える。Item から Recipe を引く読み出し（今の `RecipeRepository` には無い）と、複数の Recipe と Item を1つのトランザクションにする例外（「UseCase の方針」）が要る。旧 Item の扱いなどと合わせて、merge を作るときに決める
 - rename を Recipe ごとに適用できるようにする形（材料ごとに表示名を持つ、Item を分けるなど）
   - 1つの Recipe だけ名前を変えたいことは、Recipe の編集で材料に別の名前を入れればでき、構造を変えずに済む
 - rename の候補から、名前を変える Item を UI が外す形
   - 候補の件数を決めるのは Finder なので、後で捨てる候補に枠を使わせない。13 で場面ごとにメソッドを分けたのと同じ理由
 
-UI を作るときに決めること：
-
-- Item の作成と rename で、入力中に同じ名前の Item が登録済みであることを知らせるか（入力を間引いて確かめ、赤文字で知らせるなど）。保存を押した後で止めるより体験がよい。決めたことは次のとおり
-  - 対象は Item の作成と rename だけ。Recipe の材料の入力は止まらずに既存の Item を使うので対象外（知らせるなら「既存の Item を使います」で、使ったことを結果で返すのと同じ話）
-  - 完全一致は AI の有無にかかわらず行う（[spec.md](spec.md#item-重複判定と-ai)）ので、AI の候補の UseCase からは判定しない。機能フラグで AI を OFF にすると知らせも消えるため
-  - UseCase の返り値は変えない。入力中に知らせても、保存までに同じ名前の Item ができうるので、作成と rename の UseCase は保存のときに確かめ直して `AlreadyExists` を返す
-  - 手段は、`SearchItemsUseCase`（部分一致なので完全一致も含む）の結果を UI が名前と比べるか、「この名前は登録済みか」を返す UseCase を足すか。前者は前後の空白を除いて比べる規則を UI も持つことになる。rename では名前を変える Item 自身を ID で外す
-- rename の画面に、名前が変わる Recipe を見せるか。見せるなら、Item から Recipe を引く読み出しを足す
-- rename の結果（`RenameItemResult.Renamed`）に、変えた後の Item を持たせ続けるか。今は持たせている。呼び出し側は、保存された表示名（前後の空白を除いたもの）を知らないため。持たせずに UI を作ると、無いことを前提に作ってしまい、要ると気づきにくい。持たせておけば、UI で使わないと分かったときに外せばよい
-
 15〜17 では、spec の代表フロー（[spec.md](spec.md#プロダクトの中核)）を、Android と iOS の両方でアプリを起動して端から端まで動かせるところまで作る。どちらかのプラットフォームを先に仕上げることはしない。
 順序を土台、データ層、UI にしたのは、`TransactionRunner` の想定（「データ層の方針」）を Android でまだ確かめておらず、成り立たなければ UseCase に跳ね返りうるためだった。想定は 16 の最初に確かめ、成り立った。UI は UseCase を通してしかデータ層に触れないので、設計の上ではどちらを先に作ってもよい。
-写真、merge、Web 版は、15〜17 では扱わない。重複候補の判定の具象（AI）を MVP に含めるかは、別に決める。
+写真、Web 版は、15〜17 では扱わない。重複候補の判定の具象（AI）を MVP に含めるかは、別に決める。
 
 UI を作るときに足す UseCase（今は無い）：
 
@@ -612,6 +599,15 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
   - 足し込む決まり（spec の「画面の構成」）は、カートの1件（`RecipeCartEntry.mergedWith`）に置き、入力の型には置かない。足し込むのはカートだけで、追加の画面の入力は足し込まないためである。同じ材料とみなすのは、名前と選んだ Item が同じ行だけとする。Recipe を入れる間に材料が変わっていても、取り違えないためである。まず同じ並びの位置の行に足し、足せなければ（単位が違うなど）ほかの行から足せる行を探す。位置を先に見るのは、Recipe の中で同じ材料を2行に分けているときに、行ごとに足すためである。ほかの行も探すのは、単位を変えて別の行になった材料が、入れるたびに行を増やさないためである
   - 外した1件を元に戻すときに、同じ Recipe が入り直していたら、足し込んで1件のままにする。カートに入れ終わる前に外すと、外した後に入ることがあるためである
   - カートに入れている途中の Recipe がある間は、買い物リストへの追加を始めない。保存に渡すカートの中身は確認したときのもので、その後に入った Recipe は、保存されないまま画面が閉じて失われるためである。カートの1件からの編集も、その Recipe を入れている途中は始めない。編集中に後から足し込まれた分を、確定時の置き換えで上書きしてしまうためである。選ぶ一覧の行からの「材料を調整」は、終えるときに最新のカートへ足し込むだけで途中の分を消さないため、止めない
+
+17-7 では、Item の作成・rename と、rename で別の Item と一致したときの統合（merge）を作った。
+UseCase は次のように分けた。
+
+- `FindRegisteredItemUseCase`：打った表示名と完全に一致する登録済みの Item を返す。入力中に知らせるために使う。前後の空白を除いて比べる規則を UI に持たせないため、部分一致の `SearchItemsUseCase` の結果を UI で比べる形は採らない。rename では、名前を変える Item 自身を除く。入力中に知らせても、保存までに同じ名前の Item ができうるので、作成と rename の UseCase は保存のときに確かめ直して `AlreadyExists` を返す
+- `MergeItemsUseCase`：なくす Item（`mergedItemId`）と残す Item（`remainingItemId`）を受け取って1つにする。確認を取るのは UI で、rename の UseCase は `AlreadyExists` を返すだけにして、自分では統合しない。確認を通ったことが、別の操作を呼ぶことで表れるようにするためである
+- rename の結果（`RenameItemResult.Renamed`）は、変えた後の Item を持たない。一覧が Item を監視していて、画面は使わないためである
+
+Session の品目のつながりの付け替えは `ShoppingSession.withItemLinkReplaced` に置く。Item へのつながりと表示名の組が同じ品目は1件という規則（「集約と不変条件」）を、付け替えで破らないためである。同じ表示名の品目が両方の Item につながっているときは、付け替えずに、なくなった Item へのつながりを残す。Session の表示は Item に依存しないので困らず、品目を1つにまとめると、内訳や手動追加まで変わるためである。
 
 ## AI / ML
 
