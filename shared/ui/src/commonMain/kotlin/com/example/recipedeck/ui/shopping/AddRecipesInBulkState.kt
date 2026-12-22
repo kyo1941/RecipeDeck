@@ -5,18 +5,15 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableMap
-import kotlinx.collections.immutable.toImmutableSet
 
 data class AddRecipesInBulkState(
     val contents: RecipeCartContents = RecipeCartContents(),
     val page: AddRecipesInBulkPage = AddRecipesInBulkPage.Choosing(),
     val view: RecipeCartView = RecipeCartView.ITEMS_IN_CART,
     private val multipliersToApply: ImmutableMap<RecipeId, Multiplier> = persistentMapOf(),
-    private val placingRecipeIds: ImmutableSet<RecipeId> = persistentSetOf(),
+    private val multipliersOfPlacingRecipes: ImmutableMap<RecipeId, Multiplier> = persistentMapOf(),
 ) {
     val canOpenCart: Boolean get() = page is AddRecipesInBulkPage.Choosing && !contents.isEmpty
 
@@ -24,7 +21,7 @@ data class AddRecipesInBulkState(
 
     fun multiplierToApplyOf(recipeId: RecipeId): Multiplier = multipliersToApply[recipeId] ?: MultiplierChoices.DEFAULT
 
-    fun isPlacing(recipeId: RecipeId): Boolean = recipeId in placingRecipeIds
+    fun isPlacing(recipeId: RecipeId): Boolean = recipeId in multipliersOfPlacingRecipes
 
     fun canIncreaseMultiplier(recipeId: RecipeId): Boolean = multiplierNextTo(recipeId, offset = 1) != null
 
@@ -37,13 +34,18 @@ data class AddRecipesInBulkState(
     fun withMultiplierDecreased(recipeId: RecipeId): AddRecipesInBulkState = withMultiplierChosen(recipeId, multiplierNextTo(recipeId, offset = -1))
 
     fun placementStarted(recipeId: RecipeId): AddRecipesInBulkState? =
-        if (page !is AddRecipesInBulkPage.Choosing || isPlacing(recipeId)) null else copy(placingRecipeIds = (placingRecipeIds + recipeId).toImmutableSet())
+        if (page !is AddRecipesInBulkPage.Choosing || isPlacing(recipeId)) {
+            null
+        } else {
+            copy(multipliersOfPlacingRecipes = (multipliersOfPlacingRecipes + (recipeId to multiplierToApplyOf(recipeId))).toImmutableMap())
+        }
 
     fun placementFinished(recipeId: RecipeId, result: ObserveRecipeResult): AddRecipesInBulkState {
+        val multiplier = multipliersOfPlacingRecipes[recipeId] ?: return this
         val placed = (result as? ObserveRecipeResult.Found)?.let { found ->
-            RecipeCartEntry.of(found, multiplierToApplyOf(recipeId))?.let(contents::placed)
+            RecipeCartEntry.of(found, multiplier)?.let(contents::placed)
         }
-        return copy(contents = placed ?: contents, placingRecipeIds = (placingRecipeIds - recipeId).toImmutableSet())
+        return copy(contents = placed ?: contents, multipliersOfPlacingRecipes = (multipliersOfPlacingRecipes - recipeId).toImmutableMap())
     }
 
     fun cartOpened(): AddRecipesInBulkState = if (canOpenCart) copy(page = AddRecipesInBulkPage.Cart()) else this
@@ -211,7 +213,7 @@ data class AddRecipesInBulkState(
 
     private val isSaving: Boolean get() = (page as? AddRecipesInBulkPage.Cart)?.saveStatus == SaveStatus.Saving
 
-    private val isPlacingAnyRecipe: Boolean get() = placingRecipeIds.isNotEmpty()
+    private val isPlacingAnyRecipe: Boolean get() = multipliersOfPlacingRecipes.isNotEmpty()
 
     private fun withMultiplierChosen(recipeId: RecipeId, multiplier: Multiplier?): AddRecipesInBulkState {
         if (multiplier == null) return this

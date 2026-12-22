@@ -447,6 +447,24 @@ class AddRecipesInBulkStateTest {
         )
     }
 
+    @Test
+    fun 入れている途中に倍率を変えても入れ始めたときの倍率で入れ変えた倍率は次に入れるときに使う() {
+        val placing = assertNotNull(AddRecipesInBulkState().placementStarted(mapoTofu)).withMultiplierIncreased(mapoTofu)
+
+        val placed = placing.placementFinished(mapoTofu, foundOf(mapoTofu, tofuOf(1)))
+
+        assertEquals(multiplier(1), placed.contents.entries.single().appliedMultiplier)
+        assertEquals(quantity(1), placed.contents.entries.single().recipeIngredients.single().amount?.quantity)
+        assertEquals(multiplier(2), placed.multiplierToApplyOf(mapoTofu))
+        assertEquals(multiplier(3), placed.withPlaced(listOf(mapoTofu)).contents.entries.single().appliedMultiplier)
+    }
+    @Test
+    fun 入れ始めていないRecipeを入れ終えた知らせでは何も変えない() {
+        assertEquals(AddRecipesInBulkState(), AddRecipesInBulkState().placementFinished(mapoTofu, foundOf(mapoTofu)))
+    }
+    private fun tofuOf(pieces: Long) =
+        ObserveRecipeResult.Found.Ingredient(tofu, Amount(quantity(pieces), QuantityNotation.DECIMAL, AmountUnit.PIECE))
+
     private fun cartEditingWithQuantity(
         numerator: Long,
         denominator: Long = 1,
