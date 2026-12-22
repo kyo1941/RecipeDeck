@@ -25,6 +25,12 @@ PR を作るときは、[docs/pull-requests.md](docs/pull-requests.md) の目安
 ./gradlew :androidApp:assembleDebug
 ```
 
+Kotlin のコードと Gradle の設定の書式は ktlint で確かめる。崩れは `./gradlew ktlintFormat` で直す。
+
+```sh
+./gradlew ktlintCheck
+```
+
 iOS アプリのビルドは時間がかかるので、PR の前と、ビルドの設定（Gradle・Xcode のプロジェクト・モジュールの構成）を変えたときに流す。
 
 ```sh

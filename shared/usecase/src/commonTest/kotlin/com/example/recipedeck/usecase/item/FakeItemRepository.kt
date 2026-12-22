@@ -50,7 +50,15 @@ class FakeItemRepository : ItemRepository {
                 .filter { it.displayName.value.contains(keyword.value) }
                 .sortedWith(
                     compareBy(
-                        { if (it.displayName == keyword) 0 else if (it.displayName.value.startsWith(keyword.value)) 1 else 2 },
+                        {
+                            if (it.displayName == keyword) {
+                                0
+                            } else if (it.displayName.value.startsWith(keyword.value)) {
+                                1
+                            } else {
+                                2
+                            }
+                        },
                         { it.displayName.value.characterCount() },
                     ),
                 )
