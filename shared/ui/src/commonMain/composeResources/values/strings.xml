@@ -105,6 +105,15 @@
     <string name="recipe_cart_update">カートを更新</string>
     <string name="added_to_shopping_list">買い物リストに追加しました</string>
     <string name="added_to_shopping_list_undo">元に戻す</string>
+    <string name="item_load_failed">品目を読み込めませんでした</string>
+    <string name="item_no_longer_exists">この品目は見つかりません</string>
     <string name="item_create_title">品目を作る</string>
+    <string name="item_rename_title">品目の名前を変える</string>
     <string name="item_editor_already_registered">「%1$s」は登録済みです</string>
+    <string name="item_rename_already_registered">「%1$s」は登録済みです。保存を押すと、1つにまとめるかを確認します</string>
+    <string name="item_rename_affects_all_recipes">この品目を使うすべてのレシピで名前が変わります</string>
+    <string name="item_merge_title">登録済みの「%1$s」にまとめますか？</string>
+    <string name="item_merge_description">この品目を使うすべてのレシピの材料が「%1$s」に変わり、この品目はなくなります。元に戻すことはできません</string>
+    <string name="item_merge">まとめる</string>
+    <string name="item_merge_cancel">まとめない</string>
 </resources>

@@ -23,7 +23,7 @@ class CreateItemViewModel(
     init {
         viewModelScope.launch {
             val displayNames = _uiState.filterIsInstance<CreateItemUiState.Editing>().map { it.editor.displayName }
-            registeredItemFinder.findWhenTyped(displayNames, renamingItemId = null) { match ->
+            registeredItemFinder.registeredItemMatches(displayNames, renamingItemId = null).collect { match ->
                 updateEditor { it.registeredItemFound(match) }
             }
         }

@@ -7,6 +7,8 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.core.okio.OkioSerializer
 import androidx.datastore.core.okio.OkioStorage
 import co.touchlab.kermit.Logger
+import com.example.recipedeck.domain.item.Item
+import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEdit
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
@@ -48,6 +50,9 @@ class DataStoreLeftoverRecipeEditStore(filePath: String) : LeftoverRecipeEditSto
 
     override suspend fun delete(key: LeftoverRecipeEditKey): Boolean =
         update { it.copy(edits = it.edits - key.storedName) }
+
+    override suspend fun replaceItem(replacedItemId: ItemId, newItem: Item): Boolean =
+        update { stored -> stored.copy(edits = stored.edits.mapValues { it.value.withItemReplaced(replacedItemId, newItem) }) }
 
     private suspend fun update(transform: (LeftoverRecipeEdits) -> LeftoverRecipeEdits): Boolean =
         try {

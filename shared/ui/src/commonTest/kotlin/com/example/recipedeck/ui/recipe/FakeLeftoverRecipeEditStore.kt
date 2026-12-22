@@ -1,5 +1,7 @@
 package com.example.recipedeck.ui.recipe
 
+import com.example.recipedeck.domain.item.Item
+import com.example.recipedeck.domain.item.ItemId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,13 @@ class FakeLeftoverRecipeEditStore(vararg initial: Pair<LeftoverRecipeEditKey, Le
         writes++
         if (failsWrites) return false
         edits.update { it - key }
+        return true
+    }
+
+    override suspend fun replaceItem(replacedItemId: ItemId, newItem: Item): Boolean {
+        writes++
+        if (failsWrites) return false
+        edits.update { stored -> stored.mapValues { it.value.withItemReplaced(replacedItemId, newItem) } }
         return true
     }
 }
