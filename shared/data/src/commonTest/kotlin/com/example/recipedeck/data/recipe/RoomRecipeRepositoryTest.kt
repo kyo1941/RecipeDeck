@@ -317,6 +317,26 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    fun すべてのRecipeを材料も含めて読む() = runTestWithRecipeDeckDatabase { database ->
+        saveItems(database)
+        val repository = RoomRecipeRepository(database)
+        val gingerPork = recipe(id = "recipe-1", ingredients = listOf(RecipeIngredient(pork.id, null), RecipeIngredient(onion.id, null)))
+        val withoutIngredients = recipe(id = "recipe-2", name = "白ごはん", status = RecipeStatus.DRAFT)
+        listOf(gingerPork, withoutIngredients).forEach { repository.save(it) }
+
+        assertEquals(setOf(gingerPork, withoutIngredients), repository.findAll().recipesOrFail())
+    }
+
+    @Test
+    fun すべてのRecipeを読むとき1件でも読み戻せなければ失敗を返す() = runTestWithRecipeDeckDatabase { database ->
+        val repository = RoomRecipeRepository(database)
+        repository.save(recipe(id = "recipe-1"))
+        database.recipeDao().saveRecipe("recipe-2", recipeCreatedAt.toEpochMilliseconds(), " ", "ready", null, null)
+
+        assertIs<Outcome.Failure<RecipeRepositoryFailure.Unexpected>>(repository.findAll())
+    }
+
+    @Test
     fun Itemを使うRecipeだけをすべての材料も含めて読む() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)

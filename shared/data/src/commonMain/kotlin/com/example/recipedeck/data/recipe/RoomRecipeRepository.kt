@@ -58,6 +58,9 @@ class RoomRecipeRepository(private val database: RecipeDeckDatabase) : RecipeRep
             }
         }
 
+    override suspend fun findAll(): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure> =
+        outcomeOf(RecipeRepositoryFailure::Unexpected) { readAll() }
+
     override suspend fun findUsingItem(itemId: ItemId): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure> =
         outcomeOf(RecipeRepositoryFailure::Unexpected) {
             database.withReadTransaction {
@@ -70,12 +73,7 @@ class RoomRecipeRepository(private val database: RecipeDeckDatabase) : RecipeRep
             RecipeEntity.TABLE_NAME,
             RecipeIngredientEntity.TABLE_NAME,
             toFailure = RecipeRepositoryFailure::Unexpected,
-        ) {
-            database.withReadTransaction {
-                val ingredientsByRecipeId = dao.findAllIngredients().groupBy { it.recipeId }
-                dao.findAll().map { it.toRecipe(ingredientsByRecipeId[it.id].orEmpty()) }.toImmutableSet()
-            }
-        }
+        ) { readAll() }
 
     override fun observeById(id: RecipeId): Flow<Outcome<Recipe?, RecipeRepositoryFailure>> =
         database.observeOutcomeOf(
@@ -86,6 +84,12 @@ class RoomRecipeRepository(private val database: RecipeDeckDatabase) : RecipeRep
             database.withReadTransaction {
                 dao.findById(id.value)?.toRecipe(dao.findIngredients(id.value))
             }
+        }
+
+    private suspend fun readAll(): ImmutableSet<Recipe> =
+        database.withReadTransaction {
+            val ingredientsByRecipeId = dao.findAllIngredients().groupBy { it.recipeId }
+            dao.findAll().map { it.toRecipe(ingredientsByRecipeId[it.id].orEmpty()) }.toImmutableSet()
         }
 }
 
