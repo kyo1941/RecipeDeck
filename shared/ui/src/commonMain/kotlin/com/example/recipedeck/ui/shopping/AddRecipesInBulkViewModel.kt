@@ -42,30 +42,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-interface AddRecipesInBulkActions {
-    fun retry()
-    fun increaseMultiplier(recipeId: RecipeId)
-    fun decreaseMultiplier(recipeId: RecipeId)
-    fun place(recipeId: RecipeId)
-    fun editChoosableRecipe(recipeId: RecipeId)
-    fun editCartEntry(recipeId: RecipeId)
-    fun retryEditor()
-    fun selectEditorMultiplier(multiplier: Multiplier)
-    fun openCart()
-    fun backToChoosing()
-    fun selectView(view: RecipeCartView)
-    fun retryPreview()
-    fun remove(recipeId: RecipeId)
-    fun undoRemoval()
-    fun discardRemovalUndoIfStill(removed: RemovedRecipeCartEntry)
-    fun requestClose()
-    fun discard()
-    fun keepCart()
-    fun requestShoppingListAddition()
-    fun cancelShoppingListAddition()
-    fun confirmShoppingListAddition()
-}
-
 class AddRecipesInBulkViewModel(
     getRecipeList: GetRecipeListUseCase,
     private val getRecipe: GetRecipeUseCase,
@@ -73,8 +49,7 @@ class AddRecipesInBulkViewModel(
     private val getPlannedShoppingList: GetPlannedShoppingListUseCase,
     itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
-) : ViewModel(),
-    AddRecipesInBulkActions {
+) : ViewModel() {
     private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val previewRetryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val status = MutableStateFlow<AddRecipesInBulkStatus>(AddRecipesInBulkStatus.InProgress(AddRecipesInBulkState()))
@@ -132,15 +107,15 @@ class AddRecipesInBulkViewModel(
         }
     }
 
-    override fun retry() {
+    fun retry() {
         retryRequests.tryEmit(Unit)
     }
 
-    override fun increaseMultiplier(recipeId: RecipeId) = updateState { it.withMultiplierIncreased(recipeId) }
+    fun increaseMultiplier(recipeId: RecipeId) = updateState { it.withMultiplierIncreased(recipeId) }
 
-    override fun decreaseMultiplier(recipeId: RecipeId) = updateState { it.withMultiplierDecreased(recipeId) }
+    fun decreaseMultiplier(recipeId: RecipeId) = updateState { it.withMultiplierDecreased(recipeId) }
 
-    override fun place(recipeId: RecipeId) {
+    fun place(recipeId: RecipeId) {
         val current = when (val currentStatus = status.value) {
             is AddRecipesInBulkStatus.InProgress -> currentStatus.state
             AddRecipesInBulkStatus.Finished -> return
@@ -158,7 +133,7 @@ class AddRecipesInBulkViewModel(
         }
     }
 
-    override fun editChoosableRecipe(recipeId: RecipeId) {
+    fun editChoosableRecipe(recipeId: RecipeId) {
         val current = when (val currentStatus = status.value) {
             is AddRecipesInBulkStatus.InProgress -> currentStatus.state
             AddRecipesInBulkStatus.Finished -> return
@@ -168,9 +143,9 @@ class AddRecipesInBulkViewModel(
         viewModelScope.launch { loadEditor(recipeId) }
     }
 
-    override fun editCartEntry(recipeId: RecipeId) = updateState { it.cartEntryEditingStarted(recipeId) }
+    fun editCartEntry(recipeId: RecipeId) = updateState { it.cartEntryEditingStarted(recipeId) }
 
-    override fun retryEditor() {
+    fun retryEditor() {
         val current = when (val currentStatus = status.value) {
             is AddRecipesInBulkStatus.InProgress -> currentStatus.state
             AddRecipesInBulkStatus.Finished -> return
@@ -181,35 +156,35 @@ class AddRecipesInBulkViewModel(
         viewModelScope.launch { loadEditor(recipeId) }
     }
 
-    override fun selectEditorMultiplier(multiplier: Multiplier) = updateState { it.withEditorMultiplierSelected(multiplier) }
+    fun selectEditorMultiplier(multiplier: Multiplier) = updateState { it.withEditorMultiplierSelected(multiplier) }
 
-    override fun openCart() = updateState { it.cartOpened() }
+    fun openCart() = updateState { it.cartOpened() }
 
-    override fun backToChoosing() = updateState { it.backToChoosingRequested() }
+    fun backToChoosing() = updateState { it.backToChoosingRequested() }
 
-    override fun selectView(view: RecipeCartView) = updateState { it.copy(view = view) }
+    fun selectView(view: RecipeCartView) = updateState { it.copy(view = view) }
 
-    override fun retryPreview() {
+    fun retryPreview() {
         previewRetryRequests.tryEmit(Unit)
     }
 
-    override fun remove(recipeId: RecipeId) = updateState { it.removed(recipeId) }
+    fun remove(recipeId: RecipeId) = updateState { it.removed(recipeId) }
 
-    override fun undoRemoval() = updateState { it.removalUndone() }
+    fun undoRemoval() = updateState { it.removalUndone() }
 
-    override fun discardRemovalUndoIfStill(removed: RemovedRecipeCartEntry) = updateState { it.removalUndoDiscardedIfStill(removed) }
+    fun discardRemovalUndoIfStill(removed: RemovedRecipeCartEntry) = updateState { it.removalUndoDiscardedIfStill(removed) }
 
-    override fun requestClose() = updateStatus { it.closeRequested() }
+    fun requestClose() = updateStatus { it.closeRequested() }
 
-    override fun discard() = updateStatus { it.discardConfirmed() }
+    fun discard() = updateStatus { it.discardConfirmed() }
 
-    override fun keepCart() = updateState { it.discardCancelled() }
+    fun keepCart() = updateState { it.discardCancelled() }
 
-    override fun requestShoppingListAddition() = updateState { it.shoppingListAdditionRequested() }
+    fun requestShoppingListAddition() = updateState { it.shoppingListAdditionRequested() }
 
-    override fun cancelShoppingListAddition() = updateState { it.shoppingListAdditionCancelled() }
+    fun cancelShoppingListAddition() = updateState { it.shoppingListAdditionCancelled() }
 
-    override fun confirmShoppingListAddition() {
+    fun confirmShoppingListAddition() {
         val current = when (val currentStatus = status.value) {
             is AddRecipesInBulkStatus.InProgress -> currentStatus.state
             AddRecipesInBulkStatus.Finished -> return

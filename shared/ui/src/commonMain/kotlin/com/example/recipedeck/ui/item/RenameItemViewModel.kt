@@ -19,12 +19,6 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-interface RenameItemActions : ItemEditorActions {
-    fun retry()
-    fun merge()
-    fun cancelMerge()
-}
-
 class RenameItemViewModel(
     private val itemId: ItemId,
     private val getItem: GetItemUseCase,
@@ -33,7 +27,7 @@ class RenameItemViewModel(
     private val leftoverEdits: LeftoverRecipeEditStore,
     registeredItemFinder: RegisteredItemFinder,
 ) : ViewModel(),
-    RenameItemActions {
+    ItemEditorActions {
     private val _uiState = MutableStateFlow<RenameItemUiState>(RenameItemUiState.Loading)
     val uiState: StateFlow<RenameItemUiState> = _uiState.asStateFlow()
 
@@ -47,7 +41,7 @@ class RenameItemViewModel(
         }
     }
 
-    override fun retry() {
+    fun retry() {
         if (_uiState.value != RenameItemUiState.LoadFailed) return
         _uiState.value = RenameItemUiState.Loading
         viewModelScope.launch { load() }
@@ -77,7 +71,7 @@ class RenameItemViewModel(
         }
     }
 
-    override fun merge() {
+    fun merge() {
         val confirming = _uiState.value as? RenameItemUiState.ConfirmingMerge ?: return
         val saving = confirming.editor.saveRequested() ?: return
         val itemToKeep = confirming.itemToKeep
@@ -98,7 +92,7 @@ class RenameItemViewModel(
         }
     }
 
-    override fun cancelMerge() {
+    fun cancelMerge() {
         val confirming = _uiState.value as? RenameItemUiState.ConfirmingMerge ?: return
         _uiState.value = RenameItemUiState.Editing(confirming.editor)
     }
