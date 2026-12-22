@@ -26,8 +26,7 @@ jobs:
       - name: Run JVM tests and build the Android app
         run: >-
           ./gradlew --continue
-          :shared:domain:jvmTest
-          :shared:usecase:jvmTest
+          jvmTest
           :androidApp:assembleDebug
       - name: Upload test reports
         if: failure()
@@ -50,15 +49,8 @@ jobs:
       - name: Run iOS simulator tests and compile for iOS devices
         run: >-
           ./gradlew --continue
-          :shared:domain:iosSimulatorArm64Test
-          :shared:usecase:iosSimulatorArm64Test
-          :shared:data:iosSimulatorArm64Test
-          :shared:ui:iosSimulatorArm64Test
-          :shared:domain:compileKotlinIosArm64
-          :shared:usecase:compileKotlinIosArm64
-          :shared:data:compileKotlinIosArm64
-          :shared:ui:compileKotlinIosArm64
-          :shared:app:compileKotlinIosArm64
+          iosSimulatorArm64Test
+          compileKotlinIosArm64
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
