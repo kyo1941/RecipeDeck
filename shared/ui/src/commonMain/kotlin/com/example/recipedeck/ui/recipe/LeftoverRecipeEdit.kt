@@ -4,6 +4,8 @@ import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.item.Item
+import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -26,6 +28,12 @@ data class LeftoverRecipeEdit(
     val memo: String,
     val ingredients: List<Ingredient>,
 ) {
+    fun withItemReplaced(replacedItemId: ItemId, newItem: Item): LeftoverRecipeEdit = copy(
+        ingredients = ingredients.map {
+            if (it.selectedItemId == replacedItemId.value) it.copy(name = newItem.displayName.value, selectedItemId = newItem.id.value) else it
+        },
+    )
+
     @Serializable
     data class Ingredient(
         val name: String,
@@ -68,6 +76,7 @@ interface LeftoverRecipeEditStore {
     fun leftoverEdit(key: LeftoverRecipeEditKey): Flow<LeftoverRecipeEdit?>
     suspend fun save(key: LeftoverRecipeEditKey, edit: LeftoverRecipeEdit): Boolean
     suspend fun delete(key: LeftoverRecipeEditKey): Boolean
+    suspend fun replaceItem(replacedItemId: ItemId, newItem: Item): Boolean
 }
 
 class LeftoverRecipeEditKeeper(
