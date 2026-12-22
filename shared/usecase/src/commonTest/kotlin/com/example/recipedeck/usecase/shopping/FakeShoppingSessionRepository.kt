@@ -1,7 +1,6 @@
 package com.example.recipedeck.usecase.shopping
 
 import com.example.recipedeck.domain.Outcome
-import com.example.recipedeck.domain.shopping.SessionState
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionId
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepository
@@ -36,7 +35,7 @@ class FakeShoppingSessionRepository : ShoppingSessionRepository {
 
     override suspend fun findActive(): Outcome<ShoppingSession?, ShoppingSessionRepositoryFailure> {
         findFailure?.let { return Outcome.Failure(it) }
-        return Outcome.Success(savedSessions.lastOrNull { it.state == SessionState.Active })
+        return Outcome.Success(savedSessions.lastOrNull())
     }
 
     override fun observeActive(): Flow<Outcome<ShoppingSession?, ShoppingSessionRepositoryFailure>> =

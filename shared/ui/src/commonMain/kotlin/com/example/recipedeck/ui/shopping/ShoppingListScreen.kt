@@ -1,14 +1,19 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -25,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
@@ -47,6 +53,13 @@ import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
 import com.example.recipedeck.ui.resources.navigation_shopping_list
 import com.example.recipedeck.ui.resources.shopping_list_add_recipe
 import com.example.recipedeck.ui.resources.shopping_list_amount_separator
+import com.example.recipedeck.ui.resources.shopping_list_finish
+import com.example.recipedeck.ui.resources.shopping_list_finish_cancel
+import com.example.recipedeck.ui.resources.shopping_list_finish_confirm
+import com.example.recipedeck.ui.resources.shopping_list_finish_failed
+import com.example.recipedeck.ui.resources.shopping_list_finish_message
+import com.example.recipedeck.ui.resources.shopping_list_finish_title
+import com.example.recipedeck.ui.resources.shopping_list_finish_unpurchased_items
 import com.example.recipedeck.ui.resources.shopping_list_load_failed
 import com.example.recipedeck.ui.resources.shopping_list_manual_addition
 import com.example.recipedeck.ui.resources.shopping_list_no_active_session
@@ -66,6 +79,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
         onDispose {
             viewModel.interruptPurchaseSaveFailureNotice()
             viewModel.discardUndoTarget()
+            viewModel.discardFinishFailure()
         }
     }
 
@@ -79,6 +93,10 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
         onPurchaseSaveFailureNoticeFinished = viewModel::finishPurchaseSaveFailureNotice,
         onUndoAddition = viewModel::undoAddition,
         onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
+        onFinishRequest = viewModel::requestFinish,
+        onFinishCancel = viewModel::cancelFinish,
+        onFinishConfirm = viewModel::confirmFinish,
+        onFinishFailureNoticeFinished = viewModel::discardFinishFailure,
         modifier = modifier,
     )
 }
@@ -94,6 +112,10 @@ fun ShoppingListScreen(
     onPurchaseSaveFailureNoticeFinished: () -> Unit,
     onUndoAddition: () -> Unit,
     onUndoTargetDiscardIfStill: (UndoableRecipeAddition.FromShoppingList) -> Unit,
+    onFinishRequest: () -> Unit,
+    onFinishCancel: () -> Unit,
+    onFinishConfirm: () -> Unit,
+    onFinishFailureNoticeFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -112,6 +134,13 @@ fun ShoppingListScreen(
             SnackbarResult.Dismissed -> onUndoTargetDiscardIfStill(undoTarget)
         }
     }
+    val finishFailedMessage = stringResource(Res.string.shopping_list_finish_failed)
+    val showsFinishFailure = uiState is ShoppingListUiState.Shown && uiState.finishStatus == FinishShoppingStatus.FAILED
+    LaunchedEffect(showsFinishFailure) {
+        if (!showsFinishFailure) return@LaunchedEffect
+        snackbarHostState.showSnackbar(finishFailedMessage, duration = SnackbarDuration.Long)
+        onFinishFailureNoticeFinished()
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -120,6 +149,15 @@ fun ShoppingListScreen(
                 title = { Text(stringResource(Res.string.navigation_shopping_list)) },
                 actions = { TextButton(onClick = onAddRecipeClick) { Text(stringResource(Res.string.shopping_list_add_recipe)) } },
             )
+        },
+        bottomBar = {
+            if (uiState is ShoppingListUiState.Shown) {
+                OutlinedButton(
+                    onClick = onFinishRequest,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    enabled = uiState.finishStatus != FinishShoppingStatus.FINISHING,
+                ) { Text(stringResource(Res.string.shopping_list_finish)) }
+            }
         },
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
@@ -130,6 +168,32 @@ fun ShoppingListScreen(
             ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, contentModifier)
         }
     }
+
+    if (uiState is ShoppingListUiState.Shown && uiState.finishStatus == FinishShoppingStatus.CONFIRMING) {
+        FinishShoppingConfirmationDialog(uiState.hasUnpurchasedItems, onFinishCancel, onFinishConfirm)
+    }
+}
+
+@Composable
+private fun FinishShoppingConfirmationDialog(hasUnpurchasedItems: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(Res.string.shopping_list_finish_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.shopping_list_finish_message), color = MaterialTheme.colorScheme.onSurface)
+                if (hasUnpurchasedItems) {
+                    Text(
+                        stringResource(Res.string.shopping_list_finish_unpurchased_items),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.shopping_list_finish_confirm)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.shopping_list_finish_cancel)) } },
+    )
 }
 
 @Composable
@@ -233,7 +297,7 @@ private val previewItems = persistentListOf(
 private fun ShoppingListScreenListedPreview() {
     ScreenPreview {
         ShoppingListScreen(
-            uiState = ShoppingListUiState.Shown(previewItems),
+            uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.NOT_REQUESTED),
             showsPurchaseSaveFailure = false,
             undoTarget = null,
             onRetry = {},
@@ -242,6 +306,32 @@ private fun ShoppingListScreenListedPreview() {
             onPurchaseSaveFailureNoticeFinished = {},
             onUndoAddition = {},
             onUndoTargetDiscardIfStill = {},
+            onFinishRequest = {},
+            onFinishCancel = {},
+            onFinishConfirm = {},
+            onFinishFailureNoticeFinished = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun ShoppingListScreenConfirmingFinishPreview() {
+    ScreenPreview {
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.CONFIRMING),
+            showsPurchaseSaveFailure = false,
+            undoTarget = null,
+            onRetry = {},
+            onAddRecipeClick = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+            onUndoAddition = {},
+            onUndoTargetDiscardIfStill = {},
+            onFinishRequest = {},
+            onFinishCancel = {},
+            onFinishConfirm = {},
+            onFinishFailureNoticeFinished = {},
         )
     }
 }
@@ -251,7 +341,7 @@ private fun ShoppingListScreenListedPreview() {
 private fun ShoppingListScreenNoItemsPreview() {
     ScreenPreview {
         ShoppingListScreen(
-            uiState = ShoppingListUiState.Shown(persistentListOf()),
+            uiState = ShoppingListUiState.Shown(persistentListOf(), FinishShoppingStatus.NOT_REQUESTED),
             showsPurchaseSaveFailure = false,
             undoTarget = null,
             onRetry = {},
@@ -260,6 +350,10 @@ private fun ShoppingListScreenNoItemsPreview() {
             onPurchaseSaveFailureNoticeFinished = {},
             onUndoAddition = {},
             onUndoTargetDiscardIfStill = {},
+            onFinishRequest = {},
+            onFinishCancel = {},
+            onFinishConfirm = {},
+            onFinishFailureNoticeFinished = {},
         )
     }
 }
@@ -278,6 +372,10 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
             onPurchaseSaveFailureNoticeFinished = {},
             onUndoAddition = {},
             onUndoTargetDiscardIfStill = {},
+            onFinishRequest = {},
+            onFinishCancel = {},
+            onFinishConfirm = {},
+            onFinishFailureNoticeFinished = {},
         )
     }
 }
@@ -296,6 +394,10 @@ private fun ShoppingListScreenLoadFailedPreview() {
             onPurchaseSaveFailureNoticeFinished = {},
             onUndoAddition = {},
             onUndoTargetDiscardIfStill = {},
+            onFinishRequest = {},
+            onFinishCancel = {},
+            onFinishConfirm = {},
+            onFinishFailureNoticeFinished = {},
         )
     }
 }

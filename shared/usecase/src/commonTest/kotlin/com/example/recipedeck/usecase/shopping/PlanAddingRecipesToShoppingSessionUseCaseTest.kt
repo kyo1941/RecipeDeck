@@ -8,7 +8,6 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
-import com.example.recipedeck.domain.shopping.SessionState
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.FakeItemRepository
@@ -63,7 +62,6 @@ class PlanAddingRecipesToShoppingSessionUseCaseTest {
         val result = planAddingRecipesToShoppingSession(listOf(addition()))
 
         val planned = assertIs<PlanAddingRecipesToShoppingSessionResult.Planned>(result)
-        assertEquals(SessionState.Active, planned.session.state)
         assertEquals(now, planned.session.createdAt)
         assertEquals(planned.session.recipes.map { it.id }, planned.sessionRecipeIds)
         assertEquals(emptyList(), shoppingSessionRepository.savedSessions)

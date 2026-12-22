@@ -17,10 +17,10 @@ fun AddRecipesToShoppingSessionUseCase(
     shoppingSessionRepository: ShoppingSessionRepository,
 ): AddRecipesToShoppingSessionUseCase = object : AddRecipesToShoppingSessionUseCase {
     override suspend fun invoke(additions: List<RecipeAdditionInput>): AddRecipesToShoppingSessionResult {
-        if (additions.isEmpty()) return AddRecipesToShoppingSessionResult.Added(persistentListOf(), persistentListOf())
-
         val planned = when (val result = planAddingRecipesToShoppingSession(additions)) {
             is PlanAddingRecipesToShoppingSessionResult.Planned -> result
+            PlanAddingRecipesToShoppingSessionResult.NoRecipesToAdd ->
+                return AddRecipesToShoppingSessionResult.Added(persistentListOf(), persistentListOf())
             is PlanAddingRecipesToShoppingSessionResult.RecipeIsDraft -> return AddRecipesToShoppingSessionResult.RecipeIsDraft(result.additionIndex)
             is PlanAddingRecipesToShoppingSessionResult.RecipeNoLongerExists ->
                 return AddRecipesToShoppingSessionResult.RecipeNoLongerExists(result.additionIndex)

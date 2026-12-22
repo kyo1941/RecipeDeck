@@ -10,6 +10,7 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
@@ -45,11 +46,18 @@ class MergeItemsUseCaseTest {
         ingredients = persistentListOf(RecipeIngredient(item.id, null)),
     )
 
-    private fun sessionWith(item: Item) = ShoppingSession.create(Instant.parse("2026-10-04T10:00:00Z")).withAddedRecipe(
-        sourceRecipeId = RecipeId("recipe-1"),
-        recipeName = notBlankStringOrFail("味噌汁"),
-        multiplier = assertNotNull(Multiplier.of(1)),
-        ingredients = listOf(AddedRecipeIngredient(item.displayName, item.id, amount = null, isExcluded = false)),
+    private fun sessionWith(item: Item) = assertNotNull(
+        ShoppingSession.createWithRecipes(
+            Instant.parse("2026-10-04T10:00:00Z"),
+            listOf(
+                AddedRecipe(
+                    sourceRecipeId = RecipeId("recipe-1"),
+                    recipeName = notBlankStringOrFail("味噌汁"),
+                    multiplier = assertNotNull(Multiplier.of(1)),
+                    ingredients = listOf(AddedRecipeIngredient(item.displayName, item.id, amount = null, isExcluded = false)),
+                ),
+            ),
+        ),
     ).session
 
     @Test

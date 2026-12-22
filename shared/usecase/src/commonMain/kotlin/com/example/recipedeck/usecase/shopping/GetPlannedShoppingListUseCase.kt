@@ -18,6 +18,7 @@ fun GetPlannedShoppingListUseCase(
     override suspend fun invoke(additions: List<RecipeAdditionInput>): GetPlannedShoppingListResult {
         val planned = when (val result = planAddingRecipesToShoppingSession(additions)) {
             is PlanAddingRecipesToShoppingSessionResult.Planned -> result
+            PlanAddingRecipesToShoppingSessionResult.NoRecipesToAdd -> return GetPlannedShoppingListResult.NoRecipesToAdd
             is PlanAddingRecipesToShoppingSessionResult.RecipeIsDraft -> return GetPlannedShoppingListResult.RecipeIsDraft(result.additionIndex)
             is PlanAddingRecipesToShoppingSessionResult.RecipeNoLongerExists ->
                 return GetPlannedShoppingListResult.RecipeNoLongerExists(result.additionIndex)
@@ -47,6 +48,7 @@ sealed interface GetPlannedShoppingListResult {
         val items: ImmutableList<ShoppingListItem>,
         val sessionRecipeIds: ImmutableList<SessionRecipeId>,
     ) : GetPlannedShoppingListResult
+    data object NoRecipesToAdd : GetPlannedShoppingListResult
     data class RecipeIsDraft(val additionIndex: Int) : GetPlannedShoppingListResult
     data class RecipeNoLongerExists(val additionIndex: Int) : GetPlannedShoppingListResult
     data class SelectedItemNoLongerExists(val additionIndex: Int) : GetPlannedShoppingListResult
