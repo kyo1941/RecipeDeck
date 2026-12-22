@@ -105,4 +105,6 @@
     <string name="recipe_cart_update">カートを更新</string>
     <string name="added_to_shopping_list">買い物リストに追加しました</string>
     <string name="added_to_shopping_list_undo">元に戻す</string>
+    <string name="item_create_title">品目を作る</string>
+    <string name="item_editor_already_registered">「%1$s」は登録済みです</string>
 </resources>
