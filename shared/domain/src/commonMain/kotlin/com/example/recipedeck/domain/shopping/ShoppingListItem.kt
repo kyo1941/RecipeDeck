@@ -2,7 +2,6 @@ package com.example.recipedeck.domain.shopping
 
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
-import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.ItemId
 import kotlinx.collections.immutable.ImmutableList
 
@@ -27,7 +26,6 @@ sealed interface ShoppingListItemSource {
         override val id: ShoppingListItemSourceId,
         val sessionRecipeId: SessionRecipeId,
         val recipeName: NotBlankString,
-        val multiplier: Multiplier,
         val amount: Amount?,
         val isExcluded: Boolean,
         override val isPurchased: Boolean,

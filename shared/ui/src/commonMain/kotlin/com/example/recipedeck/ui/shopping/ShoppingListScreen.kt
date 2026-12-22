@@ -35,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
-import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.shopping.SessionItemId
@@ -46,7 +45,6 @@ import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
-import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
 import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
@@ -65,7 +63,6 @@ import com.example.recipedeck.ui.resources.shopping_list_manual_addition
 import com.example.recipedeck.ui.resources.shopping_list_no_active_session
 import com.example.recipedeck.ui.resources.shopping_list_no_items
 import com.example.recipedeck.ui.resources.shopping_list_purchase_save_failed
-import com.example.recipedeck.ui.resources.shopping_list_times_multiplier
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
@@ -243,7 +240,6 @@ internal fun combinedAmountText(combinedAmount: CombinedAmount): String {
 private fun sourceText(source: ShoppingListItemSource): String = when (source) {
     is ShoppingListItemSource.FromRecipe -> listOfNotNull(
         source.recipeName.value,
-        stringResource(Res.string.shopping_list_times_multiplier, source.multiplier.text()),
         source.amount?.let { amountText(it) },
     ).joinToString(" ")
     is ShoppingListItemSource.Manual -> listOfNotNull(
@@ -257,7 +253,6 @@ private fun previewRecipeSource(id: String, recipeName: String, amount: Amount?)
         id = ShoppingListItemSourceId(id),
         sessionRecipeId = SessionRecipeId("session-recipe-$recipeName"),
         recipeName = checkNotNull(NotBlankString.of(recipeName)) { "空白でない名前を渡している" },
-        multiplier = checkNotNull(Multiplier.of(1)) { "1 は倍率になる" },
         amount = amount,
         isExcluded = false,
         isPurchased = false,

@@ -3,7 +3,6 @@ package com.example.recipedeck.ui.shopping
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
-import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.recipe.RecipeId
@@ -111,7 +110,6 @@ class ShoppingListViewModelTest {
             id = ShoppingListItemSourceId(id),
             sessionRecipeId = SessionRecipeId("mapo-tofu"),
             recipeName = NotBlankString.of("麻婆豆腐") ?: fail("Recipe 名が空白になっている"),
-            multiplier = Multiplier.of(1) ?: fail("1 が倍率にならない"),
             amount = amount,
             isExcluded = isExcluded,
             isPurchased = isPurchased,

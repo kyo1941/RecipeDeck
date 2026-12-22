@@ -100,7 +100,6 @@ data class ShoppingSession private constructor(
                         id = ingredient.id,
                         sessionRecipeId = recipe.id,
                         recipeName = recipe.recipeName,
-                        multiplier = recipe.multiplier,
                         amount = ingredient.amount,
                         isExcluded = ingredient.isExcluded,
                         isPurchased = ingredient.id in purchasedSourceIds,
