@@ -33,6 +33,8 @@ val allowedModuleDependencies = mapOf(
     ":shared:domain" to emptySet(),
 )
 
+val dependencyScopes = listOf("api", "implementation", "compileOnly", "runtimeOnly")
+
 abstract class CheckModuleDependencies : DefaultTask() {
     @get:Input
     abstract val module: Property<String>
@@ -70,11 +72,13 @@ subprojects {
         module = modulePath
         allowedDependencies = allowedModuleDependencies[modulePath]
         declaredDependencies = provider {
+            // Kotlin のプラグインは、内部で使う configuration に間接の依存も書き足し、属性では見分けられないため、
+            // すべての configuration は調べない。
             moduleConfigurations
+                .filter { configuration -> dependencyScopes.any { configuration.name.endsWith(it, ignoreCase = true) } }
                 .flatMap { configuration ->
                     configuration.dependencies.withType<ProjectDependency>().map { it.path to configuration.name }
                 }
-                .filter { (dependency, _) -> dependency != modulePath }
                 .groupBy({ it.first }, { it.second })
                 .mapValues { (_, configurations) -> configurations.toSet() }
         }
