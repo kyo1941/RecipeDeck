@@ -16,8 +16,6 @@ PR を作るときは、[docs/pull-requests.md](docs/pull-requests.md) の目安
 
 ## 確認コマンド
 
-次のコマンドは、PR を出したときと `main` に入ったときに、CI（`.github/workflows/gradle-checks.yml`）でも流れる。
-
 ```sh
 ./gradlew :shared:domain:jvmTest :shared:domain:iosSimulatorArm64Test
 ./gradlew :shared:usecase:jvmTest :shared:usecase:iosSimulatorArm64Test
@@ -39,8 +37,7 @@ Android の端末テストはエミュレータか実機が要るので、PR の
 ./gradlew :shared:data:connectedAndroidDeviceTest
 ```
 
-CI で流れないコマンド（iOS アプリのビルドと Android の端末テスト）は、PR を作る前に手元で流す。
-CI で流れるコマンドを足したり外したりするときは、この節と CI を一緒に直す。
+PR を作る前に、この節のコマンドをすべて流す。 
 画面を変えた PR には、変更で影響を受ける状態を、両 OS のスクリーンショットと動画で貼る。
 
 - 影響を受ける状態は、変えた UiState のケースとそこに至る ViewModel の流れ、変えた Composable・テーマとそれを使う画面、Composable の中だけの状態から決め、どれを選んだかを PR に書く。どれにも当たらない状態や画面は撮らない
