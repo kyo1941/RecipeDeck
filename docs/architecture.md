@@ -605,7 +605,7 @@ UseCase は次のように分けた。
 
 - `FindRegisteredItemUseCase`：打った表示名と完全に一致する登録済みの Item を返す。入力中に知らせるために使う。前後の空白を除いて比べる規則を UI に持たせないため、部分一致の `SearchItemsUseCase` の結果を UI で比べる形は採らない。rename では、名前を変える Item 自身を除く。入力中に知らせても、保存までに同じ名前の Item ができうるので、作成と rename の UseCase は保存のときに確かめ直して `AlreadyExists` を返す
 - `MergeItemsUseCase`：なくす Item（`mergedItemId`）と残す Item（`remainingItemId`）を受け取って1つにする。確認を取るのは UI で、rename の UseCase は `AlreadyExists` を返すだけにして、自分では統合しない。確認を通ったことが、別の操作を呼ぶことで表れるようにするためである
-- rename の結果（`RenameItemResult.Renamed`）は、変えた後の Item を持たない。一覧が Item を監視していて、画面は使わないためである
+- rename の結果（`RenameItemResult.Renamed`）は、変えた後の Item を持つ。残った編集（「UI の方針」）の材料が持つ表示名を、前後の空白を除いて保存した表示名にそろえるためである
 
 Session の品目のつながりの付け替えは `ShoppingSession.withItemLinkReplaced` に置く。Item へのつながりと表示名の組が同じ品目は1件という規則（「集約と不変条件」）を、付け替えで破らないためである。同じ表示名の品目が両方の Item につながっているときは、付け替えずに、なくなった Item へのつながりを残す。Session の表示は Item に依存しないので困らず、品目を1つにまとめると、内訳や手動追加まで変わるためである。
 

@@ -28,8 +28,9 @@ fun RenameItemUseCase(
             is Outcome.Failure -> return found.error.toRenameItemResult()
         }
 
-        return when (val saved = itemRepository.save(item.copy(displayName = newDisplayName))) {
-            is Outcome.Success -> RenameItemResult.Renamed
+        val renamedItem = item.copy(displayName = newDisplayName)
+        return when (val saved = itemRepository.save(renamedItem)) {
+            is Outcome.Success -> RenameItemResult.Renamed(renamedItem)
             is Outcome.Failure -> saved.error.toRenameItemResult()
         }
     }
@@ -40,7 +41,7 @@ fun RenameItemUseCase(
 }
 
 sealed interface RenameItemResult {
-    data object Renamed : RenameItemResult
+    data class Renamed(val renamedItem: Item) : RenameItemResult
     data object DisplayNameRequired : RenameItemResult
     data class AlreadyExists(val existingItem: Item) : RenameItemResult
     data object ItemNoLongerExists : RenameItemResult
