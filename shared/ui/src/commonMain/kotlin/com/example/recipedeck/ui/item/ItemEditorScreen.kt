@@ -84,11 +84,25 @@ fun RenameItemScreenHolder(viewModel: RenameItemViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == RenameItemUiState.Closed) onClosed()
     }
-    RenameItemScreen(uiState, actions = viewModel, modifier = modifier)
+    RenameItemScreen(
+        uiState = uiState,
+        actions = viewModel,
+        onRetry = viewModel::retry,
+        onMerge = viewModel::merge,
+        onMergeCancel = viewModel::cancelMerge,
+        modifier = modifier,
+    )
 }
 
 @Composable
-fun RenameItemScreen(uiState: RenameItemUiState, actions: RenameItemActions, modifier: Modifier = Modifier) {
+fun RenameItemScreen(
+    uiState: RenameItemUiState,
+    actions: ItemEditorActions,
+    onRetry: () -> Unit,
+    onMerge: () -> Unit,
+    onMergeCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val title = stringResource(Res.string.item_rename_title)
 
     when (uiState) {
@@ -96,7 +110,7 @@ fun RenameItemScreen(uiState: RenameItemUiState, actions: RenameItemActions, mod
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         RenameItemUiState.LoadFailed -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
-            LoadFailedContent(stringResource(Res.string.item_load_failed), actions::retry, contentModifier)
+            LoadFailedContent(stringResource(Res.string.item_load_failed), onRetry, contentModifier)
         }
         RenameItemUiState.NoLongerExists -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { Text(stringResource(Res.string.item_no_longer_exists)) }
@@ -104,7 +118,7 @@ fun RenameItemScreen(uiState: RenameItemUiState, actions: RenameItemActions, mod
         is RenameItemUiState.Editing -> RenameItemContent(title, uiState.editor, actions, modifier)
         is RenameItemUiState.ConfirmingMerge -> {
             RenameItemContent(title, uiState.editor, actions, modifier)
-            MergeConfirmation(uiState.itemToKeep, onMerge = actions::merge, onCancel = actions::cancelMerge)
+            MergeConfirmation(uiState.itemToKeep, onMerge = onMerge, onCancel = onMergeCancel)
         }
     }
 }
@@ -207,15 +221,12 @@ private fun ItemEditorFrame(
     ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
-private object NoRenameItemActions : RenameItemActions {
+private object PreviewItemEditorActions : ItemEditorActions {
     override fun changeDisplayName(displayName: String) = Unit
     override fun save() = Unit
     override fun requestClose() = Unit
     override fun discard() = Unit
     override fun keepEditing() = Unit
-    override fun retry() = Unit
-    override fun merge() = Unit
-    override fun cancelMerge() = Unit
 }
 
 private val previewItem = NotBlankString.of("玉ねぎ")?.let { Item(ItemId("item-1"), it) }
@@ -230,14 +241,14 @@ private fun ItemEditorUiState.typedRegisteredName(): ItemEditorUiState {
 @Preview
 @Composable
 private fun CreateItemScreenPreview() {
-    ScreenPreview { CreateItemScreen(CreateItemUiState.Editing(ItemEditorUiState.startingWith("")), NoRenameItemActions) }
+    ScreenPreview { CreateItemScreen(CreateItemUiState.Editing(ItemEditorUiState.startingWith("")), PreviewItemEditorActions) }
 }
 
 @Preview
 @Composable
 private fun CreateItemScreenAlreadyRegisteredPreview() {
     ScreenPreview {
-        CreateItemScreen(CreateItemUiState.Editing(ItemEditorUiState.startingWith("").typedRegisteredName()), NoRenameItemActions)
+        CreateItemScreen(CreateItemUiState.Editing(ItemEditorUiState.startingWith("").typedRegisteredName()), PreviewItemEditorActions)
     }
 }
 
@@ -245,7 +256,7 @@ private fun CreateItemScreenAlreadyRegisteredPreview() {
 @Composable
 private fun CreateItemScreenDisplayNameRequiredPreview() {
     ScreenPreview {
-        CreateItemScreen(CreateItemUiState.Editing(ItemEditorUiState.startingWith("").displayNameRequired()), NoRenameItemActions)
+        CreateItemScreen(CreateItemUiState.Editing(ItemEditorUiState.startingWith("").displayNameRequired()), PreviewItemEditorActions)
     }
 }
 
@@ -287,5 +298,5 @@ private fun RenameItemScreenNoLongerExistsPreview() {
 
 @Composable
 private fun RenameItemScreenPreview(uiState: RenameItemUiState) {
-    ScreenPreview { RenameItemScreen(uiState, NoRenameItemActions) }
+    ScreenPreview { RenameItemScreen(uiState, PreviewItemEditorActions, onRetry = {}, onMerge = {}, onMergeCancel = {}) }
 }
