@@ -2,15 +2,14 @@ package com.example.recipedeck.usecase.shopping
 
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.Outcome
-import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepository
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
-import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeRepository
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingSession
@@ -63,13 +62,14 @@ fun PlanAddingRecipesToShoppingSessionUseCase(
         }
 
         val matchedExistingItems = mutableSetOf<Item>()
-        val recipeAdditions = mutableListOf<RecipeAddition>()
+        val addedRecipes = mutableListOf<AddedRecipe>()
         for ((additionIndex, addition) in additions.withIndex()) {
             val linked = linkIngredientsToItems(addition.ingredients, existingItemsById, existingItemsByDisplayName)
             if (linked.missingSelectedIndexes.isNotEmpty()) {
                 return PlanAddingRecipesToShoppingSessionResult.SelectedItemNoLongerExists(additionIndex, linked.missingSelectedIndexes.toImmutableList())
             }
-            recipeAdditions += RecipeAddition(recipes[additionIndex], addition.multiplier, linked.ingredients.toImmutableList())
+            val recipe = recipes[additionIndex]
+            addedRecipes += AddedRecipe(recipe.id, recipe.name, addition.multiplier, linked.ingredients)
             matchedExistingItems += linked.matchedExistingItems
         }
 
@@ -77,16 +77,14 @@ fun PlanAddingRecipesToShoppingSessionUseCase(
             is Outcome.Success -> found.value
             is Outcome.Failure -> return found.error.toPlanAddingRecipesToShoppingSessionResult()
         }
-        val firstAdded = recipeAdditions.first().let { first ->
-            session?.withAddedRecipe(first.recipe.id, first.recipe.name, first.multiplier, first.ingredients)
-                ?: ShoppingSession.createWithRecipe(clock.now(), first.recipe.id, first.recipe.name, first.multiplier, first.ingredients)
-        }
-        val added = recipeAdditions.drop(1).runningFold(firstAdded) { previous, addition ->
-            previous.session.withAddedRecipe(addition.recipe.id, addition.recipe.name, addition.multiplier, addition.ingredients)
+        val added = if (session == null) {
+            ShoppingSession.createWithRecipes(clock.now(), addedRecipes) ?: return PlanAddingRecipesToShoppingSessionResult.NoRecipesToAdd
+        } else {
+            session.withAddedRecipes(addedRecipes)
         }
         return PlanAddingRecipesToShoppingSessionResult.Planned(
-            session = added.last().session,
-            sessionRecipeIds = added.map { it.sessionRecipeId }.toImmutableList(),
+            session = added.session,
+            sessionRecipeIds = added.sessionRecipeIds,
             matchedExistingItems = matchedExistingItems.toImmutableList(),
         )
     }
@@ -137,12 +135,6 @@ private fun linkIngredientsToItems(
     }
     return IngredientsLinkedToItems(addedIngredients, missingSelectedIndexes, matchedExistingItems)
 }
-
-private data class RecipeAddition(
-    val recipe: Recipe,
-    val multiplier: Multiplier,
-    val ingredients: ImmutableList<AddedRecipeIngredient>,
-)
 
 sealed interface PlanAddingRecipesToShoppingSessionResult {
     data class Planned(

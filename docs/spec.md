@@ -136,7 +136,7 @@ Recipe や ShoppingSession に所属しない、**買い物対象の同一性**�
 - 進行中の Session は最大1件。どう保証するかは [architecture.md](architecture.md#集約と不変条件) に書く
 - 買い物を終える操作は1つだけで、完了と破棄を分けない。終えたら、Session と購入の記録をまとめて削除し、履歴は残さない
 - 未購入の品目が残っていても、買い物を終えられる
-- Recipe も手動追加もない空の Session は認めない。Session だけを先に作る操作は設けず、Session は最初の Recipe と一緒に作る
+- Recipe も手動追加もない空の Session は認めない。Session だけを先に作る操作は設けず、Session は追加する Recipe と一緒に作る
 - Session 内のデータは、Recipe や Item から独立したスナップショットとする。Session の外での操作（Item の表示名変更（rename）など）は、Session に反映しない。反映させたい場合は、通知やユーザーの選択を通す操作を別に設ける
 - Session が持つ Item の ID は、Item の画面への移動など、利便性のためのつながりとして持つ。Session の表示や中身は Item に依存しない
 - 作成日時を保持する。作成日時は Session 作成時のタイムスタンプとする

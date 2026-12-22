@@ -2,6 +2,7 @@ package com.example.recipedeck.usecase.shopping
 
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.SessionItemId
@@ -12,6 +13,7 @@ import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.time.Instant
 
 class MarkShoppingListItemPurchasedUseCaseTest {
@@ -25,18 +27,24 @@ class MarkShoppingListItemPurchasedUseCaseTest {
         AddedRecipeIngredient(displayName, itemId = null, amount = null, isExcluded = isExcluded)
 
     private fun ShoppingSession.withAddedRecipe(recipeName: String, vararg ingredients: AddedRecipeIngredient) =
-        withAddedRecipe(RecipeId("recipe-$recipeName"), notBlankStringOrFail(recipeName), multiplierOrFail(1), ingredients.toList()).session
+        withAddedRecipes(listOf(AddedRecipe(RecipeId("recipe-$recipeName"), notBlankStringOrFail(recipeName), multiplierOrFail(1), ingredients.toList()))).session
 
     private fun savedSession(
         vararg ingredients: AddedRecipeIngredient,
         build: ShoppingSession.() -> ShoppingSession = { this },
     ): ShoppingSession =
-        ShoppingSession.createWithRecipe(
-            Instant.parse("2026-10-14T10:00:00Z"),
-            RecipeId("recipe-麻婆豆腐"),
-            notBlankStringOrFail("麻婆豆腐"),
-            multiplierOrFail(1),
-            ingredients.toList(),
+        assertNotNull(
+            ShoppingSession.createWithRecipes(
+                Instant.parse("2026-10-14T10:00:00Z"),
+                listOf(
+                    AddedRecipe(
+                        RecipeId("recipe-麻婆豆腐"),
+                        notBlankStringOrFail("麻婆豆腐"),
+                        multiplierOrFail(1),
+                        ingredients.toList(),
+                    ),
+                ),
+            ),
         ).session.build().also { shoppingSessionRepository.savedSessions += it }
 
     private fun ShoppingSession.itemIdOf(displayName: NotBlankString): SessionItemId = items.single { it.displayName == displayName }.id

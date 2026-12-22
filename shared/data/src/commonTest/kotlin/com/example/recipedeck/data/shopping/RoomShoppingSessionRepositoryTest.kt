@@ -15,6 +15,7 @@ import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.ManualAddition
 import com.example.recipedeck.domain.shopping.SessionItemId
@@ -50,27 +51,43 @@ class RoomShoppingSessionRepositoryTest {
     )
     private val friedRiceIngredients = listOf(added("長ネギ", greenOnionId, amountOrFail(10, 1, QuantityNotation.DECIMAL, AmountUnit.GRAM)))
 
-    private fun sessionWithMapoTofu() = ShoppingSession.createWithRecipe(
-        createdAt,
-        RecipeId("recipe-mapo-tofu"),
-        notBlankStringOrFail("麻婆豆腐"),
-        assertNotNull(Multiplier.of(2)),
-        mapoTofuIngredients,
+    private fun sessionWithMapoTofu() = assertNotNull(
+        ShoppingSession.createWithRecipes(
+            createdAt,
+            listOf(
+                AddedRecipe(
+                    RecipeId("recipe-mapo-tofu"),
+                    notBlankStringOrFail("麻婆豆腐"),
+                    assertNotNull(Multiplier.of(2)),
+                    mapoTofuIngredients,
+                ),
+            ),
+        ),
     ).session
 
-    private fun sessionWithFriedRice() = ShoppingSession.createWithRecipe(
-        createdAt,
-        RecipeId("recipe-fried-rice"),
-        notBlankStringOrFail("炒飯"),
-        assertNotNull(Multiplier.of(1, 2)),
-        friedRiceIngredients,
+    private fun sessionWithFriedRice() = assertNotNull(
+        ShoppingSession.createWithRecipes(
+            createdAt,
+            listOf(
+                AddedRecipe(
+                    RecipeId("recipe-fried-rice"),
+                    notBlankStringOrFail("炒飯"),
+                    assertNotNull(Multiplier.of(1, 2)),
+                    friedRiceIngredients,
+                ),
+            ),
+        ),
     ).session
 
-    private fun ShoppingSession.withAddedFriedRice() = withAddedRecipe(
-        RecipeId("recipe-fried-rice"),
-        notBlankStringOrFail("炒飯"),
-        assertNotNull(Multiplier.of(1, 2)),
-        friedRiceIngredients,
+    private fun ShoppingSession.withAddedFriedRice() = withAddedRecipes(
+        listOf(
+            AddedRecipe(
+                RecipeId("recipe-fried-rice"),
+                notBlankStringOrFail("炒飯"),
+                assertNotNull(Multiplier.of(1, 2)),
+                friedRiceIngredients,
+            ),
+        ),
     ).session
 
     @Test

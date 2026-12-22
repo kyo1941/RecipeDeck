@@ -1,9 +1,6 @@
 package com.example.recipedeck.domain.shopping
 
-import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.StoredAggregateRestoration
-import com.example.recipedeck.domain.amount.Multiplier
-import com.example.recipedeck.domain.recipe.RecipeId
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -17,39 +14,36 @@ data class ShoppingSession private constructor(
     val items: ImmutableList<SessionItem>,
 ) {
     /** Session は Item から独立したスナップショットなので、同じ品目かどうかを、Session が持つ表示名と Item へのつながりの組だけで決める。 */
-    fun withAddedRecipe(
-        sourceRecipeId: RecipeId,
-        recipeName: NotBlankString,
-        multiplier: Multiplier,
-        ingredients: List<AddedRecipeIngredient>,
-    ): RecipeAdded {
+    fun withAddedRecipes(addedRecipes: List<AddedRecipe>): RecipesAdded {
         val sessionItems = items.associateByTo(mutableMapOf()) { it.displayName to it.itemId }
-        val recipeIngredients = ingredients.map { ingredient ->
-            val sessionItem = sessionItems.getOrPut(ingredient.displayName to ingredient.itemId) {
-                SessionItem(SessionItemId.generate(), ingredient.displayName, ingredient.itemId, manualAddition = null)
+        val sessionRecipes = addedRecipes.map { addedRecipe ->
+            val recipeIngredients = addedRecipe.ingredients.map { ingredient ->
+                val sessionItem = sessionItems.getOrPut(ingredient.displayName to ingredient.itemId) {
+                    SessionItem(SessionItemId.generate(), ingredient.displayName, ingredient.itemId, manualAddition = null)
+                }
+                SessionRecipeIngredient(
+                    id = ShoppingListItemSourceId.generate(),
+                    sessionItemId = sessionItem.id,
+                    amount = ingredient.amount,
+                    isExcluded = ingredient.isExcluded,
+                )
             }
-            SessionRecipeIngredient(
-                id = ShoppingListItemSourceId.generate(),
-                sessionItemId = sessionItem.id,
-                amount = ingredient.amount,
-                isExcluded = ingredient.isExcluded,
+            SessionRecipe(
+                id = SessionRecipeId.generate(),
+                sourceRecipeId = addedRecipe.sourceRecipeId,
+                recipeName = addedRecipe.recipeName,
+                multiplier = addedRecipe.multiplier,
+                ingredients = recipeIngredients.toImmutableList(),
             )
         }
-        val sessionRecipe = SessionRecipe(
-            id = SessionRecipeId.generate(),
-            sourceRecipeId = sourceRecipeId,
-            recipeName = recipeName,
-            multiplier = multiplier,
-            ingredients = recipeIngredients.toImmutableList(),
-        )
         val session = copy(
-            recipes = (recipes + sessionRecipe).toImmutableList(),
+            recipes = (recipes + sessionRecipes).toImmutableList(),
             items = sessionItems.values.toImmutableList(),
         )
-        return RecipeAdded(session, sessionRecipe.id)
+        return RecipesAdded(session, sessionRecipes.map { it.id }.toImmutableList())
     }
 
-    data class RecipeAdded(val session: ShoppingSession, val sessionRecipeId: SessionRecipeId)
+    data class RecipesAdded(val session: ShoppingSession, val sessionRecipeIds: ImmutableList<SessionRecipeId>)
 
     fun withoutRecipes(sessionRecipeIds: Set<SessionRecipeId>): RecipesRemoved {
         val recipesById = recipes.associateBy { it.id }
@@ -112,18 +106,16 @@ data class ShoppingSession private constructor(
     }
 
     companion object {
-        fun createWithRecipe(
-            createdAt: Instant,
-            sourceRecipeId: RecipeId,
-            recipeName: NotBlankString,
-            multiplier: Multiplier,
-            ingredients: List<AddedRecipeIngredient>,
-        ): RecipeAdded = ShoppingSession(
-            id = ShoppingSessionId.generate(),
-            createdAt = createdAt,
-            recipes = persistentListOf(),
-            items = persistentListOf(),
-        ).withAddedRecipe(sourceRecipeId, recipeName, multiplier, ingredients)
+        fun createWithRecipes(createdAt: Instant, addedRecipes: List<AddedRecipe>): RecipesAdded? {
+            if (addedRecipes.isEmpty()) return null
+
+            return ShoppingSession(
+                id = ShoppingSessionId.generate(),
+                createdAt = createdAt,
+                recipes = persistentListOf(),
+                items = persistentListOf(),
+            ).withAddedRecipes(addedRecipes)
+        }
 
         @StoredAggregateRestoration
         fun of(

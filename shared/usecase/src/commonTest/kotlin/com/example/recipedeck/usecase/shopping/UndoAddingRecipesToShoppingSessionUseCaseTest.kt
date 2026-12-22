@@ -4,6 +4,7 @@ import com.example.recipedeck.domain.TransactionRunnerFailure
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.SessionRecipeId
@@ -36,10 +37,10 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
         AddedRecipeIngredient(notBlankStringOrFail(displayName), itemId, amount = null, isExcluded = false)
 
     private fun sessionWithRecipe(recipeId: String, name: String, vararg ingredients: AddedRecipeIngredient) =
-        ShoppingSession.createWithRecipe(createdAt, RecipeId(recipeId), notBlankStringOrFail(name), assertNotNull(Multiplier.of(1)), ingredients.toList())
+        assertNotNull(ShoppingSession.createWithRecipes(createdAt, listOf(AddedRecipe(RecipeId(recipeId), notBlankStringOrFail(name), assertNotNull(Multiplier.of(1)), ingredients.toList()))))
 
     private fun ShoppingSession.addRecipe(recipeId: String, name: String, vararg ingredients: AddedRecipeIngredient) =
-        withAddedRecipe(RecipeId(recipeId), notBlankStringOrFail(name), assertNotNull(Multiplier.of(1)), ingredients.toList())
+        withAddedRecipes(listOf(AddedRecipe(RecipeId(recipeId), notBlankStringOrFail(name), assertNotNull(Multiplier.of(1)), ingredients.toList())))
 
     @Test
     fun 空の一覧を渡したら何も読まず書かずに完了を返す() = runTest {
@@ -66,7 +67,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
         val sourceId = added.session.recipes.single().ingredients.single().id
         purchaseRecordRepository.purchasedSourceIds[added.session.id] = setOf(sourceId)
 
-        val result = useCase(listOf(added.sessionRecipeId, SessionRecipeId("missing")))
+        val result = useCase(listOf(added.sessionRecipeIds.single(), SessionRecipeId("missing")))
 
         assertEquals(UndoAddingRecipesToShoppingSessionResult.SessionRecipeNoLongerExists, result)
         assertEquals(1, shoppingSessionRepository.savedSessions.size)
@@ -85,7 +86,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
         val removedSourceIds = third.session.recipes.drop(1).flatMap { recipe -> recipe.ingredients.map { it.id } }.toSet()
         purchaseRecordRepository.purchasedSourceIds[third.session.id] = removedSourceIds + keptSourceId
 
-        val result = useCase(listOf(second.sessionRecipeId, third.sessionRecipeId))
+        val result = useCase(listOf(second.sessionRecipeIds.single(), third.sessionRecipeIds.single()))
 
         assertEquals(UndoAddingRecipesToShoppingSessionResult.Undone, result)
         assertEquals(first.session, shoppingSessionRepository.savedSessions.last())
@@ -101,7 +102,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
         val second = first.session.addRecipe("recipe-2", "炒飯", ingredient("卵"))
         shoppingSessionRepository.save(second.session)
 
-        val result = useCase(listOf(first.sessionRecipeId, second.sessionRecipeId))
+        val result = useCase(listOf(first.sessionRecipeIds.single(), second.sessionRecipeIds.single()))
 
         assertEquals(UndoAddingRecipesToShoppingSessionResult.Undone, result)
         assertEquals(listOf(second.session.id), shoppingSessionRepository.deletedSessionIds)
@@ -128,7 +129,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
         val cause = IllegalStateException("record failed")
         purchaseRecordRepository.recordFailure = PurchaseRecordRepositoryFailure.Unexpected(cause)
 
-        val result = useCase(listOf(added.sessionRecipeId))
+        val result = useCase(listOf(added.sessionRecipeIds.single()))
 
         assertEquals(UndoAddingRecipesToShoppingSessionResult.Unexpected(cause), result)
         assertTrue(transactionRunner.rolledBack)
@@ -143,7 +144,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
         val cause = IllegalStateException("save failed")
         shoppingSessionRepository.saveFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)
 
-        val result = useCase(listOf(second.sessionRecipeId))
+        val result = useCase(listOf(second.sessionRecipeIds.single()))
 
         assertEquals(UndoAddingRecipesToShoppingSessionResult.Unexpected(cause), result)
         assertTrue(transactionRunner.rolledBack)
@@ -156,7 +157,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
         val cause = IllegalStateException("delete failed")
         shoppingSessionRepository.deleteFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)
 
-        val result = useCase(listOf(added.sessionRecipeId))
+        val result = useCase(listOf(added.sessionRecipeIds.single()))
 
         assertEquals(UndoAddingRecipesToShoppingSessionResult.Unexpected(cause), result)
         assertTrue(transactionRunner.rolledBack)

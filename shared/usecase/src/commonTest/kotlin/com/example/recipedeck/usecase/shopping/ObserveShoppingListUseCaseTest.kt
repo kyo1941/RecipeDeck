@@ -1,6 +1,7 @@
 package com.example.recipedeck.usecase.shopping
 
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.ShoppingSession
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.time.Instant
 
 class ObserveShoppingListUseCaseTest {
@@ -23,14 +25,20 @@ class ObserveShoppingListUseCaseTest {
     private val purchaseRecordRepository = FakePurchaseRecordRepository()
     private val observeShoppingList = ObserveShoppingListUseCase(shoppingSessionRepository, purchaseRecordRepository)
 
-    private fun sessionWithMapoTofu() = ShoppingSession.createWithRecipe(
-        createdAt = Instant.parse("2026-10-12T10:00:00Z"),
-        sourceRecipeId = RecipeId("recipe-mapo-tofu"),
-        recipeName = notBlankStringOrFail("麻婆豆腐"),
-        multiplier = multiplierOrFail(1),
-        ingredients = listOf(
-            AddedRecipeIngredient(notBlankStringOrFail("長ネギ"), itemId = null, amount = null, isExcluded = false),
-            AddedRecipeIngredient(notBlankStringOrFail("豆腐"), itemId = null, amount = null, isExcluded = false),
+    private fun sessionWithMapoTofu() = assertNotNull(
+        ShoppingSession.createWithRecipes(
+            createdAt = Instant.parse("2026-10-12T10:00:00Z"),
+            listOf(
+                AddedRecipe(
+                    sourceRecipeId = RecipeId("recipe-mapo-tofu"),
+                    recipeName = notBlankStringOrFail("麻婆豆腐"),
+                    multiplier = multiplierOrFail(1),
+                    ingredients = listOf(
+                        AddedRecipeIngredient(notBlankStringOrFail("長ネギ"), itemId = null, amount = null, isExcluded = false),
+                        AddedRecipeIngredient(notBlankStringOrFail("豆腐"), itemId = null, amount = null, isExcluded = false),
+                    ),
+                ),
+            ),
         ),
     ).session
 
@@ -92,11 +100,15 @@ class ObserveShoppingListUseCaseTest {
         val session = sessionWithMapoTofu()
         shoppingSessionRepository.savedSessions += session
         val results = collectedResults()
-        val withFriedRice = session.withAddedRecipe(
-            sourceRecipeId = RecipeId("recipe-fried-rice"),
-            recipeName = notBlankStringOrFail("炒飯"),
-            multiplier = multiplierOrFail(1),
-            ingredients = listOf(AddedRecipeIngredient(notBlankStringOrFail("卵"), itemId = null, amount = null, isExcluded = false)),
+        val withFriedRice = session.withAddedRecipes(
+            listOf(
+                AddedRecipe(
+                    sourceRecipeId = RecipeId("recipe-fried-rice"),
+                    recipeName = notBlankStringOrFail("炒飯"),
+                    multiplier = multiplierOrFail(1),
+                    ingredients = listOf(AddedRecipeIngredient(notBlankStringOrFail("卵"), itemId = null, amount = null, isExcluded = false)),
+                ),
+            ),
         ).session
 
         shoppingSessionRepository.save(withFriedRice)

@@ -61,7 +61,7 @@ Android の minSdk は 24 で、Compose Multiplatform の最低（API 21）を�
 
 - ドメイン層の型は、データ構造と不変条件（invariant）の保持に専念する。操作（メソッド）は UseCase 実装時に必要な分だけ追加する。先行して定義したドメイン型が UseCase の実装に伴い変化することは健全であるとみなす
 - 不正な状態は作れないようにし、作れないことを例外ではなく型で返す。値の規則は、値の型の生成関数（`of`）が null を返す形で守る（`NotBlankString`・`Quantity`・`Multiplier`）。理由を区別する必要がある場合は、null ではなく sealed interface の失敗型で返す。作れない値をデフォルト値に吸収するのは、その意味が仕様で決まっている場合（空白だけのメモをメモなしとする、など）に限る
-- 集約の規則は、規則を崩さない集約の操作で守る。部品は型で正しく、部品同士の関係は操作が自分で作るので、操作は規則を崩さない（`ShoppingSession.create` / `withAddedRecipe` / `withoutRecipes`）。集約の規則を持つ集約（今は ShoppingSession）は、コンストラクタを private にし、操作を通してしか作れないようにする。集約の規則を持たない集約（今は Recipe）は、公開のコンストラクタのままでよい。正しさが保証されない入口（保存先からの読み戻しなど）でだけ、確かめて失敗を返す生成関数を使う
+- 集約の規則は、規則を崩さない集約の操作で守る。部品は型で正しく、部品同士の関係は操作が自分で作るので、操作は規則を崩さない（`ShoppingSession.createWithRecipes` / `withAddedRecipes` / `withoutRecipes`）。集約の規則を持つ集約（今は ShoppingSession）は、コンストラクタを private にし、操作を通してしか作れないようにする。集約の規則を持たない集約（今は Recipe）は、公開のコンストラクタのままでよい。正しさが保証されない入口（保存先からの読み戻しなど）でだけ、確かめて失敗を返す生成関数を使う
 - 前後の空白を除いて空でない文字列（Recipe 名、メモ、Item の表示名など）は、共通の `NotBlankString` で表す。前後の空白の除去もその生成関数で行う。概念ごとに規則が分かれた場合は、その概念だけ別の型にする
 - UI に伝達すべき想定内の失敗（入力値の不正など）は、ドメイン層ではなく UseCase の結果型（`:shared:usecase` に配置）で表現して返却する。Repository が返す失敗型は `:shared:domain` に配置する（詳細は「データ層の方針」参照）。失敗の分類方針は「UseCase の方針」に従う
 - ID は文字列をラップする値クラス（value class）とする。内部には UUID 形式の文字列を格納する取り決めとし、型自体ではフォーマットの検証を行わない。新しい ID は ID の型の `generate()` で作り、UUID を作る処理は domain の1か所（`generateIdValue`）にまとめる
@@ -183,7 +183,7 @@ erDiagram
 - Recipe 由来の参照も手動追加の指定も存在しない SessionItem は保持しない（除外設定された材料行からの参照も有効な参照としてカウントする）
 - SessionRecipe・SessionItem の ID、および内訳の ID（Session 内の材料と手動追加）は、それぞれ Session 全体で重複しない
 - Recipe も手動追加もない空の Session は保持しない（[spec.md](spec.md#shoppingsession)）
-- ShoppingSession は `createWithRecipe`（最初の Recipe を持つ新しい Session）・`withAddedRecipe`（Recipe を追加した Session）・`withoutRecipes`（指定した Session 内の Recipe と、参照されなくなり手動追加もない品目を外した結果）でしか作れず、これらの操作が上の規則を満たすように組み立てる。`withoutRecipes` は、残る Session と外した内訳の ID（`Remaining`）・空になったこと（`BecameEmpty`）・対象の Recipe が無いこと（`NotFound`）を型で返し、空になったかどうかの判定を集約に閉じ込める。手動追加の操作はまだ無いので、手動追加のある Session は、操作では今は作られない
+- ShoppingSession は `createWithRecipes`（渡した Recipe を持つ新しい Session。Recipe が0件なら null）・`withAddedRecipes`（渡した Recipe をまとめて追加した Session）・`withoutRecipes`（指定した Session 内の Recipe と、参照されなくなり手動追加もない品目を外した結果）でしか作れず、これらの操作が上の規則を満たすように組み立てる。`withoutRecipes` は、残る Session と外した内訳の ID（`Remaining`）・空になったこと（`BecameEmpty`）・対象の Recipe が無いこと（`NotFound`）を型で返し、空になったかどうかの判定を集約に閉じ込める。手動追加の操作はまだ無いので、手動追加のある Session は、操作では今は作られない
 - 保存先から読み戻すときだけは、生成関数 `ShoppingSession.of` を使う。中身（ID・作成日時・Session 内の Recipe・品目）を受け取って上の規則を確かめ、満たせば集約を作り、満たさなければ null を返す。確かめるのは、品目の一意、材料が指す品目が同じ Session にあること、指されない品目がないこと、ID の重複がないこと、空でないこと。表示名が空白だけでないことは `NotBlankString` が型で守る。どの規則に反したかは返さない。受け取る側（data）の扱いが変わらないためである。内訳の ID は購入済みチェックの鍵なので、読んだ値をそのまま使い、読み戻しても変わらない
   - `of` には `@StoredAggregateRestoration`（`@RequiresOptIn`、エラー）を付け、使う側が明示的に受け入れないとコンパイルできないようにする。data から呼ぶために公開しているが、UseCase が集約を操作を通さずに作るのを、取り決めではなくコンパイラで防ぐためである。付けるのは、集約の規則を持つ集約の、読み戻しのためだけの入口に限る（今は `ShoppingSession.of` だけ）。部品の型（`SessionRecipe` など）は自由に作れても、`of` を通らなければ Session に入らないので、付けない
 - 「進行中の Session は最大1件」という不変条件は複数 Session にまたがる制約であるため、単一集約の境界内では担保できない。Repository より下の層（データ層）で保証する。UseCase は Session の ID を受け取らず、進行中の Session を探して使う
@@ -383,7 +383,7 @@ Item 作成 UseCase は、重複候補をいつユーザーに見せるか（入
 材料の一覧は `IngredientInput` に除外の有無を加えた形で受け取る。
 倍率の計算はこの UseCase の外（追加の画面に出す分量を作るところ）で行い、UseCase は倍率を記録として残すだけである。
 倍率の計算（`Quantity.times`）は、桁あふれすると null を返す。17-4 で、追加の画面の入力の型（`SessionRecipeForm`）が、追加するときに Recipe の材料の欄の数量へ `Quantity.times` を掛けることにした。今回だけ足す材料には掛けない。入力形式と単位は欄の値のまま引き継ぐ。倍率は決まった選択肢（[spec.md](spec.md#画面の構成)）から選び、数量の入力の上限と合わせて桁はあふれないので、あふれたときは掛ける前の数量を渡す。
-追加のたびに Session 内の Recipe を1つ作り、同じ品目の SessionItem は使い回す。この組み立ては `ShoppingSession.withAddedRecipe` が行い、新しい Session と一緒に、追加した Session 内の Recipe の ID を返す（17-4 で、元に戻す対象を指すために足した）。ID は操作の中で作るので、Session の中で重なることはない。UseCase は入力の検証、Recipe の取得、名前と既存の Item との照合、保存を受け持つ。
+追加のたびに Session 内の Recipe を1つ作り、同じ品目の SessionItem は使い回す。この組み立ては `ShoppingSession.createWithRecipes` と `withAddedRecipes` が行い、新しい Session と一緒に、追加した Session 内の Recipe の ID を返す（17-4 で、元に戻す対象を指すために足した）。ID は操作の中で作るので、Session の中で重なることはない。UseCase は入力の検証、Recipe の取得、名前と既存の Item との照合、保存を受け持つ。
 既存の Item を選んだ材料は、Item から表示名を写す。選んだ Item が見つからなければ、何も追加せずに材料の位置を返す（今は Item の削除がないので起きない）。
 
 11 は、進行中の Session の買い物リストを返す UseCase（`ObserveShoppingListUseCase`。当時の名前は `ShowShoppingListUseCase`）を実装済み。
@@ -414,7 +414,7 @@ Session か購入の記録が読めないとき、購入の記録に書けない
 
 どちらも判定を `DuplicateCandidateFinder` に任せる。空白だけの入力なら判定せずに空の一覧を返し、判定に失敗したら `Unexpected` を返す。
 保存の UseCase（Item の作成、Recipe の作成・編集、Session への Recipe の追加）は変えていない。Item の候補を選べば今の入力（`ItemInput.Selected`）で渡せ、候補を選ばずに保存したときは今までどおり完全一致で既存の Item を使うためである。
-ただし、Session の品目を選んだことは今の入力で表せない。重複候補の判定の具象（AI）を入れるときに、`SessionIngredientInput` に Session の品目を選んだこと（品目の ID）を足し、UseCase は進行中の Session からその品目を引いて、表示名と Item へのつながりの組をそのまま `withAddedRecipe` に渡す（品目がもうなければ、選んだ Item がないときと同じく材料の位置を返す）。
+ただし、Session の品目を選んだことは今の入力で表せない。重複候補の判定の具象（AI）を入れるときに、`SessionIngredientInput` に Session の品目を選んだこと（品目の ID）を足し、UseCase は進行中の Session からその品目を引いて、表示名と Item へのつながりの組をそのまま `withAddedRecipes` に渡す（品目がもうなければ、選んだ Item がないときと同じく材料の位置を返す）。
 足すまでは、Session の品目を選んでも、名前を打った材料（`ItemInput.Typed`）として渡すしかない。これは足すまでの回避策で、正式な渡し方ではない。
 Session 限定の品目は、同じ表示名の Item がない限りそれで同じ品目に入る（同じ表示名の Item があれば、候補には Item が出る）。Item につながる品目のうち表示名が今の Item と違うもの（Item の rename の後など）は、別の品目になる。
 

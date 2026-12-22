@@ -10,6 +10,7 @@ import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import kotlin.test.Test
@@ -20,17 +21,23 @@ import kotlin.time.Instant
 class RoomShoppingSessionRepositoryTransactionTest {
     private val createdAt = Instant.parse("2026-10-29T10:00:00.123Z")
 
-    private fun sessionWithMapoTofu(): ShoppingSession = ShoppingSession.createWithRecipe(
-        createdAt,
-        RecipeId("recipe-mapo-tofu"),
-        notBlankStringOrFail("麻婆豆腐"),
-        assertNotNull(Multiplier.of(1)),
-        listOf(
-            AddedRecipeIngredient(
-                notBlankStringOrFail("長ネギ"),
-                ItemId("item-green-onion"),
-                amountOrFail(1, 2, QuantityNotation.FRACTION, AmountUnit.PIECE),
-                isExcluded = false,
+    private fun sessionWithMapoTofu(): ShoppingSession = assertNotNull(
+        ShoppingSession.createWithRecipes(
+            createdAt,
+            listOf(
+                AddedRecipe(
+                    RecipeId("recipe-mapo-tofu"),
+                    notBlankStringOrFail("麻婆豆腐"),
+                    assertNotNull(Multiplier.of(1)),
+                    listOf(
+                        AddedRecipeIngredient(
+                            notBlankStringOrFail("長ネギ"),
+                            ItemId("item-green-onion"),
+                            amountOrFail(1, 2, QuantityNotation.FRACTION, AmountUnit.PIECE),
+                            isExcluded = false,
+                        ),
+                    ),
+                ),
             ),
         ),
     ).session

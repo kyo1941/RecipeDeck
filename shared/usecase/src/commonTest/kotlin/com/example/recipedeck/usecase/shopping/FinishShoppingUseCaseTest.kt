@@ -1,6 +1,7 @@
 package com.example.recipedeck.usecase.shopping
 
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
 import com.example.recipedeck.usecase.multiplierOrFail
@@ -8,18 +9,25 @@ import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.time.Instant
 
 class FinishShoppingUseCaseTest {
     private val shoppingSessionRepository = FakeShoppingSessionRepository()
     private val finishShopping = FinishShoppingUseCase(shoppingSessionRepository)
 
-    private val session = ShoppingSession.createWithRecipe(
-        createdAt = Instant.parse("2026-12-22T10:00:00Z"),
-        sourceRecipeId = RecipeId("recipe-mapo-tofu"),
-        recipeName = notBlankStringOrFail("麻婆豆腐"),
-        multiplier = multiplierOrFail(1),
-        ingredients = emptyList(),
+    private val session = assertNotNull(
+        ShoppingSession.createWithRecipes(
+            createdAt = Instant.parse("2026-12-22T10:00:00Z"),
+            listOf(
+                AddedRecipe(
+                    sourceRecipeId = RecipeId("recipe-mapo-tofu"),
+                    recipeName = notBlankStringOrFail("麻婆豆腐"),
+                    multiplier = multiplierOrFail(1),
+                    ingredients = emptyList(),
+                ),
+            ),
+        ),
     ).session
 
     @Test
