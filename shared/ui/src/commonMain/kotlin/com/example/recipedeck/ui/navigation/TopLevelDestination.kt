@@ -8,7 +8,7 @@ import org.jetbrains.compose.resources.StringResource
 
 @Serializable
 enum class TopLevelDestination(val root: Route, val label: StringResource) {
-    RECIPES(Route.RecipeList, Res.string.navigation_recipes),
+    RECIPES(Route.RecipesAndItems, Res.string.navigation_recipes),
     SHOPPING_LIST(Route.ShoppingList, Res.string.navigation_shopping_list),
     ;
 

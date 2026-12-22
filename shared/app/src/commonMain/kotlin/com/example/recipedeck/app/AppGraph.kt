@@ -14,6 +14,11 @@ import com.example.recipedeck.domain.recipe.RecipeRepository
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepository
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepository
 import com.example.recipedeck.ui.ScreenViewModels
+import com.example.recipedeck.ui.item.CreateItemViewModel
+import com.example.recipedeck.ui.item.ItemListViewModel
+import com.example.recipedeck.ui.item.RegisteredItemFinder
+import com.example.recipedeck.ui.item.RenameItemViewModel
+import com.example.recipedeck.ui.item.RenameItemViewModelFactory
 import com.example.recipedeck.ui.recipe.CreateRecipeViewModel
 import com.example.recipedeck.ui.recipe.CreateRecipeViewModelFactory
 import com.example.recipedeck.ui.recipe.EditRecipeViewModel
@@ -301,6 +306,38 @@ interface AppGraph : ScreenViewModels {
         observeRecipeList = observeRecipeListUseCase,
         leftoverEdits = leftoverRecipeEditStore,
     )
+
+    @Provides
+    fun provideItemListViewModel(observeItemListUseCase: ObserveItemListUseCase): ItemListViewModel =
+        ItemListViewModel(observeItemListUseCase)
+
+    @Provides
+    fun provideRegisteredItemFinder(findRegisteredItemUseCase: FindRegisteredItemUseCase): RegisteredItemFinder =
+        RegisteredItemFinder(findRegisteredItemUseCase)
+
+    @Provides
+    fun provideCreateItemViewModel(
+        createItemUseCase: CreateItemUseCase,
+        registeredItemFinder: RegisteredItemFinder,
+    ): CreateItemViewModel = CreateItemViewModel(createItemUseCase, registeredItemFinder)
+
+    @Provides
+    fun provideRenameItemViewModelFactory(
+        getItemUseCase: GetItemUseCase,
+        renameItemUseCase: RenameItemUseCase,
+        mergeItemsUseCase: MergeItemsUseCase,
+        leftoverRecipeEditStore: LeftoverRecipeEditStore,
+        registeredItemFinder: RegisteredItemFinder,
+    ): RenameItemViewModelFactory = RenameItemViewModelFactory { itemId ->
+        RenameItemViewModel(
+            itemId = itemId,
+            getItem = getItemUseCase,
+            renameItem = renameItemUseCase,
+            mergeItems = mergeItemsUseCase,
+            leftoverEdits = leftoverRecipeEditStore,
+            registeredItemFinder = registeredItemFinder,
+        )
+    }
 
     @Provides
     fun provideShoppingListViewModel(

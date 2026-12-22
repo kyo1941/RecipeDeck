@@ -449,7 +449,7 @@ spec の「既知の安全な候補」（別名で解決できた候補）と「
   - Item へのつながりのない Session 限定の品目は、この条件では1つに決まらないので、結局は品目を選ぶ入力が要る
 
 14 は、Item の表示名を変える UseCase（`RenameItemUseCase`）を実装した。merge は 17-7 で作った。
-変える Item を ID で、新しい表示名の Item を表示名で読み、表示名が完全一致する別の Item があるかを確かめる。別の Item と一致したら保存せずに `AlreadyExists` でその Item を返し、変える Item がなければ `ItemNoLongerExists` を返す（Item が消えるのは統合したときだけで、統合はまだ画面から行えないので、今は起きない）。
+変える Item を ID で、新しい表示名の Item を表示名で読み、表示名が完全一致する別の Item があるかを確かめる。別の Item と一致したら保存せずに `AlreadyExists` でその Item を返し、変える Item がなければ `ItemNoLongerExists` を返す（Item が消えるのは統合したときだけで、その Item の rename の画面は統合と同時に閉じるので、今は起きない）。
 `ItemRepository.save` は、Recipe の保存と同じく、同じ ID の Item があれば上書きする。rename はこれを使う。
 Session には rename を反映しない（[spec.md](spec.md#shoppingsession)）ので、UseCase は Session を読まない。
 rename の画面で重複候補を求めるときは、`FindDuplicateCandidatesUseCase` に名前を変える Item の ID（`renamingItemId`）を渡し、`DuplicateCandidateFinder.findItems` はその Item を候補から除く（`excludedItemId`）。新しい名前に最も似ているのは名前を変える Item 自身なので、除かないと候補の先頭に自分が出る。
@@ -536,7 +536,7 @@ DI のグラフに、Session の Repository の具象、`Clock`（`Clock.System`
 - 17-7：Item 単独の画面（作成・rename）
 - 17-8：装飾
 
-Item 単独の画面を代表フローの後に置くのは、材料の入力で Item が作られるので、代表フローには要らないためである。誤字で作った Item は、17-7 までは直せない。
+Item 単独の画面を代表フローの後に置くのは、材料の入力で Item が作られるので、代表フローには要らないためである。
 重複候補の呼び出しは、この中には入れず、`DuplicateCandidateFinder` の AI の具象を入れるときに作る。今の Finder は候補を返さないので、候補の表示を画面で確かめられないためである。
 
 17-1 では、グラフを実行時に作り、両 OS でデータベースを開いて `ObserveShoppingListUseCase` の結果を画面に出すところまでを作った。決めたことは「技術構成」と「UI の方針」に書いた。
@@ -564,6 +564,7 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
 - UiState は、買い物リストとチェックのメモリを `combine` して作る。保存の失敗の知らせは、リストの中身と独立しているので、別の `StateFlow` で公開する
 - 買い物リストの UiState への変換で、`ShoppingListItem.sourcesToBuy` が空の品目を外す。残る品目の内訳と合わせた分量も同じ `sourcesToBuy` から作る
 - 監視を止めるかは、データの出どころごとに決める。買い物リストとチェックのメモリから作る UiState は、最初に画面が見られてから ViewModel が生きている間ずっと作り続ける（`SharingStarted.Lazily`）。保存の失敗の知らせは、画面が見えなくなってから5秒で止める（`WhileSubscribed`）
+  - Item の一覧の UiState も `SharingStarted.Lazily` で作り続ける。上部のタブで「レシピ」に替えている間に、Recipe の保存で Item が増えるためである
   - 見ていない間に UiState を作るのを止めると、見ていない間に起きた変化（レシピのタブでの Recipe の追加など）が、戻った直後に一瞬古い状態で見える（Android のエミュレータで、データベースの監視も止めていたときは0.3秒、データベースの監視だけ続けたときも0.1秒ほど、追加前のチェックが出た）。Room の監視は表が書き換わったときにしか動かないので、続けても見ていない間の仕事はほとんど増えない
   - 見ていない間は止めるのが一般的な形（見ていない間の無駄を省くため）なので、位置情報やセンサーのように動き続ける出どころを足すときは、その出どころを別の `StateFlow` にして `WhileSubscribed` で止める。1つの `combine` に入れると、組み立てが止まらない限りその出どころも止まらない
 - 切り替えは、メモリのチェックを重ねた domain の買い物リストに `ShoppingListItem.isPurchased` と `sourcesToBuy` の規則を適用する。買う内訳があれば、品目の今の状態を反転して買う内訳すべてに反映し、すぐ表示する。画面に描かれている値ではなくメモリの値を基準にするので、描き直される前に続けて押しても同じ値を2回書かない
@@ -609,7 +610,7 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
 - 未購入の品目があるか（`hasUnpurchasedItems`）は、表示している品目の購入状態から導く
 - 終えられなかったことは、チェックの保存の失敗と違い、利用者が確かめたうえで頼んだ1回の操作の結果なので、失敗のたびに知らせる
 
-17-7 では、rename で別の Item と一致したときの統合（merge）の UseCase を作った。画面からはまだ行えない。
+17-7 では、Item の作成・rename と、rename で別の Item と一致したときの統合（merge）を作った。
 UseCase は次のように分けた。
 
 - `FindRegisteredItemUseCase`：打った表示名と完全に一致する登録済みの Item を返す。入力中に知らせるために使う。前後の空白を除いて比べる規則を UI に持たせないため、部分一致の `SearchItemsUseCase` の結果を UI で比べる形は採らない。rename では、名前を変える Item 自身を除く。入力中に知らせても、保存までに同じ名前の Item ができうるので、作成と rename の UseCase は保存のときに確かめ直して `AlreadyExists` を返す
@@ -620,6 +621,7 @@ Session の品目のつながりの付け替えは `ShoppingSession.withItemLink
 
 画面は次のように作った。
 
+- 1つの画面の中のタブ（`RecipesAndItemsScreen`）は、フッターのタブと違って画面の積み重ねを持たない。どちらを見ているかはデータに効かない状態なので、画面側で持つ
 - 作成と rename は、名前の入力の状態（`ItemEditorUiState`）を共有し、画面の段階は別の型にする。まとめるかの確認（`RenameItemUiState.ConfirmingMerge`）は rename にしか起きないので、共有する状態には入れない。入力中、保存中、保存の失敗、破棄の確認は同時に起きないので、1つの段階（`ItemEditorPhase`）で表す
 - 登録済みの Item（`registeredItem`）は、確かめたときの表示名と今の表示名が同じ間だけ示すように導出する。打ち直した後に、前の名前の知らせが残らないようにするためである
 - 残った編集（「UI の方針」）は、選んだ Item の ID を持つ。まとめてなくなった Item を指したままだと、続きを保存できないので、まとめた後に、残した Item の ID と表示名に置き換える（`LeftoverRecipeEditStore.replaceItem`）。保存先がデータベースと別なので、同じトランザクションには入らない。置き換える前にアプリが終わるか、書き込みに失敗すると、その材料を選び直すまで続きを保存できないが、起きるのはまとめた直後のわずかな間だけなので、今は防がない

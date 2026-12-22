@@ -35,7 +35,6 @@
     <string name="amount_unit_liter">L</string>
     <string name="modal_close">×</string>
     <string name="modal_cancel">キャンセル</string>
-    <string name="recipe_list_create">レシピを作る</string>
     <string name="leftover_new_recipe">作りかけのレシピがあります</string>
     <string name="leftover_resume">続ける</string>
     <string name="leftover_edit">前回の編集の途中の内容があります</string>
@@ -105,6 +104,14 @@
     <string name="recipe_cart_update">カートを更新</string>
     <string name="added_to_shopping_list">買い物リストに追加しました</string>
     <string name="added_to_shopping_list_undo">元に戻す</string>
+    <string name="recipes_and_items_recipes">レシピ</string>
+    <string name="recipes_and_items_items">品目</string>
+    <string name="recipes_and_items_create">新しく作る</string>
+    <string name="recipes_and_items_create_sign">＋</string>
+    <string name="recipes_and_items_create_recipe">レシピを作る</string>
+    <string name="recipes_and_items_create_item">品目を作る</string>
+    <string name="item_list_no_items">品目はまだありません</string>
+    <string name="item_list_load_failed">品目を読み込めませんでした</string>
     <string name="item_load_failed">品目を読み込めませんでした</string>
     <string name="item_no_longer_exists">この品目は見つかりません</string>
     <string name="item_create_title">品目を作る</string>
