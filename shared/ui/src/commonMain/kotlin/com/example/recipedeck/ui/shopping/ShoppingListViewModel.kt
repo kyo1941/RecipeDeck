@@ -8,6 +8,7 @@ import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
+import com.example.recipedeck.ui.RetryableObservation
 import com.example.recipedeck.usecase.shopping.FinishShoppingResult
 import com.example.recipedeck.usecase.shopping.FinishShoppingUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedResult
@@ -18,9 +19,7 @@ import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessio
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,11 +28,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,7 +42,7 @@ class ShoppingListViewModel(
     private val finishShopping: FinishShoppingUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
-    private val retryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val shoppingListObservation = RetryableObservation { observeShoppingList() }
     private val purchasedBySourceId = MutableStateFlow<Map<ShoppingListItemSourceId, Boolean>?>(null)
     private val hasRestoredPurchases: Boolean
         get() = purchasedBySourceId.value != null
@@ -56,10 +53,7 @@ class ShoppingListViewModel(
     private val finishStatus = MutableStateFlow(FinishShoppingStatus.NOT_REQUESTED)
     private val purchaseSaveFailureNotice = MutableStateFlow(PurchaseSaveFailureNotice.NOT_NEEDED)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val shoppingList = retryRequests
-        .onStart { emit(Unit) }
-        .flatMapLatest { observeShoppingList() }
+    private val shoppingList = shoppingListObservation.results
         .onEach { result ->
             when (result) {
                 is ObserveShoppingListResult.Listed -> addPurchasesOfNewSources(result.items)
@@ -132,9 +126,7 @@ class ShoppingListViewModel(
         finishStatus.compareAndSet(FinishShoppingStatus.FAILED, FinishShoppingStatus.NOT_REQUESTED)
     }
 
-    fun retry() {
-        retryRequests.tryEmit(Unit)
-    }
+    fun retry() = shoppingListObservation.retry()
 
     fun togglePurchased(sessionItemId: SessionItemId) {
         val listed = shoppingList.value as? ObserveShoppingListResult.Listed ?: return
