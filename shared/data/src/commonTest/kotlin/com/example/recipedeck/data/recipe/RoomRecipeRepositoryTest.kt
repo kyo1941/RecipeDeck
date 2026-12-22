@@ -315,4 +315,29 @@ class RoomRecipeRepositoryTest {
         dao.saveRecipe("recipe-1", "生姜焼き", "ready", null, null)
         dao.insertIngredients(listOf(RecipeIngredientEntity("recipe-1", 0, salt.id.value, amount)))
     }
+
+    @Test
+    fun Itemを使うRecipeだけをすべての材料も含めて読む() = runTestWithRecipeDeckDatabase { database ->
+        saveItems(database)
+        val repository = RoomRecipeRepository(database)
+        val gingerPork = recipe(
+            id = "recipe-1",
+            ingredients = listOf(RecipeIngredient(pork.id, null), RecipeIngredient(onion.id, null), RecipeIngredient(onion.id, null)),
+        )
+        val salad = recipe(id = "recipe-2", name = "サラダ", ingredients = listOf(RecipeIngredient(onion.id, null)))
+        val saltedPork = recipe(id = "recipe-3", name = "塩豚", ingredients = listOf(RecipeIngredient(pork.id, null), RecipeIngredient(salt.id, null)))
+        listOf(gingerPork, salad, saltedPork).forEach { repository.save(it) }
+
+        assertEquals(setOf(gingerPork, salad), repository.findByItemId(onion.id).recipesOrFail())
+    }
+
+    @Test
+    fun Recipeが使っているItemは消せない() = runTestWithRecipeDeckDatabase { database ->
+        saveItems(database)
+        RoomRecipeRepository(database).save(recipe(id = "recipe-1", ingredients = listOf(RecipeIngredient(onion.id, null))))
+        val itemRepository = RoomItemRepository(database)
+
+        assertIs<Outcome.Failure<*>>(itemRepository.delete(onion.id))
+        assertEquals(Outcome.Success(onion), itemRepository.findById(onion.id))
+    }
 }

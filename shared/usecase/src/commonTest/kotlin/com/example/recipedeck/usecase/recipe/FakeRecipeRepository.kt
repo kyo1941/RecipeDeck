@@ -1,6 +1,7 @@
 package com.example.recipedeck.usecase.recipe
 
 import com.example.recipedeck.domain.Outcome
+import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeRepository
@@ -28,6 +29,12 @@ class FakeRecipeRepository : RecipeRepository {
     override suspend fun findById(id: RecipeId): Outcome<Recipe?, RecipeRepositoryFailure> {
         findFailure?.let { return Outcome.Failure(it) }
         return Outcome.Success(savedRecipes.lastOrNull { it.id == id })
+    }
+
+    override suspend fun findByItemId(itemId: ItemId): Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure> {
+        findFailure?.let { return Outcome.Failure(it) }
+        val latestRecipes = savedRecipes.associateBy { it.id }.values
+        return Outcome.Success(latestRecipes.filter { recipe -> recipe.ingredients.any { it.itemId == itemId } }.toImmutableSet())
     }
 
     override fun observeById(id: RecipeId): Flow<Outcome<Recipe?, RecipeRepositoryFailure>> =

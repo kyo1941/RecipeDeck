@@ -12,6 +12,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlinx.collections.immutable.persistentSetOf
 
 class RoomItemRepositoryTest {
     private fun item(id: String, displayName: String) = Item(ItemId(id), notBlankStringOrFail(displayName))
@@ -208,5 +209,19 @@ class RoomItemRepositoryTest {
         val repository = RoomItemRepository(database)
 
         assertIs<Outcome.Failure<ItemRepositoryFailure.Unexpected>>(repository.findById(ItemId("item-1")))
+    }
+
+    @Test
+    fun 一覧の監視は全件を流しItemが増減すると流し直す() = runTestWithRecipeDeckDatabase { database ->
+        val repository = RoomItemRepository(database)
+        repository.save(item("item-1", "玉ねぎ"))
+        val values = observedValues(repository.observeAll())
+        assertEquals(Outcome.Success(persistentSetOf(item("item-1", "玉ねぎ"))), values.receive())
+
+        repository.save(item("item-2", "豆腐"))
+        assertEquals(Outcome.Success(persistentSetOf(item("item-1", "玉ねぎ"), item("item-2", "豆腐"))), values.receive())
+
+        repository.delete(ItemId("item-1"))
+        assertEquals(Outcome.Success(persistentSetOf(item("item-2", "豆腐"))), values.receive())
     }
 }

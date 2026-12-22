@@ -3,6 +3,7 @@ package com.example.recipedeck.domain.shopping
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.StoredAggregateRestoration
 import com.example.recipedeck.domain.amount.Multiplier
+import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -81,6 +82,19 @@ data class ShoppingSession private constructor(
         data class BecameEmpty(val removedSourceIds: Set<ShoppingListItemSourceId>) : RecipesRemoved
 
         data object NotFound : RecipesRemoved
+    }
+
+    /**
+     * 付け替えると同じ品目が2つになる場合は、その品目のつながりを変えない。
+     * 品目をまとめると、内訳や手動追加という Session の中身まで Item の変更で変わるため。
+     */
+    fun withItemLinkReplaced(replacedItemId: ItemId, newItemId: ItemId): ShoppingSession {
+        val displayNamesOfNewItem = items.filter { it.itemId == newItemId }.map { it.displayName }.toSet()
+        return copy(
+            items = items
+                .map { if (it.itemId == replacedItemId && it.displayName !in displayNamesOfNewItem) it.copy(itemId = newItemId) else it }
+                .toImmutableList(),
+        )
     }
 
     fun toShoppingList(purchasedSourceIds: Set<ShoppingListItemSourceId>): ImmutableList<ShoppingListItem> {
