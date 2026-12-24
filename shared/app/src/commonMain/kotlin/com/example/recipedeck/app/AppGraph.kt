@@ -27,7 +27,6 @@ import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKeeper
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
-import com.example.recipedeck.ui.recipe.RecipeDeletionNotice
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
@@ -127,10 +126,6 @@ interface AppGraph : ScreenViewModels {
     @SingleIn(AppScope::class)
     @Provides
     fun provideUndoableRecipeAdditions(): UndoableRecipeAdditions = UndoableRecipeAdditions()
-
-    @SingleIn(AppScope::class)
-    @Provides
-    fun provideRecipeDeletionNotice(): RecipeDeletionNotice = RecipeDeletionNotice()
 
     /**
      * TODO: AI の具象ができるまでは、候補を出さない Finder を渡している。
@@ -266,7 +261,6 @@ interface AppGraph : ScreenViewModels {
         deleteRecipeUseCase: DeleteRecipeUseCase,
         leftoverRecipeEditStore: LeftoverRecipeEditStore,
         applicationScope: CoroutineScope,
-        recipeDeletionNotice: RecipeDeletionNotice,
         undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
@@ -276,7 +270,6 @@ interface AppGraph : ScreenViewModels {
             deleteRecipe = deleteRecipeUseCase,
             leftoverRecipeEditStore = leftoverRecipeEditStore,
             applicationScope = applicationScope,
-            recipeDeletionNotice = recipeDeletionNotice,
             undoAddingRecipes = undoAddingRecipesToShoppingSessionUseCase,
             undoableRecipeAdditions = undoableRecipeAdditions,
         )
@@ -336,11 +329,9 @@ interface AppGraph : ScreenViewModels {
     fun provideRecipeListViewModel(
         observeRecipeListUseCase: ObserveRecipeListUseCase,
         leftoverRecipeEditStore: LeftoverRecipeEditStore,
-        recipeDeletionNotice: RecipeDeletionNotice,
     ): RecipeListViewModel = RecipeListViewModel(
         observeRecipeList = observeRecipeListUseCase,
         leftoverEdits = leftoverRecipeEditStore,
-        recipeDeletionNotice = recipeDeletionNotice,
     )
 
     @Provides

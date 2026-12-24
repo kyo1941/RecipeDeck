@@ -37,7 +37,6 @@ class RecipeViewModel(
     private val deleteRecipe: DeleteRecipeUseCase,
     private val leftoverRecipeEditStore: LeftoverRecipeEditStore,
     private val applicationScope: CoroutineScope,
-    private val recipeDeletionNotice: RecipeDeletionNotice,
     private val undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
@@ -47,13 +46,7 @@ class RecipeViewModel(
 
     val uiState: StateFlow<RecipeUiState> = combine(
         recipeObservation.results
-            .onEach { result ->
-                when (result) {
-                    is ObserveRecipeResult.Found -> Unit
-                    ObserveRecipeResult.RecipeNoLongerExists -> recipeDeletionNotice.post()
-                    is ObserveRecipeResult.Unexpected -> logger.e(result.cause) { "Recipe を読み込めなかった" }
-                }
-            },
+            .onEach { if (it is ObserveRecipeResult.Unexpected) logger.e(it.cause) { "Recipe を読み込めなかった" } },
         undoTarget,
         deletionStatus,
     ) { result, target, status -> result.toUiState(target, status) }
@@ -137,6 +130,7 @@ sealed interface RecipeUiState {
         val undoTarget: SessionRecipeId? = null,
         val deletionStatus: RecipeDeletionStatus = RecipeDeletionStatus.NOT_REQUESTED,
     ) : RecipeUiState
+    data object NoLongerExists : RecipeUiState
     data object LoadFailed : RecipeUiState
     data object Closed : RecipeUiState
 }
@@ -157,6 +151,7 @@ private fun ObserveRecipeResult.toUiState(undoTarget: SessionRecipeId?, deletion
         undoTarget = undoTarget,
         deletionStatus = deletionStatus,
     )
-    ObserveRecipeResult.RecipeNoLongerExists -> RecipeUiState.Closed
+    ObserveRecipeResult.RecipeNoLongerExists ->
+        if (deletionStatus == RecipeDeletionStatus.DELETING) RecipeUiState.Closed else RecipeUiState.NoLongerExists
     is ObserveRecipeResult.Unexpected -> RecipeUiState.LoadFailed
 }

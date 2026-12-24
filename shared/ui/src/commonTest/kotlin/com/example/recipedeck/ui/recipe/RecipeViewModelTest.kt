@@ -43,10 +43,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Instant
 
@@ -82,8 +80,6 @@ class RecipeViewModelTest {
             ingredients = ingredients.toImmutableList(),
         )
 
-    private val recipeDeletionNotice = RecipeDeletionNotice()
-
     private fun recipeViewModel(
         observeRecipe: ObserveRecipeUseCase,
         deleteRecipe: DeleteRecipeUseCase = DeleteRecipeUseCase { DeleteRecipeResult.Deleted },
@@ -97,7 +93,6 @@ class RecipeViewModelTest {
         deleteRecipe = deleteRecipe,
         leftoverRecipeEditStore = leftoverRecipeEditStore,
         applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
-        recipeDeletionNotice = recipeDeletionNotice,
         undoAddingRecipes = undoAddingRecipes,
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
@@ -159,12 +154,11 @@ class RecipeViewModelTest {
     }
 
     @Test
-    fun 開いた時点でRecipeがなくても閉じて削除されたことを知らせる() = runTest {
+    fun Recipeが見つからなければそのことを状態にする() = runTest {
         val viewModel = recipeViewModel(observeRecipe = { flowOf(ObserveRecipeResult.RecipeNoLongerExists) })
         subscribe(viewModel)
 
-        assertEquals(RecipeUiState.Closed, viewModel.uiState.value)
-        assertTrue(recipeDeletionNotice.isPending.value)
+        assertEquals(RecipeUiState.NoLongerExists, viewModel.uiState.value)
     }
 
     @Test
@@ -306,7 +300,7 @@ class RecipeViewModelTest {
     }
 
     @Test
-    fun 見ている間にRecipeがなくなったら削除の結果を待たずに閉じる() = runTest {
+    fun 削除を始めたRecipeがなくなったら結果を待たずに閉じる() = runTest {
         val results = MutableStateFlow<ObserveRecipeResult>(found())
         var deletions = 0
         val viewModel = recipeViewModel(
@@ -323,12 +317,10 @@ class RecipeViewModelTest {
         viewModel.confirmDeletion()
         assertEquals(RecipeDeletionStatus.DELETING, viewModel.deletionStatus())
         assertEquals(1, deletions)
-        assertFalse(recipeDeletionNotice.isPending.value)
 
         results.value = ObserveRecipeResult.RecipeNoLongerExists
 
         assertEquals(RecipeUiState.Closed, viewModel.uiState.value)
-        assertTrue(recipeDeletionNotice.isPending.value)
     }
 
     @Test

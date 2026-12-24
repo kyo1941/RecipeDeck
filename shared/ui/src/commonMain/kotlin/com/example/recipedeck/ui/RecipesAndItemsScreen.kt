@@ -8,14 +8,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +23,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.savedstate.compose.serialization.serializers.MutableStateSerializer
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
@@ -37,7 +31,6 @@ import com.example.recipedeck.ui.item.ItemListViewModel
 import com.example.recipedeck.ui.recipe.RecipeListScreenHolder
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.recipe_deleted
 import com.example.recipedeck.ui.resources.recipes_and_items_create
 import com.example.recipedeck.ui.resources.recipes_and_items_create_item
 import com.example.recipedeck.ui.resources.recipes_and_items_create_recipe
@@ -68,16 +61,9 @@ fun RecipesAndItemsScreenHolder(
     val selectedTab: MutableState<RecipesAndItemsTab> =
         rememberSerializable(serializer = MutableStateSerializer(RecipesAndItemsTab.serializer())) { mutableStateOf(RecipesAndItemsTab.RECIPES) }
     val tabStates = rememberSaveableStateHolder()
-    val showsRecipeDeletion by recipeListViewModel.showsRecipeDeletion.collectAsStateWithLifecycle()
-
-    DisposableEffect(recipeListViewModel) {
-        onDispose { recipeListViewModel.finishRecipeDeletionNotice() }
-    }
 
     RecipesAndItemsScreen(
         selectedTab = selectedTab.value,
-        showsRecipeDeletion = showsRecipeDeletion,
-        onRecipeDeletionNoticeFinished = recipeListViewModel::finishRecipeDeletionNotice,
         onTabSelect = { selectedTab.value = it },
         onCreateRecipeClick = onCreateRecipeClick,
         onCreateItemClick = onCreateItemClick,
@@ -95,25 +81,14 @@ fun RecipesAndItemsScreenHolder(
 @Composable
 fun RecipesAndItemsScreen(
     selectedTab: RecipesAndItemsTab,
-    showsRecipeDeletion: Boolean,
-    onRecipeDeletionNoticeFinished: () -> Unit,
     onTabSelect: (RecipesAndItemsTab) -> Unit,
     onCreateRecipeClick: () -> Unit,
     onCreateItemClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (RecipesAndItemsTab, Modifier) -> Unit,
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val recipeDeletedMessage = stringResource(Res.string.recipe_deleted)
-
-    LaunchedEffect(showsRecipeDeletion) {
-        if (!showsRecipeDeletion) return@LaunchedEffect
-        snackbarHostState.showSnackbar(recipeDeletedMessage, duration = SnackbarDuration.Short)
-        onRecipeDeletionNoticeFinished()
-    }
     Scaffold(
         modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             PrimaryTabRow(selectedTabIndex = selectedTab.ordinal) {
                 RecipesAndItemsTab.entries.forEach { tab ->
@@ -163,8 +138,6 @@ private fun RecipesAndItemsScreenPreview() {
     ScreenPreview {
         RecipesAndItemsScreen(
             selectedTab = RecipesAndItemsTab.ITEMS,
-            showsRecipeDeletion = false,
-            onRecipeDeletionNoticeFinished = {},
             onTabSelect = {},
             onCreateRecipeClick = {},
             onCreateItemClick = {},
