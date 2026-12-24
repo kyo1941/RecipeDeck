@@ -637,8 +637,9 @@ Session の品目のつながりの付け替えは `ShoppingSession.withItemLink
 #139 では、Recipe の画面から Recipe を削除できるようにした。
 
 - 削除がどこまで進んだか（`RecipeDeletionStatus`）は、買い物を終える操作（`FinishShoppingStatus`）と同じ理由で、1つの enum で持ち、`RecipeUiState.Shown` にだけ入れる
-- 画面を閉じる状態（`RecipeUiState.Closed`）は、「削除を進めている」と「監視で Recipe がなくなった」の組み合わせから導く。削除の結果を受けて閉じる形にはしない。監視の知らせは削除の結果より先に届きうるので、閉じる前に「このレシピは見つかりません」が一瞬出るためである
-- 削除は、途中で画面が閉じて ViewModel が消えても、最後まで進める（`NonCancellable`）。Recipe がなくなると、削除の結果が返る前に画面が閉じうるので、止めると残った編集（「UI の方針」）を消し忘れるためである
+- 削除は、画面より長く生きるスコープ（`AppGraph` の `applicationScope`）で動かす（`RecipeDeleter`）。Recipe が消えると、残った編集（「UI の方針」）を消す前に画面が閉じうるためである。ViewModel は結果を受け取るだけで、残った編集のことは知らない
+  - `viewModelScope` で動かし、残った編集を先に消す形は採らない。画面が閉じると後ろの処理が止まることを知らないと、順番の意味が読み取れないためである
+- 見ている間に Recipe がなくなったら、誰が消したかによらず画面を閉じる（`RecipeUiState.Closed`）。開いたときに初めからなかった場合だけ、「このレシピは見つかりません」（`NoLongerExists`）を出す。2つを同じ状態にすると、自分で削除したときにも「見つかりません」が出て、自分の削除かどうかを見分ける処理が要るためである
 
 ## AI / ML
 
