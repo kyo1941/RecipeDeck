@@ -45,6 +45,7 @@ import com.example.recipedeck.usecase.item.ObserveItemListUseCase
 import com.example.recipedeck.usecase.item.RenameItemUseCase
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.CreateRecipeUseCase
+import com.example.recipedeck.usecase.recipe.DeleteRecipeUseCase
 import com.example.recipedeck.usecase.recipe.EditRecipeUseCase
 import com.example.recipedeck.usecase.recipe.GetRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
@@ -178,6 +179,9 @@ interface AppGraph : ScreenViewModels {
     ): EditRecipeUseCase = EditRecipeUseCase(recipeRepository, itemRepository, transactionRunner)
 
     @Provides
+    fun provideDeleteRecipeUseCase(recipeRepository: RecipeRepository): DeleteRecipeUseCase = DeleteRecipeUseCase(recipeRepository)
+
+    @Provides
     fun providePlanAddingRecipesToShoppingSessionUseCase(
         recipeRepository: RecipeRepository,
         itemRepository: ItemRepository,
@@ -247,12 +251,16 @@ interface AppGraph : ScreenViewModels {
     @Provides
     fun provideRecipeViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
+        deleteRecipeUseCase: DeleteRecipeUseCase,
+        leftoverRecipeEditStore: LeftoverRecipeEditStore,
         undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
         RecipeViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
+            deleteRecipe = deleteRecipeUseCase,
+            leftoverRecipeEditStore = leftoverRecipeEditStore,
             undoAddingRecipes = undoAddingRecipesToShoppingSessionUseCase,
             undoableRecipeAdditions = undoableRecipeAdditions,
         )

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,12 @@ import com.example.recipedeck.ui.resources.added_to_shopping_list
 import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
 import com.example.recipedeck.ui.resources.navigation_back
 import com.example.recipedeck.ui.resources.recipe_add_to_shopping_list
+import com.example.recipedeck.ui.resources.recipe_delete
+import com.example.recipedeck.ui.resources.recipe_delete_cancel
+import com.example.recipedeck.ui.resources.recipe_delete_confirm
+import com.example.recipedeck.ui.resources.recipe_delete_failed
+import com.example.recipedeck.ui.resources.recipe_delete_message
+import com.example.recipedeck.ui.resources.recipe_delete_title
 import com.example.recipedeck.ui.resources.recipe_draft
 import com.example.recipedeck.ui.resources.recipe_edit
 import com.example.recipedeck.ui.resources.recipe_ingredients
@@ -59,7 +66,13 @@ fun RecipeScreenHolder(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     DisposableEffect(viewModel) {
-        onDispose { viewModel.discardUndoTarget() }
+        onDispose {
+            viewModel.discardUndoTarget()
+            viewModel.discardDeletionFailure()
+        }
+    }
+    LaunchedEffect(uiState) {
+        if (uiState == RecipeUiState.Closed) onBack()
     }
     RecipeScreen(
         uiState,
@@ -69,6 +82,10 @@ fun RecipeScreenHolder(
         onRetry = viewModel::retry,
         onUndoAddition = viewModel::undoAddition,
         onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
+        onDeletionRequest = viewModel::requestDeletion,
+        onDeletionCancel = viewModel::cancelDeletion,
+        onDeletionConfirm = viewModel::confirmDeletion,
+        onDeletionFailureNoticeFinished = viewModel::discardDeletionFailure,
         modifier = modifier,
     )
 }
@@ -82,10 +99,14 @@ fun RecipeScreen(
     onRetry: () -> Unit,
     onUndoAddition: () -> Unit,
     onUndoTargetDiscardIfStill: (SessionRecipeId) -> Unit,
+    onDeletionRequest: () -> Unit,
+    onDeletionCancel: () -> Unit,
+    onDeletionConfirm: () -> Unit,
+    onDeletionFailureNoticeFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
-        RecipeUiState.Loading -> RecipeFrame(onBack, modifier) { contentModifier ->
+        RecipeUiState.Loading, RecipeUiState.Closed -> RecipeFrame(onBack, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         RecipeUiState.NoLongerExists -> RecipeFrame(onBack, modifier) { contentModifier ->
@@ -101,6 +122,10 @@ fun RecipeScreen(
             onAddToShoppingListClick = onAddToShoppingListClick,
             onUndoAddition = onUndoAddition,
             onUndoTargetDiscardIfStill = onUndoTargetDiscardIfStill,
+            onDeletionRequest = onDeletionRequest,
+            onDeletionCancel = onDeletionCancel,
+            onDeletionConfirm = onDeletionConfirm,
+            onDeletionFailureNoticeFinished = onDeletionFailureNoticeFinished,
             modifier = modifier,
         )
     }
@@ -114,10 +139,15 @@ private fun ShownRecipe(
     onAddToShoppingListClick: () -> Unit,
     onUndoAddition: () -> Unit,
     onUndoTargetDiscardIfStill: (SessionRecipeId) -> Unit,
+    onDeletionRequest: () -> Unit,
+    onDeletionCancel: () -> Unit,
+    onDeletionConfirm: () -> Unit,
+    onDeletionFailureNoticeFinished: () -> Unit,
     modifier: Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val undoTarget = state.undoTarget
+    val isOperable = state.deletionStatus != RecipeDeletionStatus.DELETING
     val addedMessage = stringResource(Res.string.added_to_shopping_list)
     val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
     LaunchedEffect(undoTarget) {
@@ -127,18 +157,40 @@ private fun ShownRecipe(
             SnackbarResult.Dismissed -> onUndoTargetDiscardIfStill(undoTarget)
         }
     }
+    val deletionFailedMessage = stringResource(Res.string.recipe_delete_failed)
+    val showsDeletionFailure = state.deletionStatus == RecipeDeletionStatus.FAILED
+    LaunchedEffect(showsDeletionFailure) {
+        if (!showsDeletionFailure) return@LaunchedEffect
+        snackbarHostState.showSnackbar(deletionFailedMessage, duration = SnackbarDuration.Long)
+        onDeletionFailureNoticeFinished()
+    }
     RecipeFrame(
         onBack = onBack,
         modifier = modifier,
         title = { Text(state.name) },
         topBarActions = {
             if (!state.isDraft) {
-                TextButton(onClick = onAddToShoppingListClick) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
+                TextButton(onClick = onAddToShoppingListClick, enabled = isOperable) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
             }
-            TextButton(onClick = onEditClick) { Text(stringResource(Res.string.recipe_edit)) }
+            TextButton(onClick = onEditClick, enabled = isOperable) { Text(stringResource(Res.string.recipe_edit)) }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { contentModifier -> RecipeContent(state, contentModifier) }
+    ) { contentModifier -> RecipeContent(state, isOperable, onDeletionRequest, contentModifier) }
+
+    if (state.deletionStatus == RecipeDeletionStatus.CONFIRMING) {
+        RecipeDeletionConfirmationDialog(onCancel = onDeletionCancel, onConfirm = onDeletionConfirm)
+    }
+}
+
+@Composable
+private fun RecipeDeletionConfirmationDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(Res.string.recipe_delete_title)) },
+        text = { Text(stringResource(Res.string.recipe_delete_message)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.recipe_delete_confirm)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.recipe_delete_cancel)) } },
+    )
 }
 
 @Composable
@@ -164,7 +216,7 @@ private fun RecipeFrame(
 }
 
 @Composable
-private fun RecipeContent(state: RecipeUiState.Shown, modifier: Modifier) {
+private fun RecipeContent(state: RecipeUiState.Shown, isDeletable: Boolean, onDeletionRequest: () -> Unit, modifier: Modifier) {
     LazyColumn(modifier.fillMaxSize()) {
         if (state.isDraft) {
             item { ListItem(headlineContent = { Text(stringResource(Res.string.recipe_draft)) }) }
@@ -182,6 +234,9 @@ private fun RecipeContent(state: RecipeUiState.Shown, modifier: Modifier) {
         state.memo?.let { memo ->
             item { SectionTitle(stringResource(Res.string.recipe_memo)) }
             item { ListItem(headlineContent = { Text(memo) }) }
+        }
+        item {
+            TextButton(onClick = onDeletionRequest, enabled = isDeletable) { Text(stringResource(Res.string.recipe_delete)) }
         }
     }
 }
@@ -203,8 +258,14 @@ private fun RecipeScreenDraftPreview() {
     RecipeScreenShownPreview(isDraft = true)
 }
 
+@Preview
 @Composable
-private fun RecipeScreenShownPreview(isDraft: Boolean) {
+private fun RecipeScreenConfirmingDeletionPreview() {
+    RecipeScreenShownPreview(isDraft = false, deletionStatus = RecipeDeletionStatus.CONFIRMING)
+}
+
+@Composable
+private fun RecipeScreenShownPreview(isDraft: Boolean, deletionStatus: RecipeDeletionStatus = RecipeDeletionStatus.NOT_REQUESTED) {
     ScreenPreview {
         val halfPiece = Quantity.of(1, 2)?.let { Amount(it, QuantityNotation.FRACTION, AmountUnit.PIECE) }
         val gram = Quantity.of(200)?.let { Amount(it, QuantityNotation.DECIMAL, AmountUnit.GRAM) }
@@ -218,6 +279,7 @@ private fun RecipeScreenShownPreview(isDraft: Boolean) {
                     RecipeIngredientItem("生姜", null),
                 ),
                 memo = "強火で焼く",
+                deletionStatus = deletionStatus,
             ),
             onBack = {},
             onEditClick = {},
@@ -225,6 +287,10 @@ private fun RecipeScreenShownPreview(isDraft: Boolean) {
             onRetry = {},
             onUndoAddition = {},
             onUndoTargetDiscardIfStill = {},
+            onDeletionRequest = {},
+            onDeletionCancel = {},
+            onDeletionConfirm = {},
+            onDeletionFailureNoticeFinished = {},
         )
     }
 }
@@ -233,7 +299,7 @@ private fun RecipeScreenShownPreview(isDraft: Boolean) {
 @Composable
 private fun RecipeScreenNoLongerExistsPreview() {
     ScreenPreview {
-        RecipeScreen(RecipeUiState.NoLongerExists, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetDiscardIfStill = {})
+        RecipeScreen(RecipeUiState.NoLongerExists, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetDiscardIfStill = {}, onDeletionRequest = {}, onDeletionCancel = {}, onDeletionConfirm = {}, onDeletionFailureNoticeFinished = {})
     }
 }
 
@@ -241,6 +307,6 @@ private fun RecipeScreenNoLongerExistsPreview() {
 @Composable
 private fun RecipeScreenLoadFailedPreview() {
     ScreenPreview {
-        RecipeScreen(RecipeUiState.LoadFailed, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetDiscardIfStill = {})
+        RecipeScreen(RecipeUiState.LoadFailed, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetDiscardIfStill = {}, onDeletionRequest = {}, onDeletionCancel = {}, onDeletionConfirm = {}, onDeletionFailureNoticeFinished = {})
     }
 }
