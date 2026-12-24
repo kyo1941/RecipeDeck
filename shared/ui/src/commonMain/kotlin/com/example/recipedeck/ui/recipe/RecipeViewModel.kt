@@ -11,12 +11,14 @@ import com.example.recipedeck.ui.RetryableObservation
 import com.example.recipedeck.ui.shopping.UndoableRecipeAddition
 import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.recipe.DeleteRecipeResult
+import com.example.recipedeck.usecase.recipe.DeleteRecipeUseCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeResult
 import com.example.recipedeck.usecase.recipe.ObserveRecipeUseCase
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionResult
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +34,9 @@ import kotlinx.coroutines.launch
 class RecipeViewModel(
     private val recipeId: RecipeId,
     observeRecipe: ObserveRecipeUseCase,
-    private val recipeDeleter: RecipeDeleter,
+    private val deleteRecipe: DeleteRecipeUseCase,
+    private val leftoverRecipeEditStore: LeftoverRecipeEditStore,
+    private val applicationScope: CoroutineScope,
     private val undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
@@ -98,9 +102,9 @@ class RecipeViewModel(
 
     fun confirmDeletion() {
         if (!deletionStatus.compareAndSet(RecipeDeletionStatus.CONFIRMING, RecipeDeletionStatus.DELETING)) return
-        viewModelScope.launch {
-            when (val result = recipeDeleter.delete(recipeId)) {
-                DeleteRecipeResult.Deleted -> Unit
+        applicationScope.launch {
+            when (val result = deleteRecipe(recipeId)) {
+                DeleteRecipeResult.Deleted -> leftoverRecipeEditStore.delete(LeftoverRecipeEditKey.OfRecipe(recipeId))
                 is DeleteRecipeResult.Unexpected -> {
                     logger.e(result.cause) { "Recipe を削除できなかった" }
                     deletionStatus.value = RecipeDeletionStatus.FAILED

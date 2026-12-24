@@ -27,7 +27,6 @@ import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKeeper
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
-import com.example.recipedeck.ui.recipe.RecipeDeleter
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
@@ -257,23 +256,20 @@ interface AppGraph : ScreenViewModels {
         GetRecipeUseCase(recipeRepository, itemRepository)
 
     @Provides
-    fun provideRecipeDeleter(
+    fun provideRecipeViewModelFactory(
+        observeRecipeUseCase: ObserveRecipeUseCase,
         deleteRecipeUseCase: DeleteRecipeUseCase,
         leftoverRecipeEditStore: LeftoverRecipeEditStore,
         applicationScope: CoroutineScope,
-    ): RecipeDeleter = RecipeDeleter(deleteRecipeUseCase, leftoverRecipeEditStore, applicationScope)
-
-    @Provides
-    fun provideRecipeViewModelFactory(
-        observeRecipeUseCase: ObserveRecipeUseCase,
-        recipeDeleter: RecipeDeleter,
         undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
         RecipeViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
-            recipeDeleter = recipeDeleter,
+            deleteRecipe = deleteRecipeUseCase,
+            leftoverRecipeEditStore = leftoverRecipeEditStore,
+            applicationScope = applicationScope,
             undoAddingRecipes = undoAddingRecipesToShoppingSessionUseCase,
             undoableRecipeAdditions = undoableRecipeAdditions,
         )
