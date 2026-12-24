@@ -150,6 +150,8 @@ private fun ShownRecipe(
     val isOperable = state.deletionStatus != RecipeDeletionStatus.DELETING
     val addedMessage = stringResource(Res.string.added_to_shopping_list)
     val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
+    val deletionFailedMessage = stringResource(Res.string.recipe_delete_failed)
+    val showsDeletionFailure = state.deletionStatus == RecipeDeletionStatus.FAILED
     LaunchedEffect(undoTarget) {
         if (undoTarget == null) return@LaunchedEffect
         when (snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
@@ -157,8 +159,6 @@ private fun ShownRecipe(
             SnackbarResult.Dismissed -> onUndoTargetDiscardIfStill(undoTarget)
         }
     }
-    val deletionFailedMessage = stringResource(Res.string.recipe_delete_failed)
-    val showsDeletionFailure = state.deletionStatus == RecipeDeletionStatus.FAILED
     LaunchedEffect(showsDeletionFailure) {
         if (!showsDeletionFailure) return@LaunchedEffect
         snackbarHostState.showSnackbar(deletionFailedMessage, duration = SnackbarDuration.Long)
