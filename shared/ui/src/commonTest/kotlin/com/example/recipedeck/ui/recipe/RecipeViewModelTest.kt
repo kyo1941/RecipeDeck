@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui.recipe
 
-import androidx.lifecycle.viewModelScope
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
@@ -24,16 +23,17 @@ import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessio
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -44,6 +44,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -81,15 +82,13 @@ class RecipeViewModelTest {
     private fun recipeViewModel(
         observeRecipe: ObserveRecipeUseCase,
         deleteRecipe: DeleteRecipeUseCase = DeleteRecipeUseCase { DeleteRecipeResult.Deleted },
-        leftoverRecipeEditStore: LeftoverRecipeEditStore = FakeLeftoverRecipeEditStore(),
         undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase =
             UndoAddingRecipesToShoppingSessionUseCase { UndoAddingRecipesToShoppingSessionResult.Undone },
         undoableRecipeAdditions: UndoableRecipeAdditions = UndoableRecipeAdditions(),
     ) = RecipeViewModel(
         recipeId = RecipeId("recipe-1"),
         observeRecipe = observeRecipe,
-        deleteRecipe = deleteRecipe,
-        leftoverRecipeEditStore = leftoverRecipeEditStore,
+        recipeDeleter = RecipeDeleter(deleteRecipe, FakeLeftoverRecipeEditStore(), CoroutineScope(UnconfinedTestDispatcher())),
         undoAddingRecipes = undoAddingRecipes,
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
@@ -297,73 +296,56 @@ class RecipeViewModelTest {
     }
 
     @Test
-    fun 削除したRecipeがなくなったら画面を閉じる状態にする() = runTest {
+    fun 見ている間にRecipeがなくなったら削除の結果を待たずに閉じる() = runTest {
         val results = MutableStateFlow<ObserveRecipeResult>(found())
-        val finishDeletion = CompletableDeferred<Unit>()
-        val deleted = mutableListOf<RecipeId>()
+        var deletions = 0
         val viewModel = recipeViewModel(
             observeRecipe = { results },
             deleteRecipe = {
-                deleted += it
-                finishDeletion.await()
-                DeleteRecipeResult.Deleted
+                deletions++
+                awaitCancellation()
             },
         )
         subscribe(viewModel)
-
         viewModel.requestDeletion()
         viewModel.confirmDeletion()
         viewModel.requestDeletion()
         viewModel.confirmDeletion()
         assertEquals(RecipeDeletionStatus.DELETING, viewModel.deletionStatus())
-        assertEquals(listOf(RecipeId("recipe-1")), deleted)
+        assertEquals(1, deletions)
 
         results.value = ObserveRecipeResult.RecipeNoLongerExists
-        assertEquals(RecipeUiState.Closed, viewModel.uiState.value)
 
-        finishDeletion.complete(Unit)
         assertEquals(RecipeUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
-    fun 削除の途中で画面が閉じてもそのRecipeの残った編集だけを消す() = runTest {
-        val leftover = LeftoverRecipeEdit(name = "生姜焼き", isDraft = false, memo = "", ingredients = emptyList())
-        val otherKey = LeftoverRecipeEditKey.OfRecipe(RecipeId("recipe-2"))
-        val store = FakeLeftoverRecipeEditStore(LeftoverRecipeEditKey.OfRecipe(RecipeId("recipe-1")) to leftover, otherKey to leftover)
-        val finishDeletion = CompletableDeferred<Unit>()
-        val viewModel = recipeViewModel(
-            observeRecipe = { flowOf(found()) },
-            deleteRecipe = {
-                finishDeletion.await()
-                DeleteRecipeResult.Deleted
-            },
-            leftoverRecipeEditStore = store,
-        )
+    fun 画面から長く離れている間にRecipeがなくなっても戻ったら閉じる() = runTest(UnconfinedTestDispatcher()) {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val results = MutableStateFlow<ObserveRecipeResult>(found())
+        val viewModel = recipeViewModel(observeRecipe = { results })
+        val watching = launch { viewModel.uiState.collect {} }
+        watching.cancel()
+        advanceTimeBy(1.minutes)
+        assertEquals(0, results.subscriptionCount.value)
+
+        results.value = ObserveRecipeResult.RecipeNoLongerExists
         subscribe(viewModel)
-        viewModel.requestDeletion()
-        viewModel.confirmDeletion()
 
-        viewModel.viewModelScope.cancel()
-        finishDeletion.complete(Unit)
-
-        assertEquals(mapOf<LeftoverRecipeEditKey, LeftoverRecipeEdit>(otherKey to leftover), store.edits.value)
+        assertEquals(RecipeUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
-    fun 削除に失敗したら残った編集を消さずに知らせ知らせ終えたら元に戻す() = runTest {
-        val key = LeftoverRecipeEditKey.OfRecipe(RecipeId("recipe-1"))
-        val store = FakeLeftoverRecipeEditStore(key to LeftoverRecipeEdit(name = "生姜焼き", isDraft = false, memo = "", ingredients = emptyList()))
+    fun 削除に失敗したら知らせ知らせ終えたら元に戻す() = runTest {
         val viewModel = recipeViewModel(
             observeRecipe = { flowOf(found()) },
             deleteRecipe = { DeleteRecipeResult.Unexpected(IllegalStateException()) },
-            leftoverRecipeEditStore = store,
         )
         subscribe(viewModel)
 
         viewModel.requestDeletion()
         viewModel.confirmDeletion()
         assertEquals(RecipeDeletionStatus.FAILED, viewModel.deletionStatus())
-        assertEquals(setOf<LeftoverRecipeEditKey>(key), store.edits.value.keys)
 
         viewModel.discardDeletionFailure()
         assertEquals(RecipeDeletionStatus.NOT_REQUESTED, viewModel.deletionStatus())
