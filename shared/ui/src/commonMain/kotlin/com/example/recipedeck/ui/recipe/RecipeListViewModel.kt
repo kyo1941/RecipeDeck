@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 class RecipeListViewModel(
     observeRecipeList: ObserveRecipeListUseCase,
     private val leftoverEdits: LeftoverRecipeEditStore,
+    private val recipeDeletionNotice: RecipeDeletionNotice,
 ) : ViewModel() {
     private val recipeListObservation = RetryableObservation { observeRecipeList() }
 
@@ -32,9 +33,13 @@ class RecipeListViewModel(
         .map { it != null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 
+    val showsRecipeDeletion: StateFlow<Boolean> = recipeDeletionNotice.isPending
+
     fun discardLeftoverNewRecipe() {
         viewModelScope.launch { leftoverEdits.delete(LeftoverRecipeEditKey.NewRecipe) }
     }
+
+    fun finishRecipeDeletionNotice() = recipeDeletionNotice.finish()
 
     fun retry() = recipeListObservation.retry()
 

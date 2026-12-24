@@ -53,7 +53,7 @@ class RecipeListViewModelTest {
     @Test
     fun 最初の結果が届くまでは読み込み中になる() = runTest {
         val results = MutableSharedFlow<ObserveRecipeListResult>()
-        val viewModel = RecipeListViewModel(observeRecipeList = { results }, leftoverEdits = FakeLeftoverRecipeEditStore())
+        val viewModel = RecipeListViewModel(observeRecipeList = { results }, leftoverEdits = FakeLeftoverRecipeEditStore(), recipeDeletionNotice = RecipeDeletionNotice())
         subscribe(viewModel)
 
         assertEquals(RecipeListUiState.Loading, viewModel.uiState.value)
@@ -65,7 +65,7 @@ class RecipeListViewModelTest {
 
     @Test
     fun Recipeが1件もなければそのことを状態にする() = runTest {
-        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(persistentSetOf())) }, leftoverEdits = FakeLeftoverRecipeEditStore())
+        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(persistentSetOf())) }, leftoverEdits = FakeLeftoverRecipeEditStore(), recipeDeletionNotice = RecipeDeletionNotice())
         subscribe(viewModel)
 
         assertEquals(RecipeListUiState.NoRecipes, viewModel.uiState.value)
@@ -78,7 +78,7 @@ class RecipeListViewModelTest {
             recipe("recipe-2", "サラダ"),
             recipe("recipe-1", "生姜焼き"),
         )
-        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(recipes)) }, leftoverEdits = FakeLeftoverRecipeEditStore())
+        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(recipes)) }, leftoverEdits = FakeLeftoverRecipeEditStore(), recipeDeletionNotice = RecipeDeletionNotice())
         subscribe(viewModel)
 
         val expected = persistentListOf(
@@ -92,7 +92,7 @@ class RecipeListViewModelTest {
     @Test
     fun 下書きのRecipeはそのことを行に持つ() = runTest {
         val recipes = persistentSetOf(recipe("recipe-1", "生姜焼き", RecipeStatus.DRAFT), recipe("recipe-2", "麻婆豆腐"))
-        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(recipes)) }, leftoverEdits = FakeLeftoverRecipeEditStore())
+        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(recipes)) }, leftoverEdits = FakeLeftoverRecipeEditStore(), recipeDeletionNotice = RecipeDeletionNotice())
         subscribe(viewModel)
 
         val expected = persistentListOf(
@@ -104,7 +104,7 @@ class RecipeListViewModelTest {
 
     @Test
     fun 読み込みに失敗したらそのことを状態にする() = runTest {
-        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Unexpected(IllegalStateException())) }, leftoverEdits = FakeLeftoverRecipeEditStore())
+        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Unexpected(IllegalStateException())) }, leftoverEdits = FakeLeftoverRecipeEditStore(), recipeDeletionNotice = RecipeDeletionNotice())
         subscribe(viewModel)
 
         assertEquals(RecipeListUiState.LoadFailed, viewModel.uiState.value)
@@ -113,7 +113,7 @@ class RecipeListViewModelTest {
     @Test
     fun 結果が届き直すたびに状態を置き換える() = runTest {
         val results = MutableSharedFlow<ObserveRecipeListResult>()
-        val viewModel = RecipeListViewModel(observeRecipeList = { results }, leftoverEdits = FakeLeftoverRecipeEditStore())
+        val viewModel = RecipeListViewModel(observeRecipeList = { results }, leftoverEdits = FakeLeftoverRecipeEditStore(), recipeDeletionNotice = RecipeDeletionNotice())
         subscribe(viewModel)
 
         results.emit(ObserveRecipeListResult.Listed(persistentSetOf(recipe("recipe-1", "生姜焼き"))))
@@ -139,6 +139,7 @@ class RecipeListViewModelTest {
                 }
             },
             leftoverEdits = FakeLeftoverRecipeEditStore(),
+            recipeDeletionNotice = RecipeDeletionNotice(),
         )
         subscribe(viewModel)
         assertEquals(RecipeListUiState.LoadFailed, viewModel.uiState.value)
@@ -154,12 +155,29 @@ class RecipeListViewModelTest {
         val leftoverEdits = FakeLeftoverRecipeEditStore(
             LeftoverRecipeEditKey.NewRecipe to LeftoverRecipeEdit(name = "途中", isDraft = false, memo = "", ingredients = emptyList()),
         )
-        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(persistentSetOf())) }, leftoverEdits = leftoverEdits)
+        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(persistentSetOf())) }, leftoverEdits = leftoverEdits, recipeDeletionNotice = RecipeDeletionNotice())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.hasLeftoverNewRecipe.collect {} }
         assertEquals(true, viewModel.hasLeftoverNewRecipe.value)
 
         viewModel.discardLeftoverNewRecipe()
 
         assertEquals(false, viewModel.hasLeftoverNewRecipe.value)
+    }
+
+    @Test
+    fun Recipeが削除されたことを知らせ終えるまで示す() = runTest {
+        val notice = RecipeDeletionNotice()
+        val viewModel = RecipeListViewModel(
+            observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(persistentSetOf())) },
+            leftoverEdits = FakeLeftoverRecipeEditStore(),
+            recipeDeletionNotice = notice,
+        )
+        assertEquals(false, viewModel.showsRecipeDeletion.value)
+
+        notice.post()
+        assertEquals(true, viewModel.showsRecipeDeletion.value)
+
+        viewModel.finishRecipeDeletionNotice()
+        assertEquals(false, viewModel.showsRecipeDeletion.value)
     }
 }

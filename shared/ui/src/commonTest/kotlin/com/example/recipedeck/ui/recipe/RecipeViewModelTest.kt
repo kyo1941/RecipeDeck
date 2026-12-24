@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -44,10 +43,11 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.fail
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -82,6 +82,8 @@ class RecipeViewModelTest {
             ingredients = ingredients.toImmutableList(),
         )
 
+    private val recipeDeletionNotice = RecipeDeletionNotice()
+
     private fun recipeViewModel(
         observeRecipe: ObserveRecipeUseCase,
         deleteRecipe: DeleteRecipeUseCase = DeleteRecipeUseCase { DeleteRecipeResult.Deleted },
@@ -95,6 +97,7 @@ class RecipeViewModelTest {
         deleteRecipe = deleteRecipe,
         leftoverRecipeEditStore = leftoverRecipeEditStore,
         applicationScope = CoroutineScope(UnconfinedTestDispatcher()),
+        recipeDeletionNotice = recipeDeletionNotice,
         undoAddingRecipes = undoAddingRecipes,
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
@@ -156,11 +159,12 @@ class RecipeViewModelTest {
     }
 
     @Test
-    fun Recipeが見つからなければそのことを状態にする() = runTest {
+    fun 開いた時点でRecipeがなくても閉じて削除されたことを知らせる() = runTest {
         val viewModel = recipeViewModel(observeRecipe = { flowOf(ObserveRecipeResult.RecipeNoLongerExists) })
         subscribe(viewModel)
 
-        assertEquals(RecipeUiState.NoLongerExists, viewModel.uiState.value)
+        assertEquals(RecipeUiState.Closed, viewModel.uiState.value)
+        assertTrue(recipeDeletionNotice.isPending.value)
     }
 
     @Test
@@ -319,26 +323,12 @@ class RecipeViewModelTest {
         viewModel.confirmDeletion()
         assertEquals(RecipeDeletionStatus.DELETING, viewModel.deletionStatus())
         assertEquals(1, deletions)
+        assertFalse(recipeDeletionNotice.isPending.value)
 
         results.value = ObserveRecipeResult.RecipeNoLongerExists
 
         assertEquals(RecipeUiState.Closed, viewModel.uiState.value)
-    }
-
-    @Test
-    fun 画面から長く離れている間にRecipeがなくなっても戻ったら閉じる() = runTest(UnconfinedTestDispatcher()) {
-        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-        val results = MutableStateFlow<ObserveRecipeResult>(found())
-        val viewModel = recipeViewModel(observeRecipe = { results })
-        val watching = launch { viewModel.uiState.collect {} }
-        watching.cancel()
-        advanceTimeBy(1.minutes)
-        assertEquals(0, results.subscriptionCount.value)
-
-        results.value = ObserveRecipeResult.RecipeNoLongerExists
-        subscribe(viewModel)
-
-        assertEquals(RecipeUiState.Closed, viewModel.uiState.value)
+        assertTrue(recipeDeletionNotice.isPending.value)
     }
 
     @Test

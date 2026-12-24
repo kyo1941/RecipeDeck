@@ -37,26 +37,26 @@ class RecipeViewModel(
     private val deleteRecipe: DeleteRecipeUseCase,
     private val leftoverRecipeEditStore: LeftoverRecipeEditStore,
     private val applicationScope: CoroutineScope,
+    private val recipeDeletionNotice: RecipeDeletionNotice,
     private val undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
     private val recipeObservation = RetryableObservation { observeRecipe(recipeId) }
     private val undoTarget = MutableStateFlow<SessionRecipeId?>(null)
     private val deletionStatus = MutableStateFlow(RecipeDeletionStatus.NOT_REQUESTED)
-    private var hasFoundRecipe = false
 
     val uiState: StateFlow<RecipeUiState> = combine(
         recipeObservation.results
             .onEach { result ->
                 when (result) {
-                    is ObserveRecipeResult.Found -> hasFoundRecipe = true
-                    ObserveRecipeResult.RecipeNoLongerExists -> Unit
+                    is ObserveRecipeResult.Found -> Unit
+                    ObserveRecipeResult.RecipeNoLongerExists -> recipeDeletionNotice.post()
                     is ObserveRecipeResult.Unexpected -> logger.e(result.cause) { "Recipe を読み込めなかった" }
                 }
             },
         undoTarget,
         deletionStatus,
-    ) { result, target, status -> result.toUiState(target, status, hasFoundRecipe) }
+    ) { result, target, status -> result.toUiState(target, status) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RecipeUiState.Loading)
 
     init {
@@ -137,7 +137,6 @@ sealed interface RecipeUiState {
         val undoTarget: SessionRecipeId? = null,
         val deletionStatus: RecipeDeletionStatus = RecipeDeletionStatus.NOT_REQUESTED,
     ) : RecipeUiState
-    data object NoLongerExists : RecipeUiState
     data object LoadFailed : RecipeUiState
     data object Closed : RecipeUiState
 }
@@ -149,7 +148,7 @@ data class RecipeIngredientItem(
     val amount: Amount?,
 )
 
-private fun ObserveRecipeResult.toUiState(undoTarget: SessionRecipeId?, deletionStatus: RecipeDeletionStatus, hasFoundRecipe: Boolean): RecipeUiState = when (this) {
+private fun ObserveRecipeResult.toUiState(undoTarget: SessionRecipeId?, deletionStatus: RecipeDeletionStatus): RecipeUiState = when (this) {
     is ObserveRecipeResult.Found -> RecipeUiState.Shown(
         name = recipe.name.value,
         isDraft = recipe.status == RecipeStatus.DRAFT,
@@ -158,6 +157,6 @@ private fun ObserveRecipeResult.toUiState(undoTarget: SessionRecipeId?, deletion
         undoTarget = undoTarget,
         deletionStatus = deletionStatus,
     )
-    ObserveRecipeResult.RecipeNoLongerExists -> if (hasFoundRecipe) RecipeUiState.Closed else RecipeUiState.NoLongerExists
+    ObserveRecipeResult.RecipeNoLongerExists -> RecipeUiState.Closed
     is ObserveRecipeResult.Unexpected -> RecipeUiState.LoadFailed
 }

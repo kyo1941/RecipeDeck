@@ -51,7 +51,6 @@ import com.example.recipedeck.ui.resources.recipe_ingredients
 import com.example.recipedeck.ui.resources.recipe_load_failed
 import com.example.recipedeck.ui.resources.recipe_memo
 import com.example.recipedeck.ui.resources.recipe_no_ingredients
-import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 
@@ -108,9 +107,6 @@ fun RecipeScreen(
     when (uiState) {
         RecipeUiState.Loading, RecipeUiState.Closed -> RecipeFrame(onBack, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
-        }
-        RecipeUiState.NoLongerExists -> RecipeFrame(onBack, modifier) { contentModifier ->
-            CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
         }
         RecipeUiState.LoadFailed -> RecipeFrame(onBack, modifier) { contentModifier ->
             LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
@@ -292,14 +288,6 @@ private fun RecipeScreenShownPreview(isDraft: Boolean, deletionStatus: RecipeDel
             onDeletionConfirm = {},
             onDeletionFailureNoticeFinished = {},
         )
-    }
-}
-
-@Preview
-@Composable
-private fun RecipeScreenNoLongerExistsPreview() {
-    ScreenPreview {
-        RecipeScreen(RecipeUiState.NoLongerExists, onBack = {}, onEditClick = {}, onAddToShoppingListClick = {}, onRetry = {}, onUndoAddition = {}, onUndoTargetDiscardIfStill = {}, onDeletionRequest = {}, onDeletionCancel = {}, onDeletionConfirm = {}, onDeletionFailureNoticeFinished = {})
     }
 }
 
