@@ -51,6 +51,9 @@ class RoomRecipeRepository(private val database: RecipeDeckDatabase) : RecipeRep
             }
         }
 
+    override suspend fun delete(id: RecipeId): Outcome<Unit, RecipeRepositoryFailure> =
+        outcomeOf(RecipeRepositoryFailure::Unexpected) { dao.deleteRecipe(id.value) }
+
     override suspend fun findById(id: RecipeId): Outcome<Recipe?, RecipeRepositoryFailure> =
         outcomeOf(RecipeRepositoryFailure::Unexpected) {
             database.withReadTransaction {
