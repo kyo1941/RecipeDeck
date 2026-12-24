@@ -639,8 +639,8 @@ Session の品目のつながりの付け替えは `ShoppingSession.withItemLink
 - 削除がどこまで進んだか（`RecipeDeletionStatus`）は、買い物を終える操作（`FinishShoppingStatus`）と同じ理由で、1つの enum で持ち、`RecipeUiState.Shown` にだけ入れる
 - 削除は、画面より長く生きるスコープ（`AppGraph` の `applicationScope`）で動かす。Recipe が消えると、残った編集（「UI の方針」）を消す前に画面が閉じうるためである。UseCase を呼び、結果を振り分けるのは、ほかの操作と同じく ViewModel が行い、外から渡すのはスコープだけにする
   - `viewModelScope` で動かし、残った編集を先に消す形は採らない。画面が閉じると後ろの処理が止まることを知らないと、順番の意味が読み取れないためである
-- 監視から Recipe がないと届いたら（`RecipeNoLongerExists`）、画面を閉じて一覧に戻り、一覧の画面の Snackbar で「レシピを削除しました」と知らせる。この画面で削除したときも、開いた時点でもうなかったときも同じにする。開くのは一覧からだけで、開いた時点でないのは、削除の直後にアプリが終わって画面が復元されたときなどに限られるためである
-  - 知らせは、一覧の ViewModel が読む状態（`RecipeDeletionNotice`）で渡す。画面が復元されたときは一覧の ViewModel がまだなく、`SharedFlow` で流すと落ちるためである
+- 監視から Recipe がないと届いたら（`RecipeNoLongerExists`）、この画面で削除を始めていれば（`RecipeDeletionStatus.DELETING`）画面を閉じ（`Closed`）、そうでなければ見つからないことを示す（`NoLongerExists`）。見つからないことを示すのは、削除の直後にアプリが終わって画面が復元されたときなどである
+  - 閉じるのは、削除の結果を受けたときではなく、監視から届いたときにする。監視のほうが先に届きうるので、結果を待つと、自分で削除したのに見つからないと一瞬示すことがあるためである
 
 ## AI / ML
 
