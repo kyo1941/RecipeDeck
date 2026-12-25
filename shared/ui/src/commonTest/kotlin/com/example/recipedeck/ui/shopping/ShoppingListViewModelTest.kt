@@ -1242,6 +1242,23 @@ class ShoppingListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
+    fun 外せなかったことを知らせている間にもう一度外すと前の知らせを閉じる() = runTest {
+        val results = ArrayDeque(
+            listOf(
+                MarkShoppingListItemSourcesExcludedResult.Unexpected(IllegalStateException()),
+                MarkShoppingListItemSourcesExcludedResult.Marked(sourceIds("1")),
+            ),
+        )
+        val viewModel = shownViewModel(negi(isPurchased = false), markSourcesExcluded = { _, _ -> results.removeFirst() })
+        viewModel.remove(negiId, setOf(RecipeId("mapo-tofu")))
+
+        viewModel.remove(negiId, setOf(RecipeId("mapo-tofu")))
+
+        assertEquals(false, viewModel.showsRemovalFailure.value)
+    }
+
+    @Test
     @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 外す保存を待つ間に買い物を終える確認を開いても外せなかったことを知らせる() = runTest {
         val mark = HeldMarkShoppingListItemPurchased()

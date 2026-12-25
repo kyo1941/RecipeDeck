@@ -147,12 +147,12 @@ class ShoppingListViewModel(
      * 今は手動追加のある品目ができないので、Recipe から来た内訳だけを外す。
      */
     fun remove(sessionItemId: SessionItemId, recipeIds: Set<RecipeId>) {
+        discardRemovalFailure()
         if (finishStatus.value == FinishShoppingStatus.FINISHING) return
         val shown = uiState.value as? ShoppingListUiState.Shown ?: return
         val item = shown.items.find { it.sessionItemId == sessionItemId } ?: return
         val sourcesToRemove = item.recipeSources.filter { it.recipeId in recipeIds }.ifEmpty { return }
 
-        discardRemovalFailure()
         val target = ShoppingListUndoTarget.ItemRemoval(
             displayName = item.displayName,
             sourceIds = sourcesToRemove.flatMap { it.sourceIds }.toSet(),
