@@ -66,6 +66,16 @@ describe('reportTestCaseChanges', () => {
     assert.doesNotMatch(call.body, /- 保存する/);
   });
 
+  it('leaves out the test names when they do not fit in a comment', async () => {
+    const testNames = Array.from({ length: 1000 }, (_, index) => `${'長い名前'.repeat(20)}${index}`);
+
+    const [{ body }] = await report({ before: [], after: testNames });
+
+    assert.match(body, /1000件追加、0件削除/);
+    assert.match(body, /省略/);
+    assert.doesNotMatch(body, /長い名前/);
+  });
+
   it('does not comment when no test case changes', async () => {
     assert.deepEqual(await report({ before: ['保存する'], after: ['保存する'] }), []);
   });
