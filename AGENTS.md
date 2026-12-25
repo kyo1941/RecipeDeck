@@ -10,6 +10,11 @@ PR を作るときは、[docs/pull-requests.md](docs/pull-requests.md) の目安
 - 仕様や設計に関わる変更をした PR では、`docs/` の該当ファイルも同じ PR で更新する
 - `docs/` には現在の仕様・設計（暫定の挙動やその理由を含む）だけを書き、未確定事項や今後の検討・作業は GitHub Issue で管理する。参照は Issue から `docs/` への片方向を基本とし、`docs/` 側に未確定事項の一覧や個別の Issue 番号は溜めない
 
+## 作業場所と片付け
+
+- ファイルを変更する作業は、worktree `../RecipeDeck-issue-<番号>-<作業の内容>` で行い、`local.properties` をコピーする
+- マージ後は、マージ先のブランチ（通常は `main`）を追従させ、使い終わった worktree とブランチを撤去する
+
 ## 名前を変えるとき
 
 - 古い名前を、Kotlin のコードのほか、`iosApp` の Swift と `docs/` でも grep で探して直す。Kotlin の参照の漏れはコンパイルで見つかるが、Swift から呼ぶ名前は iOS アプリのビルドまで流さないと見つからず、docs の記述はどこでも見つからないため
