@@ -14,6 +14,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.ingredient.IngredientInput
@@ -30,6 +32,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -121,6 +124,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeを読んで倍率1の分量で材料を並べる() = runTest {
         val viewModel = viewModel()
 
@@ -133,6 +137,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 倍率を選んでも欄の分量は変わらない() = runTest {
         val viewModel = viewModel()
         viewModel.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("5"))
@@ -143,7 +148,8 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 倍率と材料の最終形を渡し今回だけ足す材料には倍率を掛けず追加できたら閉じる() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 倍率と材料の最終形を渡し今回だけ足す材料には倍率を掛けない() = runTest {
         val viewModel = viewModel()
         viewModel.selectMultiplier(multiplier(2))
         val porkKey = viewModel.editor.form.recipeIngredients.last().key
@@ -163,10 +169,20 @@ class AddRecipeToShoppingSessionViewModelTest {
             ),
             addedIngredients,
         )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 追加できたら閉じる() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.save()
+
         assertEquals(AddRecipeToShoppingSessionUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 追加できたら追加したRecipeとSession内のRecipeを流す() = runTest {
         val received = mutableListOf<UndoableRecipeAddition>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { undoableRecipeAdditions.added.collect { received += it } }
@@ -178,6 +194,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 倍率を掛けた数量は入力形式を引き継ぎ手で打てる桁を超えても正確に渡す() = runTest {
         val eighth = Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)
         val viewModel = viewModel(
@@ -193,6 +210,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 手で直した数量にも倍率を掛けて渡す() = runTest {
         val viewModel = viewModel()
         viewModel.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("3"))
@@ -204,6 +222,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 名前がなく分量だけある今回だけの材料は保存を断られたらその行に名前が要ると示す() = runTest {
         val viewModel = viewModel(result = { AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired(additionIndex = 0, persistentListOf(2)) })
         val extraKey = viewModel.addExtra()
@@ -216,20 +235,31 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 保存中にもう一度保存しても追加は1回だけで保存中は倍率を変えられない() = runTest {
+    @TestCase(Situation.REJECTED)
+    fun 保存中にもう一度保存しても追加は1回だけ() = runTest {
         val pending = CompletableDeferred<AddRecipesToShoppingSessionResult>()
         val viewModel = viewModel(result = { pending.await() })
 
         viewModel.save()
-        viewModel.selectMultiplier(multiplier(2))
         viewModel.save()
-        assertEquals(multiplier(1), viewModel.editing.multiplier.multiplierToApply)
         pending.complete(AddRecipesToShoppingSessionResult.Added(persistentListOf(addedSessionRecipeId), persistentListOf()))
 
         assertEquals(1, addCount)
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
+    fun 保存中は倍率を変えられない() = runTest {
+        val viewModel = viewModel(result = { awaitCancellation() })
+        viewModel.save()
+
+        viewModel.selectMultiplier(multiplier(2))
+
+        assertEquals(multiplier(1), viewModel.editing.multiplier.multiplierToApply)
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 追加に失敗したら入力を残して失敗を示す() = runTest {
         val viewModel = viewModel(result = { AddRecipesToShoppingSessionResult.Unexpected(IllegalStateException("disk is full")) })
         viewModel.selectMultiplier(multiplier(2))
@@ -241,6 +271,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 追加するときにRecipeが無くなっていたら見つからないことを示す() = runTest {
         val viewModel = viewModel(result = { AddRecipesToShoppingSessionResult.RecipeNoLongerExists(additionIndex = 0) })
 
@@ -250,6 +281,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 何も変えていなければ確かめずに閉じる() = runTest {
         val viewModel = viewModel()
 
@@ -259,18 +291,30 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 変えていれば閉じる前に確かめ破棄すると閉じる() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 変えていれば閉じる前に確かめる() = runTest {
         val viewModel = viewModel()
         viewModel.selectMultiplier(multiplier(2))
 
         viewModel.requestClose()
+
         assertTrue(viewModel.editor.isConfirmingDiscard)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 変えた内容を破棄すると閉じる() = runTest {
+        val viewModel = viewModel()
+        viewModel.selectMultiplier(multiplier(2))
+        viewModel.requestClose()
+
         viewModel.discard()
 
         assertEquals(AddRecipeToShoppingSessionUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 倍率を戻せば変えていないことになる() = runTest {
         val viewModel = viewModel()
         viewModel.selectMultiplier(multiplier(2))
@@ -282,6 +326,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今回だけの材料の名前を打つと既存のItemを探して候補にする() = runTest {
         val viewModel = viewModel(searchItems = { keyword -> SearchItemsResult.Found(persistentListOf(pork).takeIf { keyword == "豚" } ?: persistentListOf()) })
         val extraKey = viewModel.addExtra()
@@ -292,6 +337,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun Recipeが無ければ見つからないことを示す() = runTest {
         val viewModel = viewModel(recipe = GetRecipeResult.RecipeNoLongerExists)
 
@@ -299,7 +345,16 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    fun 読み込みに失敗したら再試行で読み直す() = runTest {
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 読み込みに失敗したらそのことを状態にする() = runTest {
+        val viewModel = viewModel(recipe = GetRecipeResult.Unexpected(IllegalStateException("broken")))
+
+        assertEquals(AddRecipeToShoppingSessionUiState.LoadFailed, viewModel.uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 再試行するとRecipeを読み直す() = runTest {
         var results = listOf<GetRecipeResult>(GetRecipeResult.Unexpected(IllegalStateException("broken")), mapoTofu)
         val viewModel = viewModel(getRecipe = { results.first().also { results = results.drop(1) } })
         assertEquals(AddRecipeToShoppingSessionUiState.LoadFailed, viewModel.uiState.value)

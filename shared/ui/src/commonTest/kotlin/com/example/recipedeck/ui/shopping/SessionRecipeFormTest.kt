@@ -14,6 +14,8 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
@@ -57,7 +59,20 @@ class SessionRecipeFormTest {
     private fun porkInput(quantity: Quantity, unit: AmountUnit? = AmountUnit.GRAM) =
         SessionIngredientInput(IngredientInput(ItemInput.Selected(pork.id), quantity, QuantityNotation.DECIMAL, unit), isExcluded = false)
 
+    private val formWithTwoIngredientsAndExtra = SessionRecipeForm.of(
+        RecipeCartEntry(
+            recipeId = recipeId,
+            recipeName = notBlank("麻婆豆腐"),
+            appliedMultiplier = multiplier(1),
+            recipeIngredients = persistentListOf(
+                RecipeCartEntry.RecipeIngredient(pork, amount = null, isExcluded = false),
+                RecipeCartEntry.RecipeIngredient(greenOnion, amount = null, isExcluded = false),
+            ),
+        ),
+    ).withExtraIngredientAdded()
+
     @Test
+    @TestCase(Situation.NORMAL)
     fun 倍率を掛けて確定するとRecipeの材料に倍率を掛け今回だけ足す材料には掛けない() {
         val form = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM)).withExtraIngredientAdded()
         val withExtra = form.withExtraIngredientChanged(form.extraIngredients.rows.single().key) {
@@ -73,6 +88,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 打ちかけの分数や単位だけを確定すると分量なしになり開き直した欄は空で再入力できる() {
         val initial = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM))
         val key = initial.recipeIngredients.single().key
@@ -93,6 +109,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同値の別表記や分母が1の分数は確定済みの分量から正規化した文字で開き直す() {
         val cases = listOf(
             "1.50" to "1.5",
@@ -116,6 +133,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 掛けた分量は欄の文字で表しきれなくても開き直して欄を触らなければ誤差なく確定する() {
         val entry = assertNotNull(
             formWith(Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)).toMultipliedCartEntry(recipeId, multiplier(1, 4)),
@@ -129,6 +147,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 掛けて整数になった分数は整数で開き直し欄を触らなければ分数のまま確定する() {
         val half = Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.PIECE)
         val entry = assertNotNull(formWith(half).toMultipliedCartEntry(recipeId, multiplier(2)))
@@ -143,6 +162,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今回だけ足す材料の整数になった分数も開き直して欄を触らなければ分数のまま確定する() {
         val form = formWith(amount = null).withExtraIngredientAdded()
         val edited = form.withExtraIngredientChanged(form.extraIngredients.rows.single().key) {
@@ -159,6 +179,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開き直した後に欄を書き換えたら打った分量を確定する() {
         val entry = assertNotNull(
             formWith(Amount(quantity(1, 8), QuantityNotation.DECIMAL, AmountUnit.GRAM)).toMultipliedCartEntry(recipeId, multiplier(1, 4)),
@@ -172,6 +193,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量の欄を書き換えない操作ではどの分量でも確定済みの分量が変わらない() {
         val multipliedAmounts = listOf(
             Amount(quantity(2), QuantityNotation.DECIMAL, AmountUnit.GRAM) to multiplier(2),
@@ -200,6 +222,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開き直した後に単位を変えたら変えた単位で確定する() {
         val entry = assertNotNull(
             formWith(Amount(quantity(3000), QuantityNotation.DECIMAL, AmountUnit.GRAM)).toMultipliedCartEntry(recipeId, multiplier(4)),
@@ -213,6 +236,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今回だけ足す材料で名前が空白の行はカート確定時に無視し前後の空白は除いて既存Itemの選択を保つ() {
         val form = formWith(amount = null)
             .withExtraIngredientAdded()
@@ -247,6 +271,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 通常の桁を超えた整数や小数や分数は開いたときの文字の桁まで編集して確定できる() {
         val largeInteger = formFromCart(Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM))
         val integerRow = largeInteger.recipeIngredients.single()
@@ -281,14 +306,23 @@ class SessionRecipeFormTest {
     }
 
     @Test
-    fun 通常の桁で開いた欄は元の値より増やせるが通常の上限を超える桁は受け付けない() {
+    @TestCase(Situation.NORMAL)
+    fun 通常の桁で開いた欄は通常の上限まで元の値より増やせる() {
         val row = formFromCart(Amount(quantity(250), QuantityNotation.DECIMAL, AmountUnit.GRAM)).recipeIngredients.single()
 
         assertEquals("9999", row.withQuantity(TextFieldValue("9999")).quantity.text)
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 通常の桁で開いた欄は通常の上限を超える桁を受け付けない() {
+        val row = formFromCart(Amount(quantity(250), QuantityNotation.DECIMAL, AmountUnit.GRAM)).recipeIngredients.single()
+
         assertEquals("250", row.withQuantity(TextFieldValue("10000")).quantity.text)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 通常の桁を超えた整数にスラッシュを足した形はそのまま確定すると整数になり分母を打つと分数になる() {
         val initial = formFromCart(Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM))
         val key = initial.recipeIngredients.single().key
@@ -307,6 +341,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 通常の桁を超えた打ちかけの分数を確定すると分量なしになり開き直すと空欄から通常桁で再入力できる() {
         val cases = listOf(
             Amount(quantity(120000), QuantityNotation.DECIMAL, AmountUnit.GRAM) to "120000/0",
@@ -335,6 +370,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 通常の桁を超えた欄でも数量として持てない入力は拒否し直前の値を残す() {
         val maxText = Long.MAX_VALUE.toString()
         val initial = formFromCart(Amount(quantity(Long.MAX_VALUE), QuantityNotation.DECIMAL, AmountUnit.GRAM))
@@ -353,6 +389,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今回は不要にした材料も分量を保ったまま倍率を掛けて渡す() {
         val form = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM))
         val excluded = form.withRecipeIngredientChanged(form.recipeIngredients.single().key) { it.withExcluded(true) }
@@ -366,6 +403,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量のない材料は倍率を掛けても分量なしのままにする() {
         val form = formWith(amount = null)
 
@@ -374,6 +412,7 @@ class SessionRecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 倍率を掛けた分量があふれるなら追加にもカートにも渡さない() {
         val form = formWith(Amount(quantity(Long.MAX_VALUE), QuantityNotation.DECIMAL, AmountUnit.GRAM))
 
@@ -382,29 +421,30 @@ class SessionRecipeFormTest {
     }
 
     @Test
-    fun Recipeの材料の行を変えてもほかの行と今回だけ足す材料は変えずない行では何も変えない() {
-        val form = SessionRecipeForm.of(
-            RecipeCartEntry(
-                recipeId = recipeId,
-                recipeName = notBlank("麻婆豆腐"),
-                appliedMultiplier = multiplier(1),
-                recipeIngredients = persistentListOf(
-                    RecipeCartEntry.RecipeIngredient(pork, amount = null, isExcluded = false),
-                    RecipeCartEntry.RecipeIngredient(greenOnion, amount = null, isExcluded = false),
-                ),
-            ),
-        ).withExtraIngredientAdded()
-        val (first, second) = form.recipeIngredients
+    @TestCase(Situation.NORMAL)
+    fun Recipeの材料の行を変えてもほかの行と今回だけ足す材料は変えない() {
+        val (first, second) = formWithTwoIngredientsAndExtra.recipeIngredients
 
-        val changed = form.withRecipeIngredientChanged(second.key) { it.withQuantity(TextFieldValue("2")) }
+        val changed = formWithTwoIngredientsAndExtra.withRecipeIngredientChanged(second.key) { it.withQuantity(TextFieldValue("2")) }
 
         assertEquals(first, changed.recipeIngredients.first())
         assertEquals("2", changed.recipeIngredients.last().quantity.text)
-        assertEquals(form.extraIngredients, changed.extraIngredients)
-        assertEquals(form, form.withRecipeIngredientChanged(second.key + 100) { it.withExcluded(true) })
+        assertEquals(formWithTwoIngredientsAndExtra.extraIngredients, changed.extraIngredients)
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
+    fun ないRecipeの材料の行を変えようとしても何も変えない() {
+        val missingKey = formWithTwoIngredientsAndExtra.recipeIngredients.last().key + 100
+
+        assertEquals(
+            formWithTwoIngredientsAndExtra,
+            formWithTwoIngredientsAndExtra.withRecipeIngredientChanged(missingKey) { it.withExcluded(true) },
+        )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 今回は不要の切り替えと今回だけ足す行の増減で中身が変わり元に戻せば同じ中身になる() {
         val form = formWith(amount = null)
         val key = form.recipeIngredients.single().key
