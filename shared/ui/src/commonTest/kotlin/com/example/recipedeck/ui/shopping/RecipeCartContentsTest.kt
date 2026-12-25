@@ -240,7 +240,6 @@ class RecipeCartContentsTest {
     @TestCase(Situation.NORMAL)
     fun 足し込んだ分量は整数でない小数が混じらなければ分数のままにする() {
         val decimalPork = mapoTofu().withRow(1) { it.copy(amount = it.amount?.copy(notation = QuantityNotation.DECIMAL)) }
-
         val wholePork = mapoTofu().withRow(1) { it.copy(amount = Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.GRAM)) }
 
         val fractions = assertNotNull(mapoTofu().mergedWith(mapoTofu()))
