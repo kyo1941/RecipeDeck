@@ -79,7 +79,7 @@ class ItemListViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 再試行するとItemの一覧を読み直す() = runTest {
         val results = ArrayDeque(listOf(ObserveItemListResult.Unexpected(IllegalStateException()), ObserveItemListResult.Listed(persistentSetOf())))
         val viewModel = subscribed { flowOf(results.removeFirst()) }

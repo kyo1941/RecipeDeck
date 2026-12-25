@@ -135,7 +135,7 @@ class CreateItemViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 打つ手が止まってから登録済みかを確かめて示す() = runTest {
         val checked = mutableListOf<String>()
         val viewModel = viewModel(findRegisteredItem = { displayName, _ ->

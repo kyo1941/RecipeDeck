@@ -244,14 +244,21 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 材料を調整してカートに入れると今回だけ足す材料には倍率を掛けず選ぶ一覧に戻る() = runTest {
+    fun 選ぶ一覧からの調整は行で選んだ倍率から始める() = runTest {
         val viewModel = viewModel()
         viewModel.increaseMultiplier(mapoTofu.recipe.id)
 
         viewModel.editChoosableRecipe(mapoTofu.recipe.id)
+
         assertEquals(multiplier(2), viewModel.loadedChoosableEditor.multiplier.multiplierToApply)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 材料を調整してカートに入れると今回だけ足す材料には倍率を掛けず選ぶ一覧に戻る() = runTest {
+        val viewModel = viewModel()
+        viewModel.editChoosableRecipe(mapoTofu.recipe.id)
         viewModel.selectEditorMultiplier(multiplier(3))
-        assertEquals(multiplier(3), viewModel.loadedChoosableEditor.multiplier.multiplierToApply)
         val actions = viewModel.editorActions
         actions.changeExcluded(viewModel.editor.form.recipeIngredients.last().key, isExcluded = true)
         actions.addExtraIngredient()
@@ -316,7 +323,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 材料の候補を探している間に調整をやめると検索を取り消す() = runTest {
         var isSearching = false
         val viewModel = viewModel(searchItems = {
@@ -339,7 +346,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun カートの1件の材料の候補を探している間に編集をやめると検索を取り消す() = runTest {
         var isSearching = false
         val viewModel = viewModel(searchItems = {
@@ -365,14 +372,25 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun カートの1件を編集すると倍率を選ばずに足し込んだ分量を直しその1件を置き換えてカートに戻る() = runTest {
+    fun カートの1件の編集は足し込んだ分量から始める() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
 
         viewModel.editCartEntry(mapoTofu.recipe.id)
+
         assertIs<AddRecipesInBulkPage.Editing.CartEntry>(viewModel.state.page)
         assertEquals(listOf("1", "1/2"), viewModel.editor.form.recipeIngredients.map { it.quantity.text })
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun カートの1件の編集を終えると倍率を変えずにその1件を置き換えてカートに戻る() = runTest {
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+        viewModel.editCartEntry(mapoTofu.recipe.id)
+
         viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("3"))
         viewModel.editorActions.save()
 
@@ -383,26 +401,38 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun カートの1件で打ちかけの分数を確定して開き直すと空欄になり確定した分量はなしになる() = runTest {
+    fun カートの1件で打ちかけの分数を確定すると分量なしになる() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
-
         viewModel.editCartEntry(mapoTofu.recipe.id)
+
         viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("/120"))
         viewModel.editorActions.save()
 
         val entry = viewModel.entryOf(mapoTofu)
         assertNull(entry.recipeIngredients.first().amount)
         assertEquals(listOf(RecipeCartIngredient("豆腐", amount = null), RecipeCartIngredient("豚ひき肉", halfPork)), entry.ingredientsToBuy)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 打ちかけの分数を確定したカートの1件を開き直すと空欄になる() = runTest {
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+        viewModel.editCartEntry(mapoTofu.recipe.id)
+        viewModel.editorActions.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("/120"))
+        viewModel.editorActions.save()
 
         viewModel.editCartEntry(mapoTofu.recipe.id)
+
         assertEquals("", viewModel.editor.form.recipeIngredients.first().quantity.text)
         assertNull(viewModel.editor.form.recipeIngredients.first().unit)
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 外したRecipeは直前の1件だけを元の位置に戻せる() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
@@ -429,7 +459,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun Recipeの一覧を読み終える前でも閉じられる() = runTest {
         val viewModel = viewModel(getRecipeList = { awaitCancellation() })
 
@@ -578,14 +608,21 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun カートが空の間は足した後の買い物リストを求めない() = runTest {
+    fun カートに何も入れていなければ足した後の買い物リストを求めない() = runTest {
         val viewModel = viewModel()
+
         assertEquals(RecipeCartPreview.Empty, viewModel.open.preview)
         assertNull(previewedInputs)
+    }
 
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun カートを空にしたら足した後の買い物リストを求めない() = runTest {
+        val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
         previewedInputs = null
+
         viewModel.remove(mapoTofu.recipe.id)
 
         assertEquals(RecipeCartPreview.Empty, viewModel.open.preview)
@@ -613,7 +650,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 足した後の買い物リストを求められなければカートの中身を変えずにやり直せる() = runTest {
         var previewResult: GetPlannedShoppingListResult = GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない"))
         val viewModel = viewModel(previewResult = { previewResult })
@@ -629,8 +666,13 @@ class AddRecipesInBulkViewModelTest {
     @Test
     @TestCase(Situation.NORMAL)
     fun カートの見せ方は既定で品目ごとのカートの分だけにする() = runTest {
+        assertEquals(RecipeCartView.ITEMS_IN_CART, viewModel().state.view)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun カートの見せ方を選んだものに変える() = runTest {
         val viewModel = viewModel()
-        assertEquals(RecipeCartView.ITEMS_IN_CART, viewModel.state.view)
 
         viewModel.selectView(RecipeCartView.RECIPES)
 
