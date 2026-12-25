@@ -186,7 +186,7 @@ erDiagram
 - Recipe 由来の参照も手動追加の指定も存在しない SessionItem は保持しない（除外設定された材料行からの参照も有効な参照としてカウントする）
 - SessionRecipe・SessionItem の ID、および内訳の ID（Session 内の材料と手動追加）は、それぞれ Session 全体で重複しない
 - Recipe も手動追加もない空の Session は保持しない（[spec.md](spec.md#shoppingsession)）
-- ShoppingSession は `createWithRecipes`（渡した Recipe を持つ新しい Session。Recipe が0件なら null）・`withAddedRecipes`（渡した Recipe をまとめて追加した Session）・`withoutRecipes`（指定した Session 内の Recipe と、参照されなくなり手動追加もない品目を外した結果）・`withItemLinkReplaced`（品目の Item へのつながりを、別の Item に付け替えた Session）でしか作れず、これらの操作が上の規則を満たすように組み立てる。`withoutRecipes` は、残る Session と外した内訳の ID（`Remaining`）・空になったこと（`BecameEmpty`）・対象の Recipe が無いこと（`NotFound`）を型で返し、空になったかどうかの判定を集約に閉じ込める。手動追加の操作はまだ無いので、手動追加のある Session は、操作では今は作られない
+- ShoppingSession は `createWithRecipes`（渡した Recipe を持つ新しい Session。Recipe が0件なら null）・`withAddedRecipes`（渡した Recipe をまとめて追加した Session）・`withoutRecipes`（指定した Session 内の Recipe と、参照されなくなり手動追加もない品目を外した結果）・`withRecipeSourcesMarkedExcluded`（指定した Recipe 由来の内訳を「今回は不要」にした、または戻した Session。指定した内訳が1つでもなければ null）・`withItemLinkReplaced`（品目の Item へのつながりを、別の Item に付け替えた Session）でしか作れず、これらの操作が上の規則を満たすように組み立てる。`withoutRecipes` は、残る Session と外した内訳の ID（`Remaining`）・空になったこと（`BecameEmpty`）・対象の Recipe が無いこと（`NotFound`）を型で返し、空になったかどうかの判定を集約に閉じ込める。手動追加の操作はまだ無いので、手動追加のある Session は、操作では今は作られない
 - 保存先から読み戻すときだけは、生成関数 `ShoppingSession.of` を使う。中身（ID・作成日時・Session 内の Recipe・品目）を受け取って上の規則を確かめ、満たせば集約を作り、満たさなければ null を返す。確かめるのは、品目の一意、材料が指す品目が同じ Session にあること、指されない品目がないこと、ID の重複がないこと、空でないこと。表示名が空白だけでないことは `NotBlankString` が型で守る。どの規則に反したかは返さない。受け取る側（data）の扱いが変わらないためである。内訳の ID は購入済みチェックの鍵なので、読んだ値をそのまま使い、読み戻しても変わらない
   - `of` には `@StoredAggregateRestoration`（`@RequiresOptIn`、エラー）を付け、使う側が明示的に受け入れないとコンパイルできないようにする。data から呼ぶために公開しているが、UseCase が集約を操作を通さずに作るのを、取り決めではなくコンパイラで防ぐためである。付けるのは、集約の規則を持つ集約の、読み戻しのためだけの入口に限る（今は `ShoppingSession.of` だけ）。部品の型（`SessionRecipe` など）は自由に作れても、`of` を通らなければ Session に入らないので、付けない
 - 「進行中の Session は最大1件」という不変条件は複数 Session にまたがる制約であるため、単一集約の境界内では担保できない。Repository より下の層（データ層）で保証する。UseCase は Session の ID を受け取らず、進行中の Session を探して使う
@@ -611,7 +611,7 @@ Recipe の一覧は、Recipe を全件読み、一覧用の型は作らない。
 17-6 では、買い物リストの画面から買い物を終えられるようにした。
 
 - 終える操作は、チェックの保存・追加を元に戻す操作と同じ順次実行チャネルに並べる。チェックを付けた直後に終えても、先に押したチェックの保存が済んでから Session を消すので、保存と削除が競合しない
-- 終える操作がどこまで進んだか（`FinishShoppingStatus`：頼まれていない・確かめている・終えている・終えられなかった）は1つの enum で持ち、`ShoppingListUiState.Shown` に入れる。確かめているか・終えている途中か・失敗したかを別々に持つと、「終えている途中なのに失敗を知らせている」のようなありえない組み合わせができるためである。終えられるのは Session があるときだけなので、ほかの段階には持たせない
+- 終える操作がどこまで進んだか（頼まれていない・確かめている・終えている・終えられなかった）は1つの型（`ShoppingListOperation`。#181 で、品目の削除の進み方もここにまとめた）で持ち、`ShoppingListUiState.Shown` に入れる。確かめているか・終えている途中か・失敗したかを別々に持つと、「終えている途中なのに失敗を知らせている」のようなありえない組み合わせができるためである。終えられるのは Session があるときだけなので、ほかの段階には持たせない
   - 「終えられなかった」は、失敗を知らせている間だけの状態で、失敗の記録ではない。知らせ終えるか画面を離れたら「頼まれていない」に戻す
   - 失敗を知らせている間にもう一度終えると「確かめている」を必ず通るので、続けて失敗しても、画面は変化に気づいて知らせ直せる
   - 確かめている間や失敗を知らせている間に Session がなくなったら、「頼まれていない」に戻す。残すと、次の Session で前の確認や失敗が出るためである
@@ -637,11 +637,20 @@ Session の品目のつながりの付け替えは `ShoppingSession.withItemLink
 
 #139 では、Recipe の画面から Recipe を削除できるようにした。
 
-- 削除がどこまで進んだか（`RecipeDeletionStatus`）は、買い物を終える操作（`FinishShoppingStatus`）と同じ理由で、1つの enum で持ち、`RecipeUiState.Shown` にだけ入れる
+- 削除がどこまで進んだか（`RecipeDeletionStatus`）は、買い物を終える操作（`ShoppingListOperation`）と同じ理由で、1つの enum で持ち、`RecipeUiState.Shown` にだけ入れる
 - 削除は、画面より長く生きるスコープ（`AppGraph` の `applicationScope`）で動かす。Recipe が消えると、残った編集（「UI の方針」）を消す前に画面が閉じうるためである。UseCase を呼び、結果を振り分けるのは、ほかの操作と同じく ViewModel が行い、外から渡すのはスコープだけにする
   - `viewModelScope` で動かし、残った編集を先に消す形は採らない。画面が閉じると後ろの処理が止まることを知らないと、順番の意味が読み取れないためである
 - 監視から Recipe がないと届いたら（`RecipeNoLongerExists`）、この画面で削除を始めていれば（`RecipeDeletionStatus.DELETING`）画面を閉じ（`Closed`）、そうでなければ見つからないことを示す（`NoLongerExists`）。見つからないことを示すのは、削除の直後にアプリが終わって画面が復元されたときなどである
   - 閉じるのは、削除の結果を受けたときではなく、監視から届いたときにする。監視のほうが先に届きうるので、結果を待つと、自分で削除したのに見つからないと一瞬示すことがあるためである
+
+#181 では、買い物リストの画面から品目を削除できるようにした。
+
+- 品目の削除は、すでにある除外（`SessionRecipeIngredient.isExcluded`）で表し、「削除済み」の状態は足さない（[spec.md](spec.md#品目の削除)）。Session から取り除く形は採らない。追加するときに不要にした材料は残り、後から削除した材料は消えるので、同じ「今回は買わない」が2通りになるうえ、元に戻すために消した行の控えが要るためである
+- UseCase（`MarkShoppingListItemSourcesExcludedUseCase`）は、品目ではなく内訳の ID の集合を受け取る。一部の Recipe の分だけを削除でき、元に戻すときに、もともと除外していた内訳まで戻さないためである。元に戻す操作も、同じ UseCase に同じ集合を渡す
+  - 書き込みは Session の保存1回だけなので、`TransactionRunner` は使わない
+- 削除と元に戻す操作も、チェックの保存と同じ順次実行チャネルに並べる
+- 削除の進み方は、買い物を終える操作の状態とまとめて1つの型（`ShoppingListOperation`）にし、`ShoppingListUiState.Shown` に入れる。別々に持つと、「終えるかを確かめながら、削除する Recipe を選んでいる」のようなありえない組み合わせができるためである。「終えられなかった」の扱い（17-6）は、「削除できなかった」にも当てはまる
+- 元に戻す対象も、Recipe の追加と品目の削除を1つの型（`ShoppingListUndoTarget`）にまとめる。戻せるのは直前の1回だけなので、2つが同時に残らないようにするためである
 
 ## AI / ML
 
