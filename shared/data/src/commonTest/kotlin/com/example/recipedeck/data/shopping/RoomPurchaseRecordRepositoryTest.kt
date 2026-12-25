@@ -7,6 +7,8 @@ import com.example.recipedeck.domain.Outcome
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.domain.shopping.ShoppingSessionId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -21,6 +23,7 @@ class RoomPurchaseRecordRepositoryTest {
         shoppingSessionDao().saveSession(id.value, createdAtEpochMillis = 0)
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 購入済みにした内訳のIDを読める() = runTestWithRecipeDeckDatabase { database ->
         database.saveSession(sessionId)
         val repository = RoomPurchaseRecordRepository(database)
@@ -30,6 +33,7 @@ class RoomPurchaseRecordRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 購入の記録の監視は記録すると流し直す() = runTestWithRecipeDeckDatabase { database ->
         database.saveSession(sessionId)
         val repository = RoomPurchaseRecordRepository(database)
@@ -42,6 +46,7 @@ class RoomPurchaseRecordRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 購入の記録がなければ空の集合を返す() = runTestWithRecipeDeckDatabase { database ->
         database.saveSession(sessionId)
 
@@ -49,6 +54,7 @@ class RoomPurchaseRecordRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 未購入にした内訳だけが購入済みから外れる() = runTestWithRecipeDeckDatabase { database ->
         database.saveSession(sessionId)
         val repository = RoomPurchaseRecordRepository(database)
@@ -59,6 +65,7 @@ class RoomPurchaseRecordRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 購入済みの内訳をもう一度購入済みにしても失敗せず結果は変わらない() = runTestWithRecipeDeckDatabase { database ->
         database.saveSession(sessionId)
         val repository = RoomPurchaseRecordRepository(database)
@@ -69,6 +76,7 @@ class RoomPurchaseRecordRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 記録のない内訳を未購入にしても失敗しない() = runTestWithRecipeDeckDatabase { database ->
         database.saveSession(sessionId)
         val repository = RoomPurchaseRecordRepository(database)
@@ -78,6 +86,7 @@ class RoomPurchaseRecordRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 無いSessionに購入済みを記録すると失敗し何も残さない() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomPurchaseRecordRepository(database)
 

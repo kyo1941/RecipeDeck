@@ -8,6 +8,8 @@ import com.example.recipedeck.domain.Outcome
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlin.test.Test
@@ -18,6 +20,7 @@ class RoomItemRepositoryTest {
     private fun item(id: String, displayName: String) = Item(ItemId(id), notBlankStringOrFail(displayName))
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存したItemをIDで読める() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
 
@@ -27,6 +30,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 無いIDを読むとnullを返す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
 
@@ -34,6 +38,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じIDで保存すると上書きする() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))
@@ -45,6 +50,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 別のItemと同じ表示名で作ると失敗し元のItemは残る() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))
@@ -57,6 +63,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 別のItemと同じ表示名にrenameすると失敗し両方とも変わらない() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))
@@ -70,6 +77,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 指定したIDのItemだけを読み無いIDは含めない() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))
@@ -82,6 +90,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun IDでの監視は指定したIDのItemだけを流す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         listOf(item("item-1", "玉ねぎ"), item("item-2", "豚肉"), item("item-3", "豆腐")).forEach { repository.save(it) }
@@ -92,6 +101,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun IDでの監視は表示名が変わると流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))
@@ -104,6 +114,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 表示名は完全一致したItemだけを読む() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))
@@ -114,6 +125,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 複数の表示名は完全一致したItemだけを読む() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))
@@ -126,6 +138,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 検索は表示名の部分一致で探す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "長ネギ"))
@@ -135,6 +148,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 検索は完全一致と前方一致と部分一致の順に並べる() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))
@@ -150,6 +164,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 検索は同じ一致の度合いなら表示名の短い順に並べ同じ長さなら作った順に並べる() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "新玉ねぎ"))
@@ -165,6 +180,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 検索の表示名の長さは文字数で比べる() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "ミニトマト缶"))
@@ -176,6 +192,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した表示名の前後に空白があれば失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         database.itemDao().save("item-1", " 玉ねぎ")
         val repository = RoomItemRepository(database)
@@ -184,6 +201,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 検索は英字の大文字と小文字を区別する() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "Tabasco"))
@@ -192,6 +210,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 検索はパーセントとアンダースコアを文字として扱う() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "果汁100%ジュース"))
@@ -204,6 +223,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した表示名が空白だけなら失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         database.itemDao().save("item-1", " ")
         val repository = RoomItemRepository(database)
@@ -212,6 +232,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 一覧の監視は全件を流しItemが増減すると流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))

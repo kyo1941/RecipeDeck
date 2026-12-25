@@ -13,6 +13,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.ShoppingSession
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -43,6 +45,7 @@ class RoomShoppingSessionRepositoryTransactionTest {
     ).session
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 取り消すと購入の記録もSessionも残る() = runTestWithRecipeDeckFileDatabase { database ->
         val sessionRepository = RoomShoppingSessionRepository(database)
         val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
