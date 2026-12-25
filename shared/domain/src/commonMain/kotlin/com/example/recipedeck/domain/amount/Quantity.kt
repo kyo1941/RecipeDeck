@@ -5,6 +5,8 @@ data class Quantity private constructor(
     val numerator: Long,
     val denominator: Long,
 ) {
+    val isWholeNumber: Boolean get() = denominator == 1L
+
     fun plus(other: Quantity): Quantity? {
         val left = numerator.timesOrNull(other.denominator) ?: return null
         val right = other.numerator.timesOrNull(denominator) ?: return null
