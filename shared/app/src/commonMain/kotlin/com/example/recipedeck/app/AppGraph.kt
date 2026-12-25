@@ -56,6 +56,7 @@ import com.example.recipedeck.usecase.shopping.FindSessionDuplicateCandidatesUse
 import com.example.recipedeck.usecase.shopping.FinishShoppingUseCase
 import com.example.recipedeck.usecase.shopping.GetPlannedShoppingListUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
+import com.example.recipedeck.usecase.shopping.MarkShoppingListItemSourcesExcludedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
 import com.example.recipedeck.usecase.shopping.PlanAddingRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionUseCase
@@ -237,6 +238,11 @@ interface AppGraph : ScreenViewModels {
     ): MarkShoppingListItemPurchasedUseCase = MarkShoppingListItemPurchasedUseCase(shoppingSessionRepository, purchaseRecordRepository)
 
     @Provides
+    fun provideMarkShoppingListItemSourcesExcludedUseCase(
+        shoppingSessionRepository: ShoppingSessionRepository,
+    ): MarkShoppingListItemSourcesExcludedUseCase = MarkShoppingListItemSourcesExcludedUseCase(shoppingSessionRepository)
+
+    @Provides
     fun provideFinishShoppingUseCase(shoppingSessionRepository: ShoppingSessionRepository): FinishShoppingUseCase =
         FinishShoppingUseCase(shoppingSessionRepository)
 
@@ -370,12 +376,14 @@ interface AppGraph : ScreenViewModels {
     fun provideShoppingListViewModel(
         observeShoppingListUseCase: ObserveShoppingListUseCase,
         markShoppingListItemPurchasedUseCase: MarkShoppingListItemPurchasedUseCase,
+        markShoppingListItemSourcesExcludedUseCase: MarkShoppingListItemSourcesExcludedUseCase,
         undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
         finishShoppingUseCase: FinishShoppingUseCase,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): ShoppingListViewModel = ShoppingListViewModel(
         observeShoppingList = observeShoppingListUseCase,
         markShoppingListItemPurchased = markShoppingListItemPurchasedUseCase,
+        markSourcesExcluded = markShoppingListItemSourcesExcludedUseCase,
         undoAddingRecipes = undoAddingRecipesToShoppingSessionUseCase,
         finishShopping = finishShoppingUseCase,
         undoableRecipeAdditions = undoableRecipeAdditions,

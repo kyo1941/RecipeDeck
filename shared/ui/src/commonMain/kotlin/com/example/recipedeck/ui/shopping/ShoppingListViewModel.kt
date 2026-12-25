@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.amount.Amount
+import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
@@ -14,6 +15,8 @@ import com.example.recipedeck.usecase.shopping.FinishShoppingResult
 import com.example.recipedeck.usecase.shopping.FinishShoppingUseCase
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedResult
 import com.example.recipedeck.usecase.shopping.MarkShoppingListItemPurchasedUseCase
+import com.example.recipedeck.usecase.shopping.MarkShoppingListItemSourcesExcludedResult
+import com.example.recipedeck.usecase.shopping.MarkShoppingListItemSourcesExcludedUseCase
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListResult
 import com.example.recipedeck.usecase.shopping.ObserveShoppingListUseCase
 import com.example.recipedeck.usecase.shopping.UndoAddingRecipesToShoppingSessionResult
@@ -39,6 +42,7 @@ import kotlinx.coroutines.launch
 class ShoppingListViewModel(
     observeShoppingList: ObserveShoppingListUseCase,
     private val markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase,
+    private val markSourcesExcluded: MarkShoppingListItemSourcesExcludedUseCase,
     private val undoAddingRecipes: UndoAddingRecipesToShoppingSessionUseCase,
     private val finishShopping: FinishShoppingUseCase,
     undoableRecipeAdditions: UndoableRecipeAdditions,
@@ -49,19 +53,17 @@ class ShoppingListViewModel(
         get() = purchasedBySourceId.value != null
 
     // CONFLATED にすると、別の品目を続けて押したときに前の品目の書き込みが捨てられるため。
-    // チェックの保存・元に戻す・買い物を終えるを同じ列に並べ、Session の削除とチェック保存が競合しないようにする。
+    // チェックの保存・品目の削除・元に戻す・買い物を終えるを同じ列に並べ、Session の削除とチェック保存が競合しないようにする。
     private val sessionOperations = Channel<QueuedSessionOperation>(Channel.UNLIMITED)
-    private val finishStatus = MutableStateFlow(FinishShoppingStatus.NOT_REQUESTED)
+    private val operation = MutableStateFlow<ShoppingListOperation>(ShoppingListOperation.NotRequested)
     private val purchaseSaveFailureNotice = MutableStateFlow(PurchaseSaveFailureNotice.NOT_NEEDED)
 
     private val shoppingList = shoppingListObservation.results
         .onEach { result ->
             when (result) {
                 is ObserveShoppingListResult.Listed -> addPurchasesOfNewSources(result.items)
-                ObserveShoppingListResult.NoActiveSession -> {
-                    cancelFinish()
-                    discardFinishFailure()
-                }
+                ObserveShoppingListResult.NoActiveSession ->
+                    operation.update { if (it == ShoppingListOperation.Finishing) it else ShoppingListOperation.NotRequested }
                 is ObserveShoppingListResult.Unexpected -> logger.e(result.cause) { "買い物リストを読み込めなかった" }
             }
         }
@@ -69,12 +71,12 @@ class ShoppingListViewModel(
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val uiState: StateFlow<ShoppingListUiState> =
-        combine(shoppingList.filterNotNull(), purchasedBySourceId, finishStatus) { result, purchases, finishStatus ->
-            result.toUiState(purchases.orEmpty(), finishStatus)
+        combine(shoppingList.filterNotNull(), purchasedBySourceId, operation) { result, purchases, operation ->
+            result.toUiState(purchases.orEmpty(), operation)
         }.stateIn(viewModelScope, SharingStarted.Lazily, ShoppingListUiState.Loading)
 
-    private val _undoTarget = MutableStateFlow<UndoableRecipeAddition.FromShoppingList?>(null)
-    val undoTarget: StateFlow<UndoableRecipeAddition.FromShoppingList?> = _undoTarget.asStateFlow()
+    private val _undoTarget = MutableStateFlow<ShoppingListUndoTarget?>(null)
+    val undoTarget: StateFlow<ShoppingListUndoTarget?> = _undoTarget.asStateFlow()
 
     val showsPurchaseSaveFailure: StateFlow<Boolean> = purchaseSaveFailureNotice
         .map { it == PurchaseSaveFailureNotice.SHOWING }
@@ -85,7 +87,11 @@ class ShoppingListViewModel(
             for (operation in sessionOperations) {
                 when (operation) {
                     is QueuedSessionOperation.MarkItemPurchased -> record(operation)
-                    is QueuedSessionOperation.UndoRecipeAddition -> undo(operation.sessionRecipeIds)
+                    is QueuedSessionOperation.DeleteItem -> delete(operation.target)
+                    is QueuedSessionOperation.Undo -> when (val target = operation.target) {
+                        is ShoppingListUndoTarget.RecipeAddition -> undoAddition(target.sessionRecipeIds)
+                        is ShoppingListUndoTarget.ItemDeletion -> undoDeletion(target)
+                    }
                     QueuedSessionOperation.FinishShopping -> finish()
                 }
             }
@@ -93,7 +99,7 @@ class ShoppingListViewModel(
         viewModelScope.launch {
             undoableRecipeAdditions.added
                 .filterIsInstance<UndoableRecipeAddition.FromShoppingList>()
-                .collect { _undoTarget.value = it }
+                .collect { _undoTarget.value = ShoppingListUndoTarget.RecipeAddition(it.sessionRecipeIds) }
         }
     }
 
@@ -101,30 +107,73 @@ class ShoppingListViewModel(
         _undoTarget.value = null
     }
 
-    fun discardUndoTargetIfStill(target: UndoableRecipeAddition.FromShoppingList) {
+    fun discardUndoTargetIfStill(target: ShoppingListUndoTarget) {
         _undoTarget.compareAndSet(target, null)
     }
 
-    fun undoAddition() {
+    fun undo() {
         val target = _undoTarget.getAndUpdate { null } ?: return
-        sessionOperations.trySend(QueuedSessionOperation.UndoRecipeAddition(target.sessionRecipeIds))
+        sessionOperations.trySend(QueuedSessionOperation.Undo(target))
     }
 
     fun requestFinish() {
-        finishStatus.update { if (it == FinishShoppingStatus.FINISHING) it else FinishShoppingStatus.CONFIRMING }
+        operation.update { if (it == ShoppingListOperation.Finishing) it else ShoppingListOperation.ConfirmingFinish }
     }
 
     fun cancelFinish() {
-        finishStatus.compareAndSet(FinishShoppingStatus.CONFIRMING, FinishShoppingStatus.NOT_REQUESTED)
+        operation.compareAndSet(ShoppingListOperation.ConfirmingFinish, ShoppingListOperation.NotRequested)
     }
 
     fun confirmFinish() {
-        if (!finishStatus.compareAndSet(FinishShoppingStatus.CONFIRMING, FinishShoppingStatus.FINISHING)) return
+        if (!operation.compareAndSet(ShoppingListOperation.ConfirmingFinish, ShoppingListOperation.Finishing)) return
         sessionOperations.trySend(QueuedSessionOperation.FinishShopping)
     }
 
-    fun discardFinishFailure() {
-        finishStatus.compareAndSet(FinishShoppingStatus.FAILED, FinishShoppingStatus.NOT_REQUESTED)
+    fun discardOperationFailure() {
+        operation.update {
+            when (it) {
+                ShoppingListOperation.FinishFailed, ShoppingListOperation.DeletionFailed -> ShoppingListOperation.NotRequested
+                ShoppingListOperation.NotRequested,
+                ShoppingListOperation.ConfirmingFinish,
+                ShoppingListOperation.Finishing,
+                is ShoppingListOperation.ChoosingSourcesToDelete,
+                -> it
+            }
+        }
+    }
+
+    fun requestDeletion(sessionItemId: SessionItemId) {
+        if (operation.value == ShoppingListOperation.Finishing) return
+        val shown = uiState.value as? ShoppingListUiState.Shown ?: return
+        val item = shown.items.find { it.sessionItemId == sessionItemId } ?: return
+        val recipeSources = item.sources.filterIsInstance<ShoppingListItemSourceUiModel.FromRecipe>()
+        if (recipeSources.size > 1) {
+            operation.value = ShoppingListOperation.ChoosingSourcesToDelete(
+                displayName = item.displayName,
+                choices = recipeSources.map { DeletionChoice(it, isSelected = true) }.toImmutableList(),
+            )
+        } else {
+            startDeletion(ShoppingListUndoTarget.ItemDeletion(item.displayName, recipeSources.flatMap { it.sourceIds }.toSet(), isWholeItem = true))
+        }
+    }
+
+    fun toggleDeletionChoice(recipeId: RecipeId) {
+        operation.update { if (it is ShoppingListOperation.ChoosingSourcesToDelete) it.selectionToggled(recipeId) else it }
+    }
+
+    fun cancelDeletion() {
+        operation.update { if (it is ShoppingListOperation.ChoosingSourcesToDelete) ShoppingListOperation.NotRequested else it }
+    }
+
+    fun confirmDeletion() {
+        val choosing = operation.value as? ShoppingListOperation.ChoosingSourcesToDelete ?: return
+        startDeletion(ShoppingListUndoTarget.ItemDeletion(choosing.displayName, choosing.selectedSourceIds, isWholeItem = choosing.choices.all { it.isSelected }))
+    }
+
+    private fun startDeletion(target: ShoppingListUndoTarget.ItemDeletion) {
+        if (target.sourceIds.isEmpty()) return
+        operation.value = ShoppingListOperation.NotRequested
+        sessionOperations.trySend(QueuedSessionOperation.DeleteItem(target))
     }
 
     fun retry() = shoppingListObservation.retry()
@@ -162,7 +211,30 @@ class ShoppingListViewModel(
         }
     }
 
-    private suspend fun undo(sessionRecipeIds: ImmutableList<SessionRecipeId>) {
+    private suspend fun delete(target: ShoppingListUndoTarget.ItemDeletion) {
+        when (val result = markSourcesExcluded(target.sourceIds, isExcluded = true)) {
+            MarkShoppingListItemSourcesExcludedResult.Marked -> _undoTarget.value = target
+            MarkShoppingListItemSourcesExcludedResult.NoActiveSession,
+            MarkShoppingListItemSourcesExcludedResult.SourceNoLongerExists,
+            -> Unit
+            is MarkShoppingListItemSourcesExcludedResult.Unexpected -> {
+                logger.e(result.cause) { "品目を削除できなかった" }
+                operation.compareAndSet(ShoppingListOperation.NotRequested, ShoppingListOperation.DeletionFailed)
+            }
+        }
+    }
+
+    private suspend fun undoDeletion(target: ShoppingListUndoTarget.ItemDeletion) {
+        when (val result = markSourcesExcluded(target.sourceIds, isExcluded = false)) {
+            MarkShoppingListItemSourcesExcludedResult.Marked,
+            MarkShoppingListItemSourcesExcludedResult.NoActiveSession,
+            MarkShoppingListItemSourcesExcludedResult.SourceNoLongerExists,
+            -> Unit
+            is MarkShoppingListItemSourcesExcludedResult.Unexpected -> logger.e(result.cause) { "品目の削除を元に戻せなかった" }
+        }
+    }
+
+    private suspend fun undoAddition(sessionRecipeIds: ImmutableList<SessionRecipeId>) {
         when (val result = undoAddingRecipes(sessionRecipeIds)) {
             UndoAddingRecipesToShoppingSessionResult.Undone,
             UndoAddingRecipesToShoppingSessionResult.NoActiveSession,
@@ -179,11 +251,11 @@ class ShoppingListViewModel(
             FinishShoppingResult.NoActiveSession,
             -> {
                 discardUndoTarget()
-                finishStatus.value = FinishShoppingStatus.NOT_REQUESTED
+                operation.value = ShoppingListOperation.NotRequested
             }
             is FinishShoppingResult.Unexpected -> {
                 logger.e(result.cause) { "買い物を終えられなかった" }
-                finishStatus.value = FinishShoppingStatus.FAILED
+                operation.value = ShoppingListOperation.FinishFailed
             }
         }
     }
@@ -204,7 +276,8 @@ class ShoppingListViewModel(
 
 private sealed interface QueuedSessionOperation {
     data class MarkItemPurchased(val sessionItemId: SessionItemId, val isPurchased: Boolean) : QueuedSessionOperation
-    data class UndoRecipeAddition(val sessionRecipeIds: ImmutableList<SessionRecipeId>) : QueuedSessionOperation
+    data class DeleteItem(val target: ShoppingListUndoTarget.ItemDeletion) : QueuedSessionOperation
+    data class Undo(val target: ShoppingListUndoTarget) : QueuedSessionOperation
     data object FinishShopping : QueuedSessionOperation
 }
 
@@ -215,7 +288,7 @@ sealed interface ShoppingListUiState {
     data object NoActiveSession : ShoppingListUiState
     data class Shown(
         val items: ImmutableList<ShoppingListItemUiModel>,
-        val finishStatus: FinishShoppingStatus,
+        val operation: ShoppingListOperation,
     ) : ShoppingListUiState {
         val hasUnpurchasedItems: Boolean get() = items.any { !it.isPurchased }
     }
@@ -223,7 +296,35 @@ sealed interface ShoppingListUiState {
     data object LoadFailed : ShoppingListUiState
 }
 
-enum class FinishShoppingStatus { NOT_REQUESTED, CONFIRMING, FINISHING, FAILED }
+sealed interface ShoppingListOperation {
+    data object NotRequested : ShoppingListOperation
+    data object ConfirmingFinish : ShoppingListOperation
+    data object Finishing : ShoppingListOperation
+    data object FinishFailed : ShoppingListOperation
+    data class ChoosingSourcesToDelete(
+        val displayName: String,
+        val choices: ImmutableList<DeletionChoice>,
+    ) : ShoppingListOperation {
+        val selectedSourceIds: Set<ShoppingListItemSourceId>
+            get() = choices.filter { it.isSelected }.flatMap { it.source.sourceIds }.toSet()
+
+        fun selectionToggled(recipeId: RecipeId): ChoosingSourcesToDelete =
+            copy(choices = choices.map { if (it.source.recipeId == recipeId) it.copy(isSelected = !it.isSelected) else it }.toImmutableList())
+    }
+
+    data object DeletionFailed : ShoppingListOperation
+}
+
+data class DeletionChoice(val source: ShoppingListItemSourceUiModel.FromRecipe, val isSelected: Boolean)
+
+sealed interface ShoppingListUndoTarget {
+    data class RecipeAddition(val sessionRecipeIds: ImmutableList<SessionRecipeId>) : ShoppingListUndoTarget
+    data class ItemDeletion(
+        val displayName: String,
+        val sourceIds: Set<ShoppingListItemSourceId>,
+        val isWholeItem: Boolean,
+    ) : ShoppingListUndoTarget
+}
 
 data class ShoppingListItemUiModel(
     val sessionItemId: SessionItemId,
@@ -234,17 +335,23 @@ data class ShoppingListItemUiModel(
 )
 
 sealed interface ShoppingListItemSourceUiModel {
-    data class FromRecipe(val recipeName: String, val combinedAmount: CombinedAmount) : ShoppingListItemSourceUiModel
+    data class FromRecipe(
+        val recipeId: RecipeId,
+        val recipeName: String,
+        val combinedAmount: CombinedAmount,
+        val sourceIds: Set<ShoppingListItemSourceId>,
+    ) : ShoppingListItemSourceUiModel
+
     data class Manual(val amount: Amount?) : ShoppingListItemSourceUiModel
 }
 
 private fun ObserveShoppingListResult.toUiState(
     purchases: Map<ShoppingListItemSourceId, Boolean>,
-    finishStatus: FinishShoppingStatus,
+    operation: ShoppingListOperation,
 ): ShoppingListUiState = when (this) {
     is ObserveShoppingListResult.Listed -> ShoppingListUiState.Shown(
         items = items.mapNotNull { it.withPurchases(purchases).toUiModelOrNull() }.toImmutableList(),
-        finishStatus = finishStatus,
+        operation = operation,
     )
     ObserveShoppingListResult.NoActiveSession -> ShoppingListUiState.NoActiveSession
     is ObserveShoppingListResult.Unexpected -> ShoppingListUiState.LoadFailed
@@ -277,8 +384,14 @@ private fun ShoppingListItem.toUiModelOrNull(): ShoppingListItemUiModel? {
 private fun List<ShoppingListItemSource>.combinedByRecipe(): ImmutableList<ShoppingListItemSourceUiModel> {
     val fromRecipes = filterIsInstance<ShoppingListItemSource.FromRecipe>()
         .groupBy { it.sourceRecipeId }
-        .values
-        .map { ShoppingListItemSourceUiModel.FromRecipe(it.last().recipeName.value, CombinedAmount.of(it)) }
+        .map { (recipeId, sources) ->
+            ShoppingListItemSourceUiModel.FromRecipe(
+                recipeId = recipeId,
+                recipeName = sources.last().recipeName.value,
+                combinedAmount = CombinedAmount.of(sources),
+                sourceIds = sources.map { it.id }.toSet(),
+            )
+        }
     val manuals = filterIsInstance<ShoppingListItemSource.Manual>().map { ShoppingListItemSourceUiModel.Manual(it.amount) }
     return (fromRecipes + manuals).toImmutableList()
 }
