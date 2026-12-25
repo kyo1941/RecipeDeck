@@ -129,7 +129,22 @@ class AddRecipesToShoppingSessionUseCaseTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 同じRecipeを2回追加すると別々のSessionRecipeになり同じItemのSessionItemを使い回す() = runTest {
+    fun 同じRecipeを2回追加すると追加したときの倍率を持つ別々のSessionRecipeになる() = runTest {
+        recipeRepository.savedRecipes += mapoTofu
+        itemRepository.savedItems += tofu
+        addRecipe(mapoTofu.id, multiplierOrFail(1), listOf(ingredient(ItemInput.Selected(tofu.id), quantityOrFail(1))))
+
+        addRecipe(mapoTofu.id, multiplierOrFail(1, 2), listOf(ingredient(ItemInput.Selected(tofu.id), quantityOrFail(1, 2))))
+
+        assertEquals(
+            listOf(multiplierOrFail(1), multiplierOrFail(1, 2)),
+            shoppingSessionRepository.savedSessions.last().recipes.map { it.multiplier },
+        )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 同じRecipeを2回追加しても同じItemのSessionItemを使い回す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
         addRecipe(mapoTofu.id, multiplierOrFail(1), listOf(ingredient(ItemInput.Selected(tofu.id), quantityOrFail(1))))
@@ -138,7 +153,6 @@ class AddRecipesToShoppingSessionUseCaseTest {
 
         val saved = shoppingSessionRepository.savedSessions.last()
         val sessionItem = saved.items.single()
-        assertEquals(listOf(multiplierOrFail(1), multiplierOrFail(1, 2)), saved.recipes.map { it.multiplier })
         assertEquals(listOf(sessionItem.id, sessionItem.id), saved.recipes.map { it.ingredients.single().sessionItemId })
     }
 
