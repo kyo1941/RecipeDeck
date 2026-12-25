@@ -142,6 +142,10 @@ class ShoppingListViewModel(
         _showsRemovalFailure.value = false
     }
 
+    /**
+     * TODO: 手動追加を足す操作ができたら、手動追加も外せるようにする。
+     * 今は手動追加のある品目ができないので、Recipe から来た内訳だけを外す。
+     */
     fun remove(sessionItemId: SessionItemId, recipeIds: Set<RecipeId>) {
         if (finishStatus.value == FinishShoppingStatus.FINISHING) return
         val shown = uiState.value as? ShoppingListUiState.Shown ?: return
