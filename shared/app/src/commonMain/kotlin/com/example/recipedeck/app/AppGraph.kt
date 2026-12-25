@@ -45,6 +45,7 @@ import com.example.recipedeck.usecase.item.ObserveItemListUseCase
 import com.example.recipedeck.usecase.item.RenameItemUseCase
 import com.example.recipedeck.usecase.item.SearchItemsUseCase
 import com.example.recipedeck.usecase.recipe.CreateRecipeUseCase
+import com.example.recipedeck.usecase.recipe.DeleteRecipeUseCase
 import com.example.recipedeck.usecase.recipe.EditRecipeUseCase
 import com.example.recipedeck.usecase.recipe.GetRecipeListUseCase
 import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
@@ -62,6 +63,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlin.time.Clock
 
 @DependencyGraph(AppScope::class)
@@ -111,6 +115,10 @@ interface AppGraph : ScreenViewModels {
     @Provides
     fun providePurchaseRecordRepository(database: RecipeDeckDatabase): PurchaseRecordRepository =
         RoomPurchaseRecordRepository(database)
+
+    @SingleIn(AppScope::class)
+    @Provides
+    fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Provides
     fun provideClock(): Clock = Clock.System
@@ -176,6 +184,9 @@ interface AppGraph : ScreenViewModels {
         itemRepository: ItemRepository,
         transactionRunner: TransactionRunner,
     ): EditRecipeUseCase = EditRecipeUseCase(recipeRepository, itemRepository, transactionRunner)
+
+    @Provides
+    fun provideDeleteRecipeUseCase(recipeRepository: RecipeRepository): DeleteRecipeUseCase = DeleteRecipeUseCase(recipeRepository)
 
     @Provides
     fun providePlanAddingRecipesToShoppingSessionUseCase(
@@ -247,12 +258,18 @@ interface AppGraph : ScreenViewModels {
     @Provides
     fun provideRecipeViewModelFactory(
         observeRecipeUseCase: ObserveRecipeUseCase,
+        deleteRecipeUseCase: DeleteRecipeUseCase,
+        leftoverRecipeEditStore: LeftoverRecipeEditStore,
+        applicationScope: CoroutineScope,
         undoAddingRecipesToShoppingSessionUseCase: UndoAddingRecipesToShoppingSessionUseCase,
         undoableRecipeAdditions: UndoableRecipeAdditions,
     ): RecipeViewModelFactory = RecipeViewModelFactory { recipeId ->
         RecipeViewModel(
             recipeId = recipeId,
             observeRecipe = observeRecipeUseCase,
+            deleteRecipe = deleteRecipeUseCase,
+            leftoverRecipeEditStore = leftoverRecipeEditStore,
+            applicationScope = applicationScope,
             undoAddingRecipes = undoAddingRecipesToShoppingSessionUseCase,
             undoableRecipeAdditions = undoableRecipeAdditions,
         )

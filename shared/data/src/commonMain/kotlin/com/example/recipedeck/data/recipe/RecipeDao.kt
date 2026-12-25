@@ -20,6 +20,9 @@ internal interface RecipeDao {
     )
     suspend fun saveRecipe(id: String, createdAtEpochMillis: Long, name: String, status: String, photoRef: String?, memo: String?)
 
+    @Query("DELETE FROM recipe WHERE id = :id")
+    suspend fun deleteRecipe(id: String)
+
     @Query("DELETE FROM recipe_ingredient WHERE recipe_id = :recipeId")
     suspend fun deleteIngredients(recipeId: String)
 

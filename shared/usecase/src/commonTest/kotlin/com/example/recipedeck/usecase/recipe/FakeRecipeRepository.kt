@@ -16,13 +16,21 @@ import kotlinx.coroutines.flow.update
 class FakeRecipeRepository : RecipeRepository {
     val savedRecipes = mutableListOf<Recipe>()
     var saveFailure: RecipeRepositoryFailure? = null
+    var deleteFailure: RecipeRepositoryFailure? = null
     var findFailure: RecipeRepositoryFailure? = null
-    private val saveCount = MutableStateFlow(0)
+    private val changeCount = MutableStateFlow(0)
 
     override suspend fun save(recipe: Recipe): Outcome<Unit, RecipeRepositoryFailure> {
         saveFailure?.let { return Outcome.Failure(it) }
         savedRecipes += recipe
-        saveCount.update { it + 1 }
+        changeCount.update { it + 1 }
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun delete(id: RecipeId): Outcome<Unit, RecipeRepositoryFailure> {
+        deleteFailure?.let { return Outcome.Failure(it) }
+        savedRecipes.removeAll { it.id == id }
+        changeCount.update { it + 1 }
         return Outcome.Success(Unit)
     }
 
@@ -43,10 +51,10 @@ class FakeRecipeRepository : RecipeRepository {
     }
 
     override fun observeById(id: RecipeId): Flow<Outcome<Recipe?, RecipeRepositoryFailure>> =
-        saveCount.map { findFailure?.let { Outcome.Failure(it) } ?: Outcome.Success(savedRecipes.lastOrNull { it.id == id }) }
+        changeCount.map { findFailure?.let { Outcome.Failure(it) } ?: Outcome.Success(savedRecipes.lastOrNull { it.id == id }) }
 
     override fun observeAll(): Flow<Outcome<ImmutableSet<Recipe>, RecipeRepositoryFailure>> =
-        saveCount.map {
+        changeCount.map {
             findFailure?.let { Outcome.Failure(it) } ?: Outcome.Success(savedRecipes.associateBy { it.id }.values.toImmutableSet())
         }
 }

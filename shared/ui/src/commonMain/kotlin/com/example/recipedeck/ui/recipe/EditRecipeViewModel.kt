@@ -96,7 +96,6 @@ class EditRecipeViewModel(
             ) {
                 is EditRecipeResult.Saved -> applyEditorStatus { it.saved() }
                 EditRecipeResult.NameRequired, is EditRecipeResult.IngredientDisplayNameRequired -> updateEditor { it.saveRejected() }
-                // TODO: Recipe の削除を作るときに、入力を新しいレシピとして保存するかを尋ねる動線を足す（spec の未確定事項）。今は入力が失われる。
                 EditRecipeResult.RecipeNoLongerExists -> when (val state = _uiState.value) {
                     is EditRecipeUiState.Editing -> if (state.editor.saveStatus == SaveStatus.Saving) showNoLongerExists()
                     EditRecipeUiState.Loading,

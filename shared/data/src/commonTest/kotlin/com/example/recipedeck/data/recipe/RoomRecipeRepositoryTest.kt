@@ -237,6 +237,45 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    fun 削除すると材料も消えItemと別のRecipeは残る() = runTestWithRecipeDeckDatabase { database ->
+        saveItems(database)
+        val repository = RoomRecipeRepository(database)
+        val salad = recipe(id = "recipe-2", name = "サラダ", ingredients = listOf(RecipeIngredient(onion.id, null)))
+        repository.save(recipe(id = "recipe-1", ingredients = listOf(RecipeIngredient(pork.id, null), RecipeIngredient(onion.id, null))))
+        repository.save(salad)
+
+        assertEquals(Outcome.Success(Unit), repository.delete(RecipeId("recipe-1")))
+
+        assertEquals(setOf(salad), repository.findAll().recipesOrFail())
+        assertEquals(emptyList(), database.recipeDao().findIngredients("recipe-1"))
+        assertEquals(Outcome.Success(pork), RoomItemRepository(database).findById(pork.id))
+    }
+
+    @Test
+    fun 無いIDを削除しても成功を返す() = runTestWithRecipeDeckDatabase { database ->
+        assertEquals(Outcome.Success(Unit), RoomRecipeRepository(database).delete(RecipeId("recipe-1")))
+    }
+
+    @Test
+    fun データベースが閉じていると削除は失敗を返す() = runTestWithRecipeDeckDatabase { database ->
+        database.close()
+
+        assertIs<Outcome.Failure<RecipeRepositoryFailure.Unexpected>>(RoomRecipeRepository(database).delete(RecipeId("recipe-1")))
+    }
+
+    @Test
+    fun IDでの監視は削除されるとnullを流す() = runTestWithRecipeDeckDatabase { database ->
+        val repository = RoomRecipeRepository(database)
+        repository.save(recipe(id = "recipe-1"))
+        val values = observedValues(repository.observeById(RecipeId("recipe-1")))
+        values.receive()
+
+        repository.delete(RecipeId("recipe-1"))
+
+        assertEquals(Outcome.Success(null), values.receive())
+    }
+
+    @Test
     fun 保存しても別のRecipeの材料は変わらない() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)

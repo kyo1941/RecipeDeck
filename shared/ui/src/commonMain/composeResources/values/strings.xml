@@ -40,6 +40,12 @@
     <string name="leftover_reflect">反映する</string>
     <string name="leftover_discard">破棄する</string>
     <string name="recipe_edit">編集</string>
+    <string name="recipe_delete">レシピを削除</string>
+    <string name="recipe_delete_title">このレシピを削除しますか？</string>
+    <string name="recipe_delete_message">元に戻せません。買い物リストに追加済みの分は、そのまま残ります</string>
+    <string name="recipe_delete_confirm">削除する</string>
+    <string name="recipe_delete_cancel">削除しない</string>
+    <string name="recipe_delete_failed">レシピを削除できませんでした。端末の空き容量が足りない場合は、空き容量を増やしてからもう一度お試しください</string>
     <string name="recipe_editor_title_create">レシピを作る</string>
     <string name="recipe_editor_title_edit">レシピを編集</string>
     <string name="recipe_editor_save">保存</string>
