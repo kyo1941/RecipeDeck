@@ -59,6 +59,50 @@ describe('extractTestCases', () => {
     );
   });
 
+  it('reads a situation written over several lines, above or below @Test', () => {
+    const source = [
+      'class RecipeTest {',
+      '    @TestCase(',
+      '        Situation.REJECTED,',
+      '    )',
+      '    @Test',
+      '    fun 保存しない() {}',
+      '',
+      '    @Test',
+      '    @TestCase(',
+      '        situation = Situation.NORMAL,',
+      '    )',
+      '    fun 保存する() {}',
+      '}',
+    ].join('\n');
+
+    assert.deepEqual(
+      extractTestCases(source, 'RecipeTest.kt').map(({ name, situation }) => [name, situation]),
+      [['保存しない', 'REJECTED'], ['保存する', 'NORMAL']],
+    );
+  });
+
+  it('does not take a situation in a comment or on the previous test', () => {
+    const source = [
+      'class RecipeTest {',
+      '    @Test',
+      '    @TestCase(Situation.NORMAL)',
+      '    fun 付けた() {}',
+      '    @Test // @TestCase(Situation.NORMAL)',
+      '    fun コメントだけ() {}',
+      '',
+      '    /* @TestCase(Situation.NORMAL) */',
+      '    @Test',
+      '    fun ブロックコメントだけ() {}',
+      '}',
+    ].join('\n');
+
+    assert.deepEqual(
+      extractTestCases(source, 'RecipeTest.kt').map(({ situation }) => situation),
+      ['NORMAL', null, null],
+    );
+  });
+
   it('fails on a situation it has no label for', () => {
     const source = ['class RecipeTest {', '    @Test', '    @TestCase(Situation.UNKNOWN)', '    fun 確かめる() {}', '}'].join('\n');
 

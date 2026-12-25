@@ -6,7 +6,7 @@ const path = require('node:path');
 const TEST_ANNOTATION_PATTERN = /^[ \t]*@(?:\w+\.)*Test\b/;
 const TEST_FUNCTION_PATTERN = /^[ \t]*(?:@\S+[ \t]+)*(?:\w+[ \t]+)*fun[ \t]+(?:`([^`]+)`|([^\s(`]+))[ \t]*\(/;
 const TOP_LEVEL_CLASS_PATTERN = /^(?:\w+ )*class (\w+)/;
-const SITUATION_PATTERN = /@TestCase\((?:situation[ \t]*=[ \t]*)?Situation\.(\w+)\)/;
+const SITUATION_PATTERN = /@TestCase\([^)]*\bSituation\.(\w+)/;
 const SITUATION_LABELS = new Map([
   ['NORMAL', '正常'],
   ['REJECTED', '拒否'],
@@ -29,24 +29,25 @@ function extractTestCases(source, filePath) {
       return;
     }
 
-    const isAnnotation = (lineIndex) => /^[ \t]*@/.test(lines[lineIndex] ?? '');
+    const isBetweenDeclarations = (lineIndex) => /^\s*$|[{}]\s*$/.test(lines[lineIndex] ?? '');
     const isFunction = (lineIndex) => /\bfun\b/.test(lines[lineIndex] ?? '');
     let firstAnnotationIndex = index;
-    while (isAnnotation(firstAnnotationIndex - 1) && !isFunction(firstAnnotationIndex - 1)) {
+    while (!isBetweenDeclarations(firstAnnotationIndex - 1) && !isFunction(firstAnnotationIndex - 1)) {
       firstAnnotationIndex -= 1;
     }
     let functionIndex = index;
-    while (isAnnotation(functionIndex) && !isFunction(functionIndex)) {
+    while (!isFunction(functionIndex) && !isBetweenDeclarations(functionIndex)) {
       functionIndex += 1;
     }
     const functionMatch = (lines[functionIndex] ?? '').match(TEST_FUNCTION_PATTERN);
     if (!functionMatch || !className) {
       throw new Error(`${filePath}:${index + 1} の @Test から、テスト名かクラス名を読み取れません`);
     }
-    const situation = lines
+    const annotations = lines
       .slice(firstAnnotationIndex, functionIndex + 1)
-      .map((annotation) => annotation.match(SITUATION_PATTERN)?.[1])
-      .find(Boolean) ?? null;
+      .join('\n')
+      .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    const situation = annotations.match(SITUATION_PATTERN)?.[1] ?? null;
     if (situation && !SITUATION_LABELS.has(situation)) {
       throw new Error(`${filePath}:${index + 1} の場面 ${situation} の表示名が決まっていません`);
     }
