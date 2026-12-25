@@ -6,6 +6,8 @@ import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.notBlankStringOrFail
@@ -25,6 +27,7 @@ class IngredientsLinkedToItemsTest {
     ) = IngredientInput(item, quantity, QuantityNotation.FRACTION, unit)
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 選んだ既存のItemと分量を入力の順に材料にする() {
         val linked = linkIngredientsToItems(
             listOf(
@@ -46,6 +49,7 @@ class IngredientsLinkedToItemsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 新しい表示名の材料は前後の空白を除いた表示名でItemを作って参照する() {
         val linked = linkIngredientsToItems(listOf(ingredient(ItemInput.Typed("　長ネギ \n"))), existingItems)
 
@@ -55,6 +59,7 @@ class IngredientsLinkedToItemsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 新しい表示名が既存のItemと完全に一致したら作らずに既存のItemを参照して寄せた分として返す() {
         val linked = linkIngredientsToItems(listOf(ingredient(ItemInput.Typed(" ひき肉 "))), existingItems)
 
@@ -64,6 +69,7 @@ class IngredientsLinkedToItemsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じ新しい表示名の材料が複数あればItemを1つだけ作って両方が参照する() {
         val linked = linkIngredientsToItems(
             listOf(ingredient(ItemInput.Typed("長ネギ")), ingredient(ItemInput.Typed("長ネギ "))),
@@ -75,6 +81,7 @@ class IngredientsLinkedToItemsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じ既存のItemに複数の材料が寄っても寄せた分には1つだけ含める() {
         val linked = linkIngredientsToItems(
             listOf(ingredient(ItemInput.Typed("ひき肉")), ingredient(ItemInput.Typed(" ひき肉"))),
@@ -85,6 +92,7 @@ class IngredientsLinkedToItemsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 無視してよい材料は除く() {
         val linked = linkIngredientsToItems(
             listOf(ingredient(ItemInput.Typed(" ")), ingredient(ItemInput.Selected(tofu.id))),

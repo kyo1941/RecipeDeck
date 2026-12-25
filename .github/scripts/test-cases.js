@@ -12,7 +12,7 @@ const SITUATION_LABELS = new Map([
   ['REJECTED', '拒否'],
   ['UNEXPECTED_FAILURE', '予期しない失敗'],
 ]);
-const MODULES_WITHOUT_SITUATIONS = new Set([':shared:data', ':shared:domain', ':shared:ui', ':shared:usecase']);
+const MODULES_WITHOUT_SITUATIONS = new Set([':shared:data', ':shared:domain', ':shared:ui']);
 const SKIPPED_DIRECTORIES = new Set(['build', 'node_modules']);
 
 function extractTestCases(source, filePath) {

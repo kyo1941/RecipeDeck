@@ -6,6 +6,8 @@ import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.multiplierOrFail
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,6 +52,7 @@ class ObserveShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionの買い物リストを購入の記録を載せて返す() = runTest {
         val session = sessionWithMapoTofu()
         shoppingSessionRepository.savedSessions += session
@@ -62,11 +65,13 @@ class ObserveShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionが無ければそのことを返す() = runTest {
         assertEquals(ObserveShoppingListResult.NoActiveSession, observeShoppingList().first())
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 進行中のSessionの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)
@@ -75,6 +80,7 @@ class ObserveShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 購入の記録の読み込みに失敗したら買い物リストを返さず原因を持った予期しない失敗を返す() = runTest {
         shoppingSessionRepository.savedSessions += sessionWithMapoTofu()
         val cause = IllegalStateException("保存先から読み込めない")
@@ -84,6 +90,7 @@ class ObserveShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 購入の記録が変わると買い物リストを返し直す() = runTest {
         val session = sessionWithMapoTofu()
         shoppingSessionRepository.savedSessions += session
@@ -96,6 +103,7 @@ class ObserveShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionが変わると買い物リストを返し直す() = runTest {
         val session = sessionWithMapoTofu()
         shoppingSessionRepository.savedSessions += session

@@ -8,6 +8,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.item.FakeItemRepository
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.collections.immutable.persistentListOf
@@ -37,6 +39,7 @@ class GetRecipeUseCaseTest {
     )
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeを材料の並びのままItemと組にして返す() = runTest {
         itemRepository.savedItems += listOf(pork, onion)
         val gingerPork = recipe(onion, pork)
@@ -47,11 +50,13 @@ class GetRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun Recipeがなければ見つからないことを返す() = runTest {
         assertEquals(GetRecipeResult.RecipeNoLongerExists, getRecipe(RecipeId("recipe-1")))
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 材料が指すItemが見つからなければ予期しない失敗を返す() = runTest {
         recipeRepository.savedRecipes += recipe(pork)
 
@@ -59,6 +64,7 @@ class GetRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Recipeの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         recipeRepository.findFailure = RecipeRepositoryFailure.Unexpected(cause)
@@ -67,6 +73,7 @@ class GetRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Itemの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         recipeRepository.savedRecipes += recipe(pork)
         val cause = IllegalStateException("保存先から読み込めない")

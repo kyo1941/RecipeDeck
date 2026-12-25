@@ -3,6 +3,8 @@ package com.example.recipedeck.usecase.item
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -16,6 +18,7 @@ class RenameItemUseCaseTest {
     private val onion = Item(ItemId("item-onion"), notBlankStringOrFail("玉ねぎ"))
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 指定された表示名にItemの表示名を変える() = runTest {
         itemRepository.savedItems += kanjiOnion
 
@@ -27,6 +30,7 @@ class RenameItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 表示名の前後の空白を除いて変える() = runTest {
         itemRepository.savedItems += kanjiOnion
 
@@ -38,6 +42,7 @@ class RenameItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 表示名が空白だけなら変えずに失敗を返す() = runTest {
         itemRepository.savedItems += kanjiOnion
 
@@ -48,6 +53,7 @@ class RenameItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 前後の空白を除いた表示名が同じ別のItemがあれば変えずにそのItemを返す() = runTest {
         itemRepository.savedItems += listOf(kanjiOnion, onion)
 
@@ -58,6 +64,7 @@ class RenameItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今と同じ表示名なら変えたとして返す() = runTest {
         itemRepository.savedItems += kanjiOnion
 
@@ -68,6 +75,7 @@ class RenameItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun Itemがもうなければ何も保存せずにそのことを返す() = runTest {
         itemRepository.savedItems += onion
 
@@ -78,6 +86,7 @@ class RenameItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み込みに失敗したら保存せずに原因を持った予期しない失敗を返す() = runTest {
         itemRepository.savedItems += kanjiOnion
         val cause = IllegalStateException("保存先から読み込めない")
@@ -90,6 +99,7 @@ class RenameItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 保存に失敗したら原因を持った予期しない失敗を返す() = runTest {
         itemRepository.savedItems += kanjiOnion
         val cause = IllegalStateException("保存先に書き込めない")
