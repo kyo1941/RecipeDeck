@@ -77,6 +77,23 @@ data class ShoppingSession private constructor(
         data object NotFound : RecipesRemoved
     }
 
+    fun withRecipeSourcesMarkedExcluded(sourceIds: Set<ShoppingListItemSourceId>, isExcluded: Boolean): ShoppingSession? {
+        val recipeSourceIds = recipes.flatMap { recipe -> recipe.ingredients.map { it.id } }.toSet()
+        if (!recipeSourceIds.containsAll(sourceIds)) return null
+
+        return copy(
+            recipes = recipes
+                .map { recipe ->
+                    recipe.copy(
+                        ingredients = recipe.ingredients
+                            .map { if (it.id in sourceIds) it.copy(isExcluded = isExcluded) else it }
+                            .toImmutableList(),
+                    )
+                }
+                .toImmutableList(),
+        )
+    }
+
     fun withItemLinkReplaced(itemIdToRemove: ItemId, itemIdToKeep: ItemId): ShoppingSession {
         val displayNamesAlreadyLinkedToItemToKeep = items.filter { it.itemId == itemIdToKeep }.map { it.displayName }.toSet()
         return copy(
