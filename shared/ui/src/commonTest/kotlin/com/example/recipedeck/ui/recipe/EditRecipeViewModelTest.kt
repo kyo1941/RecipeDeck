@@ -13,6 +13,8 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.SearchItemsResult
@@ -97,6 +99,7 @@ class EditRecipeViewModelTest {
         get() = editor.form.ingredients.rows.first().key
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeを読んで入力欄にする() = runTest {
         val viewModel = viewModel()
 
@@ -112,7 +115,8 @@ class EditRecipeViewModelTest {
     }
 
     @Test
-    fun 読んだ材料は既存のItemとして渡し足した材料は打った名前として渡し保存できたら閉じる() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 読んだ材料は既存のItemとして渡し足した材料は打った名前として渡す() = runTest {
         val viewModel = viewModel()
         viewModel.addIngredient()
         viewModel.changeIngredientName(viewModel.editor.form.ingredients.rows.last().key, "玉ねぎ")
@@ -120,10 +124,20 @@ class EditRecipeViewModelTest {
         viewModel.save()
 
         assertEquals(listOf(ItemInput.Selected(pork.id), ItemInput.Typed("玉ねぎ")), editedIngredients?.map { it.item })
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存できたら閉じる() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.save()
+
         assertEquals(EditRecipeUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開いたRecipeのIDで読む() = runTest {
         var readRecipeId: RecipeId? = null
         viewModel(
@@ -137,6 +151,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開いたRecipeのIDで保存する() = runTest {
         val viewModel = viewModel()
 
@@ -146,6 +161,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 既存の材料の名前を変えたら打った名前として渡す() = runTest {
         val viewModel = viewModel()
         viewModel.changeIngredientName(viewModel.firstKey, "豚こま肉")
@@ -156,6 +172,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 保存のときにRecipeがなければ見つからない状態にする() = runTest {
         val viewModel = viewModel(result = EditRecipeResult.RecipeNoLongerExists)
 
@@ -165,6 +182,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 編集するRecipeがなければそのことを状態にする() = runTest {
         val viewModel = viewModel(getRecipe = { GetRecipeResult.RecipeNoLongerExists })
 
@@ -172,7 +190,16 @@ class EditRecipeViewModelTest {
     }
 
     @Test
-    fun 読み込みに失敗したら再試行で読み直す() = runTest {
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 読み込みに失敗したらそのことを状態にする() = runTest {
+        val viewModel = viewModel(getRecipe = { GetRecipeResult.Unexpected(IllegalStateException()) })
+
+        assertEquals(EditRecipeUiState.LoadFailed, viewModel.uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 再試行するとRecipeを読み直す() = runTest {
         var calls = 0
         val viewModel = viewModel(
             getRecipe = {
@@ -188,6 +215,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 読み込み中に閉じたら読み込みが終わっても閉じたままになる() = runTest {
         val pending = CompletableDeferred<GetRecipeResult>()
         val viewModel = viewModel(getRecipe = { pending.await() })
@@ -199,6 +227,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 見つからない画面で閉じると閉じる() = runTest {
         val viewModel = viewModel(getRecipe = { GetRecipeResult.RecipeNoLongerExists })
 
@@ -208,6 +237,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 何も変えていなければ確かめずに閉じる() = runTest {
         val viewModel = viewModel()
 
@@ -217,6 +247,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 入力を元に戻していたら確かめずに閉じる() = runTest {
         val viewModel = viewModel()
         viewModel.changeName("生姜焼き（甘め）")
@@ -228,6 +259,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun カーソルを動かしただけなら確かめずに閉じる() = runTest {
         val viewModel = viewModel()
         viewModel.changeQuantity(viewModel.firstKey, TextFieldValue("1/2", TextRange(0)))
@@ -238,6 +270,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 入力を変えていたら閉じる前に確かめる() = runTest {
         val viewModel = viewModel()
         viewModel.changeName("生姜焼き（甘め）")
@@ -248,6 +281,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Itemを選んであった材料の名前を打ち直しても候補から元のItemに戻せる() = runTest {
         val viewModel = viewModel(searchItems = { SearchItemsResult.Found(persistentListOf(pork)) })
         viewModel.changeIngredientName(viewModel.firstKey, "豚")
@@ -261,6 +295,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集があれば示す() = runTest {
         val leftover = RecipeForm.of(gingerPork).copy(name = "途中の生姜焼き").toLeftoverEdit()
         leftoverEdits.save(leftoverKey, leftover)
@@ -272,6 +307,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun Recipeが見つからなければ残った編集を消す() = runTest {
         leftoverEdits.save(leftoverKey, RecipeForm.of(gingerPork).toLeftoverEdit())
 
@@ -281,6 +317,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分数で入力した整数の材料はメモだけ直して保存しても分数のまま() = runTest {
         val twoWhole = Amount(quantity(2), QuantityNotation.FRACTION, AmountUnit.PIECE)
         val found = gingerPork.copy(

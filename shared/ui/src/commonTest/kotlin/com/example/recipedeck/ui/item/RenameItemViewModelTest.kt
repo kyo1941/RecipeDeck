@@ -1,6 +1,8 @@
 package com.example.recipedeck.ui.item
 
 import com.example.recipedeck.domain.item.ItemId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.recipe.FakeLeftoverRecipeEditStore
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEdit
 import com.example.recipedeck.ui.recipe.LeftoverRecipeEditKey
@@ -71,23 +73,37 @@ class RenameItemViewModelTest {
     private val RenameItemViewModel.editor: ItemEditorUiState get() = assertIs<RenameItemUiState.Editing>(uiState.value).editor
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今の表示名を読んで入力欄に入れる() = runTest {
         assertEquals("玉ねき", viewModel().editor.displayName)
     }
 
     @Test
-    fun Itemがなければそのことを示し読み込みに失敗したら再試行できる() = runTest {
+    @TestCase(Situation.REJECTED)
+    fun Itemがなければそのことを状態にする() = runTest {
         assertEquals(RenameItemUiState.NoLongerExists, viewModel(getItem = { GetItemResult.ItemNoLongerExists }).uiState.value)
+    }
 
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 読み込みに失敗したらそのことを状態にする() = runTest {
+        assertEquals(RenameItemUiState.LoadFailed, viewModel(getItem = { GetItemResult.Unexpected(IllegalStateException()) }).uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 再試行するとItemを読み直す() = runTest {
         val results = ArrayDeque(listOf(GetItemResult.Unexpected(IllegalStateException()), GetItemResult.Found(misspelledOnion)))
         val viewModel = viewModel(getItem = { results.removeFirst() })
         assertEquals(RenameItemUiState.LoadFailed, viewModel.uiState.value)
 
         viewModel.retry()
+
         assertEquals("玉ねき", viewModel.editor.displayName)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 表示名を変えられたら残った編集の材料の表示名もそろえて閉じる() = runTest {
         val renamed = mutableListOf<Pair<ItemId, String>>()
         val viewModel = viewModel(renameItem = { itemId, displayName ->
@@ -105,6 +121,7 @@ class RenameItemViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 登録済みのItemと一致したらまとめる前に確かめる() = runTest {
         val viewModel = viewModel()
         viewModel.changeDisplayName("玉ねぎ")
@@ -116,6 +133,7 @@ class RenameItemViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun まとめないなら何も変えずに入力へ戻る() = runTest {
         val viewModel = viewModel()
         viewModel.changeDisplayName("玉ねぎ")
@@ -131,6 +149,7 @@ class RenameItemViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun まとめると登録済みのItemを残し残った編集の材料も付け替えて閉じる() = runTest {
         val viewModel = viewModel()
         viewModel.save()
@@ -143,6 +162,7 @@ class RenameItemViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun まとめるのに失敗したら残った編集を変えずに失敗を示す() = runTest {
         val viewModel = viewModel(mergeResult = MergeItemsResult.Unexpected(IllegalStateException()))
         viewModel.save()
@@ -154,6 +174,7 @@ class RenameItemViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 確かめずにまとめる操作を呼んでも何もしない() = runTest {
         viewModel().merge()
 
@@ -161,6 +182,7 @@ class RenameItemViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 登録済みかを確かめるときは名前を変えるItem自身を除く() = runTest {
         val renamingItemIds = mutableListOf<ItemId?>()
         viewModel(findRegisteredItem = { _, renamingItemId ->

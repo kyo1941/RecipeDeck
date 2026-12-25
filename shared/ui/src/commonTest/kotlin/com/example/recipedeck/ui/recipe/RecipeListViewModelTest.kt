@@ -4,6 +4,8 @@ import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -50,7 +52,17 @@ class RecipeListViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
     }
 
+    private fun TestScope.viewModelWithLeftoverNewRecipe(): RecipeListViewModel {
+        val leftoverEdits = FakeLeftoverRecipeEditStore(
+            LeftoverRecipeEditKey.NewRecipe to LeftoverRecipeEdit(name = "途中", isDraft = false, memo = "", ingredients = emptyList()),
+        )
+        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(persistentSetOf())) }, leftoverEdits = leftoverEdits)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.hasLeftoverNewRecipe.collect {} }
+        return viewModel
+    }
+
     @Test
+    @TestCase(Situation.NORMAL)
     fun 最初の結果が届くまでは読み込み中になる() = runTest {
         val results = MutableSharedFlow<ObserveRecipeListResult>()
         val viewModel = RecipeListViewModel(observeRecipeList = { results }, leftoverEdits = FakeLeftoverRecipeEditStore())
@@ -64,6 +76,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeが1件もなければそのことを状態にする() = runTest {
         val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(persistentSetOf())) }, leftoverEdits = FakeLeftoverRecipeEditStore())
         subscribe(viewModel)
@@ -72,6 +85,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeを名前の順に並べ名前が同じならIDの順に並べる() = runTest {
         val recipes = persistentSetOf(
             recipe("recipe-3", "生姜焼き"),
@@ -90,6 +104,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 下書きのRecipeはそのことを行に持つ() = runTest {
         val recipes = persistentSetOf(recipe("recipe-1", "生姜焼き", RecipeStatus.DRAFT), recipe("recipe-2", "麻婆豆腐"))
         val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(recipes)) }, leftoverEdits = FakeLeftoverRecipeEditStore())
@@ -103,6 +118,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み込みに失敗したらそのことを状態にする() = runTest {
         val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Unexpected(IllegalStateException())) }, leftoverEdits = FakeLeftoverRecipeEditStore())
         subscribe(viewModel)
@@ -111,6 +127,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 結果が届き直すたびに状態を置き換える() = runTest {
         val results = MutableSharedFlow<ObserveRecipeListResult>()
         val viewModel = RecipeListViewModel(observeRecipeList = { results }, leftoverEdits = FakeLeftoverRecipeEditStore())
@@ -127,6 +144,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 再試行するとRecipeの一覧を読み直して新しい結果を状態にする() = runTest {
         var calls = 0
         val viewModel = RecipeListViewModel(
@@ -150,13 +168,17 @@ class RecipeListViewModelTest {
     }
 
     @Test
-    fun 作りかけの新しいRecipeの残った編集があるかを示し破棄できる() = runTest {
-        val leftoverEdits = FakeLeftoverRecipeEditStore(
-            LeftoverRecipeEditKey.NewRecipe to LeftoverRecipeEdit(name = "途中", isDraft = false, memo = "", ingredients = emptyList()),
-        )
-        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(persistentSetOf())) }, leftoverEdits = leftoverEdits)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.hasLeftoverNewRecipe.collect {} }
+    @TestCase(Situation.NORMAL)
+    fun 作りかけの新しいRecipeの残った編集があればそのことを示す() = runTest {
+        val viewModel = viewModelWithLeftoverNewRecipe()
+
         assertEquals(true, viewModel.hasLeftoverNewRecipe.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 作りかけの新しいRecipeの残った編集を破棄すると示すのをやめる() = runTest {
+        val viewModel = viewModelWithLeftoverNewRecipe()
 
         viewModel.discardLeftoverNewRecipe()
 

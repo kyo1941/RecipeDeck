@@ -10,6 +10,8 @@ import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.SearchItemsResult
@@ -19,6 +21,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -113,6 +116,7 @@ class CreateRecipeViewModelTest {
         changeQuantity(key, TextFieldValue(text, TextRange(text.length)))
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 空の材料の行が1つあり利用可能で始まる() = runTest {
         val viewModel = viewModel()
 
@@ -122,7 +126,8 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
-    fun 入力をそのまま渡し保存できたら閉じる() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 入力をそのまま渡して保存する() = runTest {
         val viewModel = viewModel()
         viewModel.changeName("生姜焼き")
         viewModel.changeMemo("強火で焼く")
@@ -137,10 +142,20 @@ class CreateRecipeViewModelTest {
         assertEquals(RecipeStatus.READY, saved.status)
         assertEquals("強火で焼く", saved.memo)
         assertEquals(listOf(IngredientInput(ItemInput.Typed("豚肉"), quantity(200), QuantityNotation.DECIMAL, AmountUnit.GRAM)), saved.ingredients)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存できたら閉じる() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.save()
+
         assertEquals(CreateRecipeUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 下書きにすると下書きで保存する() = runTest {
         val viewModel = viewModel()
         viewModel.changeDraft(true)
@@ -151,6 +166,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分数は分数の入力形式で渡す() = runTest {
         val viewModel = viewModel()
         viewModel.typeQuantity("1/2")
@@ -163,6 +179,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 小数点で始まる数と終わる数は小数として渡す() = runTest {
         val viewModel = viewModel()
         viewModel.typeQuantity(".5")
@@ -178,6 +195,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 末尾がスラッシュの整数は整数として渡す() = runTest {
         val viewModel = viewModel()
         viewModel.typeQuantity("120/")
@@ -190,6 +208,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 数として読めない入力は数量なしとして渡す() = runTest {
         listOf("0", "0/", "0/3", "3/0", "/12", ".").forEach { text ->
             val viewModel = viewModel()
@@ -202,6 +221,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 数量には数字と小数点とスラッシュ以外を入れない() = runTest {
         val viewModel = viewModel()
 
@@ -211,6 +231,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 数量の規則に合わない入力は受け付けない() = runTest {
         listOf("1/2/3", "1.5/2", "1.2.3", "12345", "1.2345", "12345/1", "1/12345").forEach { text ->
             val viewModel = viewModel()
@@ -223,6 +244,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun スラッシュはカーソルの位置に入れる() = runTest {
         val viewModel = viewModel()
         viewModel.changeQuantity(viewModel.firstKey, TextFieldValue("12", TextRange(1)))
@@ -233,6 +255,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun スラッシュが入らない数量にはスラッシュを入れない() = runTest {
         val viewModel = viewModel()
         viewModel.typeQuantity("1.5")
@@ -243,6 +266,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存を試す前は入力の不足を示さない() = runTest {
         val viewModel = viewModel()
         viewModel.typeQuantity("200")
@@ -252,6 +276,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存を試した後は入力に合わせて不足を示す() = runTest {
         val viewModel = viewModel { CreateRecipeResult.NameRequired }
         viewModel.typeQuantity("200")
@@ -269,6 +294,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 保存に失敗したら閉じずに入力を残し失敗を示す() = runTest {
         val viewModel = viewModel { CreateRecipeResult.Unexpected(IllegalStateException()) }
         viewModel.changeName("生姜焼き")
@@ -280,25 +306,36 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
-    fun 保存している間はもう一度保存せず閉じる操作も受けない() = runTest {
-        val result = CompletableDeferred<CreateRecipeResult>()
+    @TestCase(Situation.REJECTED)
+    fun 保存している間はもう一度保存しない() = runTest {
         var calls = 0
         val viewModel = viewModel {
             calls++
-            result.await()
+            awaitCancellation()
         }
 
         viewModel.save()
         viewModel.save()
-        viewModel.requestClose()
 
         assertEquals(1, calls)
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 保存している間は閉じる操作を受けずに保存を続ける() = runTest {
+        val result = CompletableDeferred<CreateRecipeResult>()
+        val viewModel = viewModel { result.await() }
+        viewModel.save()
+
+        viewModel.requestClose()
+
         assertEquals(SaveStatus.Saving, viewModel.editor.saveStatus)
         result.complete(CreateRecipeResult.Created(RecipeId("new"), persistentListOf()))
         assertEquals(CreateRecipeUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 確かめた後に編集を続けても保存できない入力の表示は残る() = runTest {
         val viewModel = viewModel { CreateRecipeResult.NameRequired }
         viewModel.changeMemo("強火で焼く")
@@ -311,6 +348,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 保存している間は入力を受け付けない() = runTest {
         val result = CompletableDeferred<CreateRecipeResult>()
         val viewModel = viewModel { result.await() }
@@ -326,6 +364,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 何も入力していなければ確かめずに閉じる() = runTest {
         val viewModel = viewModel()
 
@@ -335,23 +374,43 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
-    fun 入力していたら閉じる前に確かめ破棄すると閉じ続けると戻る() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 入力していたら閉じる前に確かめる() = runTest {
         val viewModel = viewModel()
         viewModel.changeName("生姜焼き")
 
         viewModel.requestClose()
+
         assertTrue(viewModel.editor.isConfirmingDiscard)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 破棄を確かめている途中で編集を続けると入力に戻る() = runTest {
+        val viewModel = viewModel()
+        viewModel.changeName("生姜焼き")
+        viewModel.requestClose()
 
         viewModel.keepEditing()
+
         assertEquals(false, viewModel.editor.isConfirmingDiscard)
         assertEquals("生姜焼き", viewModel.editor.form.name)
+    }
 
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 入力を破棄すると閉じる() = runTest {
+        val viewModel = viewModel()
+        viewModel.changeName("生姜焼き")
         viewModel.requestClose()
+
         viewModel.discard()
+
         assertEquals(CreateRecipeUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料の名前で探したItemをその行の候補にする() = runTest {
         val keywords = mutableListOf<String>()
         val viewModel = viewModel(searchItems = { keyword ->
@@ -368,6 +427,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 候補を選ぶとそのItemを使う材料になり候補は消える() = runTest {
         val viewModel = viewModel(searchItems = { SearchItemsResult.Found(persistentListOf(pork)) })
         viewModel.changeName("生姜焼き")
@@ -382,6 +442,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 名前を打ち直したら前の名前の候補は出さない() = runTest {
         val viewModel = viewModel(searchItems = { keyword ->
             if (keyword == "豚") SearchItemsResult.Found(persistentListOf(pork)) else CompletableDeferred<SearchItemsResult>().await()
@@ -394,6 +455,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 前の名前の検索の結果が後から届いても当てない() = runTest {
         val slowResult = CompletableDeferred<SearchItemsResult>()
         val viewModel = viewModel(searchItems = { keyword ->
@@ -408,6 +470,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 探せなかったときは候補を出さない() = runTest {
         val viewModel = viewModel(searchItems = { SearchItemsResult.Unexpected(IllegalStateException("読めない")) })
 
@@ -417,6 +480,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存中は候補を出さない() = runTest {
         val viewModel = viewModel(
             searchItems = { SearchItemsResult.Found(persistentListOf(pork)) },
@@ -430,6 +494,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 入力が変わってから1秒たつと残った編集に書く() = runTest {
         val viewModel = viewModel()
 
@@ -442,6 +507,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開いたときの入力に戻すと残った編集を消す() = runTest {
         val viewModel = viewModel()
         viewModel.changeName("生姜焼き")
@@ -454,6 +520,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存できたら残った編集を消す() = runTest {
         val viewModel = viewModel()
         viewModel.changeName("生姜焼き")
@@ -465,6 +532,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 入力を捨てて閉じたら残った編集を消す() = runTest {
         val viewModel = viewModel()
         viewModel.changeName("生姜焼き")
@@ -478,11 +546,21 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
-    fun 残った編集があれば示し反映すると入力がそれになる() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 残った編集があれば入力を変えずに示す() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
+
         val viewModel = viewModel()
+
         assertEquals("", viewModel.editor.form.name)
         assertEquals("途中の生姜焼き", viewModel.editor.offeredLeftover?.name)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 残った編集を反映すると入力がそれになる() = runTest {
+        leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
+        val viewModel = viewModel()
 
         viewModel.reflectLeftover()
 
@@ -495,6 +573,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 一覧から続けると残った編集を反映して開く() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
 
@@ -505,6 +584,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集を選ばずに打つと打った分で書き替える() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
         val viewModel = viewModel()
@@ -517,6 +597,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集を選ばずに何も打たずに閉じたら残す() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
         val viewModel = viewModel()
@@ -528,6 +609,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 示した残った編集を破棄すると消す() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
         val viewModel = viewModel()
@@ -540,6 +622,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集を選ばずに打って元に戻すと残った編集に戻る() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
         val viewModel = viewModel()
@@ -553,6 +636,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 閉じたらまだ書いていない分を待たずに書く() = runTest {
         val viewModel = viewModel()
         viewModel.changeName("生姜焼き")
@@ -565,6 +649,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集を読み終えるまでは読み込み中() = runTest {
         val reading = CompletableDeferred<Unit>()
         val viewModel = viewModelReadingLeftoverAfter(reading)
@@ -576,6 +661,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存できない入力で戻った後に同じ入力のまま押すともう一度保存する() = runTest {
         var calls = 0
         val viewModel = viewModel {
@@ -591,6 +677,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 読み込み中に閉じても残った編集には触れない() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
         val reading = CompletableDeferred<Unit>()
@@ -605,6 +692,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集を反映すると反映前に探した候補は出さない() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
         val viewModel = viewModel(searchItems = { SearchItemsResult.Found(persistentListOf(porkBelly)) })
@@ -617,6 +705,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 候補を選ぶと走っている検索を取り消す() = runTest {
         val searching = CompletableDeferred<Unit>()
         var finished = false
@@ -634,6 +723,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開いただけでは残った編集を書かない() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
         val writesBeforeOpening = leftoverEdits.writes
@@ -645,6 +735,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 書き込みの途中で保存できても残った編集を消す() = runTest {
         val saving = CompletableDeferred<CreateRecipeResult>()
         val viewModel = viewModel { saving.await() }
@@ -660,6 +751,7 @@ class CreateRecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集を消せなかった後に閉じるともう一度消す() = runTest {
         leftoverEdits.save(LeftoverRecipeEditKey.NewRecipe, leftover)
         val viewModel = viewModel()

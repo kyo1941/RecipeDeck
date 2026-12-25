@@ -37,6 +37,7 @@ kotlin {
             api(libs.androidx.lifecycle.viewmodel.compose)
         }
         commonTest.dependencies {
+            implementation(project(":shared:testing"))
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.kotlinx.serialization.json)
