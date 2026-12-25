@@ -2,6 +2,8 @@ package com.example.recipedeck.domain.shopping
 
 import com.example.recipedeck.domain.notBlankStringOrFail
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +22,7 @@ class ShoppingListItemTest {
         ShoppingListItem(SessionItemId("green-onion"), notBlankStringOrFail("長ネギ"), itemId = null, sources.toList().toImmutableList())
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 除外していない内訳がすべて購入済みなら買い物項目は購入済みになる() {
         val item = greenOnion(fromRecipe(mapoTofu, isPurchased = true), ShoppingListItemSource.Manual(manual, amount = null, isPurchased = true))
 
@@ -27,6 +30,7 @@ class ShoppingListItemTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 未購入の内訳が1つでもあれば買い物項目は未購入になる() {
         val item = greenOnion(fromRecipe(mapoTofu, isPurchased = true), ShoppingListItemSource.Manual(manual, amount = null, isPurchased = false))
 
@@ -34,6 +38,7 @@ class ShoppingListItemTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 除外した内訳は未購入でも買い物項目の購入状態に数えない() {
         val item = greenOnion(fromRecipe(mapoTofu, isPurchased = true), fromRecipe(friedRice, isPurchased = false, isExcluded = true))
 
@@ -41,6 +46,7 @@ class ShoppingListItemTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 内訳がすべて除外された買い物項目は購入済みと同じになる() {
         val item = greenOnion(fromRecipe(mapoTofu, isPurchased = false, isExcluded = true))
 
@@ -48,6 +54,7 @@ class ShoppingListItemTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 買う内訳は除外した内訳を除いて手動追加を含む() {
         val item = greenOnion(
             fromRecipe(mapoTofu, isPurchased = false),

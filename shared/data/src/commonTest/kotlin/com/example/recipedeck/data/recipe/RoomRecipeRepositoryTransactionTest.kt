@@ -6,11 +6,14 @@ import com.example.recipedeck.data.runTestWithRecipeDeckFileDatabase
 import com.example.recipedeck.domain.Outcome
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class RoomRecipeRepositoryTransactionTest {
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じトランザクションで作ったItemを指すRecipeを保存し読み戻せる() = runTestWithRecipeDeckFileDatabase { database ->
         val itemRepository = RoomItemRepository(database)
         val recipeRepository = RoomRecipeRepository(database)
@@ -27,6 +30,7 @@ class RoomRecipeRepositoryTransactionTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 取り消すとItemもRecipeも材料も残らない() = runTestWithRecipeDeckFileDatabase { database ->
         val itemRepository = RoomItemRepository(database)
         val recipeRepository = RoomRecipeRepository(database)

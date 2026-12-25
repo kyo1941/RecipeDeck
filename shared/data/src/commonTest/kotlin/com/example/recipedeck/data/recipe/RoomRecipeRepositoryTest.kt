@@ -15,6 +15,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.collections.immutable.ImmutableSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,6 +33,7 @@ class RoomRecipeRepositoryTest {
         assertIs<Outcome.Success<ImmutableSet<Recipe>>>(this).value
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 一覧の監視は今のRecipeを材料も含めて全件流す() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -50,6 +53,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 一覧の監視は材料を並び順で組み立てる() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val dao = database.recipeDao()
@@ -67,6 +71,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 一覧の監視は材料の表だけが変わっても流し直す() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -81,6 +86,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 一覧の監視は読み戻しに失敗しても閉じず次の変更で流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomRecipeRepository(database)
         val saved = recipe(id = "recipe-1", name = "生姜焼き")
@@ -96,6 +102,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun データベースが閉じていると一覧の監視は失敗を流して終わる() = runTestWithRecipeDeckDatabase { database ->
         database.close()
 
@@ -106,6 +113,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun IDでの監視は今のRecipeを材料も含めて流す() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -117,11 +125,13 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun IDでの監視は無いIDならnullを流す() = runTestWithRecipeDeckDatabase { database ->
         assertEquals(Outcome.Success(null), observedValues(RoomRecipeRepository(database).observeById(RecipeId("recipe-1"))).receive())
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun IDでの監視は材料の表だけが変わっても流し直す() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -136,6 +146,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun IDでの監視は読み戻しに失敗しても閉じず次の変更で流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomRecipeRepository(database)
         val saved = recipe(id = "recipe-1", name = "生姜焼き")
@@ -151,6 +162,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存したRecipeをIDで読める() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -172,6 +184,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 無いIDを読むとnullを返す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomRecipeRepository(database)
 
@@ -179,23 +192,33 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
-    fun 単位のない分量と材料のないRecipeを読み戻せる() = runTestWithRecipeDeckDatabase { database ->
+    @TestCase(Situation.NORMAL)
+    fun 単位のない分量を読み戻せる() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
         val withoutUnit = recipe(
             id = "recipe-1",
             ingredients = listOf(RecipeIngredient(onion.id, amountOrFail(3, 1, QuantityNotation.DECIMAL, null))),
         )
-        val withoutIngredients = recipe(id = "recipe-2")
 
         repository.save(withoutUnit)
-        repository.save(withoutIngredients)
 
         assertEquals(Outcome.Success(withoutUnit), repository.findById(RecipeId("recipe-1")))
-        assertEquals(Outcome.Success(withoutIngredients), repository.findById(RecipeId("recipe-2")))
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
+    fun 材料のないRecipeを読み戻せる() = runTestWithRecipeDeckDatabase { database ->
+        val repository = RoomRecipeRepository(database)
+        val withoutIngredients = recipe(id = "recipe-1")
+
+        repository.save(withoutIngredients)
+
+        assertEquals(Outcome.Success(withoutIngredients), repository.findById(RecipeId("recipe-1")))
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 同じItemの材料を複数行持てる() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -214,6 +237,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じIDで保存すると材料も含めて上書きする() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -237,6 +261,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 削除すると材料も消えItemと別のRecipeは残る() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -252,11 +277,13 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 無いIDを削除しても成功を返す() = runTestWithRecipeDeckDatabase { database ->
         assertEquals(Outcome.Success(Unit), RoomRecipeRepository(database).delete(RecipeId("recipe-1")))
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun データベースが閉じていると削除は失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         database.close()
 
@@ -264,6 +291,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun IDでの監視は削除されるとnullを流す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomRecipeRepository(database)
         repository.save(recipe(id = "recipe-1"))
@@ -276,6 +304,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存しても別のRecipeの材料は変わらない() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -288,6 +317,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 無いItemを指す材料があると失敗しRecipeも材料も残さない() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -303,6 +333,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した名前が空白だけなら失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         database.recipeDao().saveRecipe("recipe-1", recipeCreatedAt.toEpochMilliseconds(), " ", "ready", null, null)
 
@@ -310,6 +341,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した名前やメモの前後に空白があれば失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         val dao = database.recipeDao()
         dao.saveRecipe("recipe-1", recipeCreatedAt.toEpochMilliseconds(), "生姜焼き ", "ready", null, null)
@@ -321,6 +353,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した状態が知らない値なら失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         database.recipeDao().saveRecipe("recipe-1", recipeCreatedAt.toEpochMilliseconds(), "生姜焼き", "archived", null, null)
 
@@ -328,6 +361,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した数量が正の数でなければ失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredIngredient(database, AmountColumns(0, 1, "decimal", "gram"))
 
@@ -335,6 +369,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した分量の列が一部だけ空なら失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredIngredient(database, AmountColumns(null, null, null, "gram"))
 
@@ -342,6 +377,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した単位が知らない値なら失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredIngredient(database, AmountColumns(1, 1, "decimal", "pack"))
 
@@ -356,6 +392,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun すべてのRecipeを材料も含めて読む() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -367,6 +404,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun すべてのRecipeを読むとき1件でも読み戻せなければ失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomRecipeRepository(database)
         repository.save(recipe(id = "recipe-1"))
@@ -376,6 +414,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Itemを使うRecipeだけをすべての材料も含めて読む() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         val repository = RoomRecipeRepository(database)
@@ -391,6 +430,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Recipeが使っているItemは消せない() = runTestWithRecipeDeckDatabase { database ->
         saveItems(database)
         RoomRecipeRepository(database).save(recipe(id = "recipe-1", ingredients = listOf(RecipeIngredient(onion.id, null))))

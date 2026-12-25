@@ -6,6 +6,8 @@ import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.amount.quantityOrFail
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.notBlankStringOrFail
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
@@ -28,11 +30,13 @@ class RecipeTest {
     )
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 名前だけで材料0件のRecipeを作れる() {
         assertEquals(emptyList(), recipe().ingredients)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じItemを複数の材料行に持てる() {
         val ingredients = persistentListOf(
             RecipeIngredient(greenOnion, Amount(quantityOrFail(1, 2), QuantityNotation.FRACTION, AmountUnit.PIECE)),
@@ -43,6 +47,7 @@ class RecipeTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Itemを差し替えるとそのItemの材料だけが分量と並びを保って新しいItemを指す() {
         val leek = ItemId("leek")
         val tofu = ItemId("tofu")

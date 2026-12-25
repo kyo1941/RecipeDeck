@@ -33,6 +33,7 @@ kotlin {
             implementation(libs.androidx.sqlite.bundled)
         }
         commonTest.dependencies {
+            implementation(project(":shared:testing"))
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }

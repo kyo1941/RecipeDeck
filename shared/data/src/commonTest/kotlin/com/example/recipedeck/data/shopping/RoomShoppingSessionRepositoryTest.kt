@@ -23,6 +23,8 @@ import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionId
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -91,6 +93,7 @@ class RoomShoppingSessionRepositoryTest {
     ).session
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存した進行中のSessionを読める() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val session = sessionWithMapoTofu().withAddedFriedRice()
@@ -100,6 +103,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionがなければnullを返す() = runTestWithRecipeDeckDatabase { database ->
         assertEquals(Outcome.Success(null), RoomShoppingSessionRepository(database).findActive())
     }
@@ -108,6 +112,7 @@ class RoomShoppingSessionRepositoryTest {
         assertNotNull(assertIs<Outcome.Success<ShoppingSession?>>(this).value)
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionの監視はSessionの中のどの表が変わっても流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         repository.save(sessionWithMapoTofu())
@@ -128,6 +133,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionの監視は読み戻しに失敗しても閉じず次の変更で流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val session = sessionWithMapoTofu()
@@ -143,6 +149,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 手動追加のある品目を読み戻せる() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val withRecipe = sessionWithFriedRice()
@@ -171,6 +178,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じIDで保存すると中身を上書きする() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val session = sessionWithMapoTofu()
@@ -182,6 +190,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 購入の記録があるSessionを保存し直しても購入の記録は残る() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
@@ -195,6 +204,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 進行中のSessionがほかにあると保存に失敗し何も書かない() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val first = sessionWithMapoTofu()
@@ -207,28 +217,42 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
-    fun Sessionを消すと進行中のSessionがなくなり監視もnullを流す() = runTestWithRecipeDeckDatabase { database ->
+    @TestCase(Situation.NORMAL)
+    fun 進行中のSessionの監視はSessionを消すとnullを流す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val session = sessionWithMapoTofu()
         repository.save(session)
         val values = observedValues(repository.observeActive())
         assertEquals(Outcome.Success(session), values.receive())
 
+        repository.delete(session.id)
+
+        assertEquals(Outcome.Success(null), values.receive())
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun Sessionを消すと進行中のSessionがなくなり中身も残らない() = runTestWithRecipeDeckDatabase { database ->
+        val repository = RoomShoppingSessionRepository(database)
+        val session = sessionWithMapoTofu()
+        repository.save(session)
+
         assertEquals(Outcome.Success(Unit), repository.delete(session.id))
 
         assertEquals(Outcome.Success(null), repository.findActive())
-        assertEquals(Outcome.Success(null), values.receive())
         assertEquals(emptyList(), database.shoppingSessionDao().findRecipes(session.id.value))
         assertEquals(emptyList(), database.shoppingSessionDao().findItems(session.id.value))
         assertEquals(emptyList(), database.shoppingSessionDao().findIngredients(session.id.value))
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 無いSessionを消しても失敗しない() = runTestWithRecipeDeckDatabase { database ->
         assertEquals(Outcome.Success(Unit), RoomShoppingSessionRepository(database).delete(ShoppingSessionId("missing")))
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Sessionを消すと購入の記録も消える() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val purchaseRecordRepository = RoomPurchaseRecordRepository(database)
@@ -242,6 +266,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 正しい行を直接入れたSessionは読める() = runTestWithRecipeDeckDatabase { database ->
         saveStoredSession(database)
 
@@ -249,6 +274,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 入れた順ではなく並び順の列の順に読む() = runTestWithRecipeDeckDatabase { database ->
         val dao = database.shoppingSessionDao()
         dao.saveSession("session-1", 0)
@@ -270,6 +296,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した中身が集約の規則を満たさなければ失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredSession(database, ingredient = null)
 
@@ -277,6 +304,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した品目に手動追加がないのに手動追加の分量があれば失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredSession(database, item = storedItem.copy(manualAmount = AmountColumns(1, 1, "decimal", "gram")))
 
@@ -284,6 +312,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻した倍率が正の数でなければ失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredSession(database, recipe = storedRecipe.copy(multiplierNumerator = 0))
 
@@ -291,6 +320,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み戻したRecipe名や表示名の前後に空白があれば失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredSession(database, recipe = storedRecipe.copy(recipeName = "麻婆豆腐 "))
         val repository = RoomShoppingSessionRepository(database)

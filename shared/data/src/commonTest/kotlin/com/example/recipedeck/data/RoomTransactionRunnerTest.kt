@@ -2,6 +2,8 @@ package com.example.recipedeck.data
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.example.recipedeck.domain.Outcome
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.cancellation.CancellationException
@@ -23,6 +25,7 @@ class RoomTransactionRunnerTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun ブロックを抜けるとDAOの書き込みが残りブロックの結果を返す() = runTestWithDatabase { database ->
         val dao = database.testEntryDao()
 
@@ -36,6 +39,7 @@ class RoomTransactionRunnerTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 取り消すとDAOの書き込みが消え指定した結果を返す() = runTestWithDatabase { database ->
         val dao = database.testEntryDao()
 
@@ -49,6 +53,7 @@ class RoomTransactionRunnerTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun データベースを使えないときは失敗を返す() = runTestWithDatabase { database ->
         database.close()
 
@@ -58,6 +63,7 @@ class RoomTransactionRunnerTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun キャンセルは失敗にせずそのまま投げる() = runTestWithDatabase { database ->
         assertFailsWith<CancellationException> {
             RoomTransactionRunner(database).run<Unit> { throw CancellationException("キャンセルした") }
