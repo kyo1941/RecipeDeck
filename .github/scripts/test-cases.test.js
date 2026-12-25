@@ -318,14 +318,10 @@ describe('formatTestCaseChanges', () => {
 });
 
 describe('findTestCasesMissingSituation', () => {
-  it('returns the tests without a situation, except in the exempt modules', () => {
+  it('returns the tests without a situation', () => {
     const annotated = { module: ':shared:usecase', className: 'SaveTest', name: '保存する', situation: 'NORMAL' };
     const missing = { module: ':shared:usecase', className: 'SaveTest', name: '付け忘れた', situation: null };
-    const exempt = { module: ':shared:ui', className: 'ScreenTest', name: 'まだ付けていない', situation: null };
 
-    assert.deepEqual(
-      findTestCasesMissingSituation([annotated, missing, exempt], new Set([':shared:ui'])),
-      [missing],
-    );
+    assert.deepEqual(findTestCasesMissingSituation([annotated, missing]), [missing]);
   });
 });

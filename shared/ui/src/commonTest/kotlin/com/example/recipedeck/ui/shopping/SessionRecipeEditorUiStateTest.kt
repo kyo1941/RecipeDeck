@@ -5,6 +5,8 @@ import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.IngredientForm
 import com.example.recipedeck.ui.recipe.IngredientListForm
@@ -45,6 +47,7 @@ class SessionRecipeEditorUiStateTest {
         withFormChanged { form -> form.withExtraIngredientChanged(extraKey) { it.withQuantity(TextFieldValue(text)) } }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開いたときと同じ中身に戻せば行を足して消していても変更なしとする() {
         val added = opened.withFormChanged { it.withExtraIngredientAdded() }
 
@@ -54,6 +57,7 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 保存している間は入力の変更と材料の名前の変更とItemの選択と閉じる確認ともう一度の保存を受け付けない() {
         val saving = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").saving()
 
@@ -66,6 +70,7 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存していないときに届いた保存の結果では状態を変えない() {
         assertEquals(opened, opened.saveRejected())
         assertEquals(opened, opened.saveFailed())
@@ -73,12 +78,14 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存できたら終える() {
         assertEquals(SessionRecipeEditorStatus.Finished, opened.saving().saved())
     }
 
     @Test
-    fun 保存を拒まれたら入力と不足の表示を残してもう一度保存できる() {
+    @TestCase(Situation.REJECTED)
+    fun 保存を拒まれたら入力を残して不足を示す() {
         val saving = opened.withExtraQuantity("1").saving()
 
         val rejected = saving.saveRejected()
@@ -86,22 +93,43 @@ class SessionRecipeEditorUiStateTest {
         assertEquals(SaveStatus.Idle, rejected.saveStatus)
         assertEquals(saving.form, rejected.form)
         assertEquals(setOf(extraKey), rejected.extraIngredientKeysRequiringName)
-        assertNotNull(rejected.saveRequested())
     }
 
     @Test
-    fun 保存に失敗したら入力を残して続けて編集しもう一度保存できる() {
+    @TestCase(Situation.NORMAL)
+    fun 保存を拒まれた後ももう一度保存できる() {
+        assertNotNull(opened.withExtraQuantity("1").saving().saveRejected().saveRequested())
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 保存に失敗したら入力を残して失敗を示す() {
         val edited = opened.withExtraIngredientNameChanged(extraKey, "ねぎ")
 
         val failed = edited.saving().saveFailed()
 
         assertEquals(SaveStatus.Failed, failed.saveStatus)
         assertEquals(edited.form, failed.form)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存に失敗した後も続けて編集できる() {
+        val failed = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").saving().saveFailed()
+
         assertTrue(failed.withExtraQuantity("1").form != failed.form)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存に失敗した後ももう一度保存できる() {
+        val failed = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").saving().saveFailed()
+
         assertEquals(SaveStatus.Saving, failed.saving().saveStatus)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 名前の不足は確定を試すまで示さず名前を打つと示さなくなる() {
         val editor = opened.withExtraQuantity("1")
 
@@ -117,11 +145,13 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 名前も分量もない行があっても確定できる() {
         assertEquals(SessionRecipeEditorStatus.Finished, opened.completed())
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 候補を探した行を選ぶか消すかすると候補を出さない() {
         val editor = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ")
 
@@ -135,6 +165,7 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 名前を打ち直すと前の名前で探した候補を出さず元の名前に戻すとまた出す() {
         val editor = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ")
 
@@ -145,6 +176,7 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量を変えても探した候補を出し続ける() {
         val editor = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ")
 
@@ -152,14 +184,23 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
-    fun 保存している間は候補を出さず失敗した後はまた出す() {
+    @TestCase(Situation.NORMAL)
+    fun 保存している間は候補を出さない() {
         val saving = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ").saving()
 
         assertNull(saving.shownFoundItems)
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 保存に失敗したら保存の前に探した候補をまた出す() {
+        val saving = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ").saving()
+
         assertNotNull(saving.saveFailed().shownFoundItems)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 閉じる確認を出しても入力は変えない() {
         val editor = opened.withExtraQuantity("1")
 
@@ -167,6 +208,7 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 倍率は開いたときと違えば変更ありとし戻せば変更なしとする() {
         val initial = MultiplierSelectionState.startingWith(MultiplierChoices.DEFAULT)
         val changed = initial.withSelected(Multiplier.of(1, 4) ?: fail("倍率が作れない"))

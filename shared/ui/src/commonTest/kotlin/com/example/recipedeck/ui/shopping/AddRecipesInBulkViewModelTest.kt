@@ -18,6 +18,8 @@ import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItem
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.ingredient.IngredientInput
@@ -190,6 +192,7 @@ class AddRecipesInBulkViewModelTest {
         SessionIngredientInput(IngredientInput(ItemInput.Selected(pork.id), quantity, QuantityNotation.FRACTION, AmountUnit.GRAM), isExcluded)
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 下書きを除いたRecipeを名前の順に倍率1で並べる() = runTest {
         val viewModel = viewModel()
 
@@ -198,6 +201,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeの一覧は開いたときに1回だけ読みカートに入れても読み直さない() = runTest {
         var readCount = 0
         val viewModel = viewModel(
@@ -214,6 +218,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 選んだ倍率を掛けた分量でカートに入れる() = runTest {
         val viewModel = viewModel()
         viewModel.increaseMultiplier(mapoTofu.recipe.id)
@@ -227,6 +232,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun Recipeが見つからなければカートに入れずまた入れられる状態に戻す() = runTest {
         val viewModel = viewModel(getRecipe = { GetRecipeResult.RecipeNoLongerExists })
 
@@ -237,6 +243,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料を調整してカートに入れると今回だけ足す材料には倍率を掛けず選ぶ一覧に戻る() = runTest {
         val viewModel = viewModel()
         viewModel.increaseMultiplier(mapoTofu.recipe.id)
@@ -267,13 +274,25 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    fun 選ぶ一覧からの調整で倍率だけ変えて閉じようとすると破棄を確かめ破棄すると選ぶ一覧に戻る() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 選ぶ一覧からの調整で倍率だけ変えて閉じようとすると破棄を確かめる() = runTest {
         val viewModel = viewModel()
         viewModel.editChoosableRecipe(mapoTofu.recipe.id)
         viewModel.selectEditorMultiplier(multiplier(2))
 
         viewModel.editorActions.requestClose()
+
         assertTrue(viewModel.editor.isConfirmingDiscard)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 選ぶ一覧からの調整を破棄するとカートに入れずに選ぶ一覧に戻る() = runTest {
+        val viewModel = viewModel()
+        viewModel.editChoosableRecipe(mapoTofu.recipe.id)
+        viewModel.selectEditorMultiplier(multiplier(2))
+        viewModel.editorActions.requestClose()
+
         viewModel.editorActions.discard()
 
         assertIs<AddRecipesInBulkPage.Choosing>(viewModel.state.page)
@@ -281,6 +300,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 名前がなく分量がある今回だけの材料があればカートに入れずその欄を示す() = runTest {
         val viewModel = viewModel()
         viewModel.editChoosableRecipe(mapoTofu.recipe.id)
@@ -296,6 +316,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料の候補を探している間に調整をやめると検索を取り消す() = runTest {
         var isSearching = false
         val viewModel = viewModel(searchItems = {
@@ -318,6 +339,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun カートの1件の材料の候補を探している間に編集をやめると検索を取り消す() = runTest {
         var isSearching = false
         val viewModel = viewModel(searchItems = {
@@ -342,6 +364,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun カートの1件を編集すると倍率を選ばずに足し込んだ分量を直しその1件を置き換えてカートに戻る() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
@@ -359,6 +382,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun カートの1件で打ちかけの分数を確定して開き直すと空欄になり確定した分量はなしになる() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
@@ -378,6 +402,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 外したRecipeは直前の1件だけを元の位置に戻せる() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
@@ -394,6 +419,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun カートが空なら確かめずに閉じる() = runTest {
         val viewModel = viewModel()
 
@@ -403,6 +429,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeの一覧を読み終える前でも閉じられる() = runTest {
         val viewModel = viewModel(getRecipeList = { awaitCancellation() })
 
@@ -413,13 +440,26 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    fun 追加する前に確かめ何もしないを選ぶと追加しない() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 買い物リストに追加する前に確かめる() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
         viewModel.openCart()
 
         viewModel.requestShoppingListAddition()
+
         assertEquals(AddRecipesInBulkPage.Cart(isConfirmingShoppingListAddition = true), viewModel.state.page)
+        assertNull(addedInputs)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 追加を確かめている途中で何もしないを選ぶと追加しない() = runTest {
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+        viewModel.requestShoppingListAddition()
+
         viewModel.cancelShoppingListAddition()
 
         assertEquals(AddRecipesInBulkPage.Cart(), viewModel.state.page)
@@ -427,9 +467,8 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    fun 追加するを選ぶとカートの中身をまとめて追加し買い物リストから追加したと知らせて閉じる() = runTest {
-        val received = mutableListOf<UndoableRecipeAddition>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { undoableRecipeAdditions.added.collect { received += it } }
+    @TestCase(Situation.NORMAL)
+    fun 追加するを選ぶとカートの中身をまとめて追加する() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
         viewModel.place(misoSoup.recipe.id)
@@ -445,11 +484,26 @@ class AddRecipesInBulkViewModelTest {
             ),
             addedInputs,
         )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 追加できたら買い物リストから追加したと知らせて閉じる() = runTest {
+        val received = mutableListOf<UndoableRecipeAddition>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { undoableRecipeAdditions.added.collect { received += it } }
+        val viewModel = viewModel()
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+
+        viewModel.requestShoppingListAddition()
+        viewModel.confirmShoppingListAddition()
+
         assertEquals<List<UndoableRecipeAddition>>(listOf(UndoableRecipeAddition.FromShoppingList(addedSessionRecipeIds)), received)
         assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 確かめる前に追加しようとしても追加しない() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
@@ -462,28 +516,43 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    fun どの理由で追加できなくてもカートを残して失敗を示す() = runTest {
-        val failures = listOf(
+    @TestCase(Situation.REJECTED)
+    fun 想定内のどの理由で追加できなくてもカートを残して失敗を示す() = runTest {
+        val rejections = listOf(
             AddRecipesToShoppingSessionResult.RecipeIsDraft(additionIndex = 0),
             AddRecipesToShoppingSessionResult.RecipeNoLongerExists(additionIndex = 0),
             AddRecipesToShoppingSessionResult.SelectedItemNoLongerExists(additionIndex = 0, ingredientIndexes = persistentListOf(0)),
             AddRecipesToShoppingSessionResult.IngredientDisplayNameRequired(additionIndex = 0, ingredientIndexes = persistentListOf(0)),
-            AddRecipesToShoppingSessionResult.Unexpected(IllegalStateException("保存先に書き込めない")),
         )
-        for (failure in failures) {
-            val viewModel = viewModel(addResult = failure)
+        for (rejection in rejections) {
+            val viewModel = viewModel(addResult = rejection)
             viewModel.place(mapoTofu.recipe.id)
             viewModel.openCart()
 
             viewModel.requestShoppingListAddition()
             viewModel.confirmShoppingListAddition()
 
-            assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), viewModel.state.page, "$failure")
-            assertEquals(1, viewModel.state.contents.entries.size, "$failure")
+            assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), viewModel.state.page, "$rejection")
+            assertEquals(1, viewModel.state.contents.entries.size, "$rejection")
         }
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 追加に失敗したらカートを残して失敗を示す() = runTest {
+        val viewModel = viewModel(addResult = AddRecipesToShoppingSessionResult.Unexpected(IllegalStateException("保存先に書き込めない")))
+        viewModel.place(mapoTofu.recipe.id)
+        viewModel.openCart()
+
+        viewModel.requestShoppingListAddition()
+        viewModel.confirmShoppingListAddition()
+
+        assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Failed), viewModel.state.page)
+        assertEquals(1, viewModel.state.contents.entries.size)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun カートの分だけの見え方は足した後の買い物リストからカートのSession内のRecipeの内訳だけを残し内訳のない品目を出さない() = runTest {
         val viewModel = viewModel()
 
@@ -497,6 +566,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今のリストと合わせた見え方は足した後の品目の購入状態を持ちカートの分を足した品目は未購入になる() = runTest {
         val viewModel = viewModel()
 
@@ -507,6 +577,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun カートが空の間は足した後の買い物リストを求めない() = runTest {
         val viewModel = viewModel()
         assertEquals(RecipeCartPreview.Empty, viewModel.open.preview)
@@ -522,21 +593,27 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
-    fun 足した後の買い物リストをどの理由で求められなくても求められなかったと示す() = runTest {
-        val failures = listOf(
-            GetPlannedShoppingListResult.RecipeNoLongerExists(additionIndex = 0),
-            GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない")),
-        )
-        for (failure in failures) {
-            val viewModel = viewModel(previewResult = { failure })
+    @TestCase(Situation.REJECTED)
+    fun Recipeがなくなっていて足した後の買い物リストを求められなければそのことを示す() = runTest {
+        val viewModel = viewModel(previewResult = { GetPlannedShoppingListResult.RecipeNoLongerExists(additionIndex = 0) })
 
-            viewModel.place(mapoTofu.recipe.id)
+        viewModel.place(mapoTofu.recipe.id)
 
-            assertEquals(RecipeCartPreview.Failed, viewModel.open.preview, "$failure")
-        }
+        assertEquals(RecipeCartPreview.Failed, viewModel.open.preview)
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 足した後の買い物リストを読むのに失敗したらそのことを示す() = runTest {
+        val viewModel = viewModel(previewResult = { GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない")) })
+
+        viewModel.place(mapoTofu.recipe.id)
+
+        assertEquals(RecipeCartPreview.Failed, viewModel.open.preview)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 足した後の買い物リストを求められなければカートの中身を変えずにやり直せる() = runTest {
         var previewResult: GetPlannedShoppingListResult = GetPlannedShoppingListResult.Unexpected(IllegalStateException("保存先から読み込めない"))
         val viewModel = viewModel(previewResult = { previewResult })
@@ -550,6 +627,7 @@ class AddRecipesInBulkViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun カートの見せ方は既定で品目ごとのカートの分だけにする() = runTest {
         val viewModel = viewModel()
         assertEquals(RecipeCartView.ITEMS_IN_CART, viewModel.state.view)

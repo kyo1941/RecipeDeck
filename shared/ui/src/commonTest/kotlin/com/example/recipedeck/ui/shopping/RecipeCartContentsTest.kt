@@ -12,6 +12,8 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
@@ -85,6 +87,7 @@ class RecipeCartContentsTest {
     private fun RecipeCartContents.inputsOf(recipeId: RecipeId) = entries.single { it.recipeId == recipeId }.toShoppingListAdditionInput().ingredients
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 初めて入れる1件は掛けた後の分量のまま末尾に持つ() {
         val contents = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(2))))
 
@@ -92,6 +95,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じRecipeを入れ直すと1件に足し込み倍率も足す() {
         val once = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(1))))
 
@@ -103,6 +107,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 足し込むときは両方で不要にした材料だけを不要のままにし片方だけなら不要にしていない方の分量を使う() {
         val excluded = mapoTofu(multiplier(1)).withRow(1) { it.copy(isExcluded = true) }
         val once = assertNotNull(RecipeCartContents().placed(excluded))
@@ -112,6 +117,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 単位が違う材料は足し込まずに別の行として並べる() {
         val inGrams = mapoTofu(multiplier(1)).withRow(0) { it.copy(amount = it.amount?.copy(unit = AmountUnit.GRAM)) }
         val once = assertNotNull(RecipeCartContents().placed(inGrams))
@@ -122,6 +128,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 単位が違って別の行になった材料も次に同じ単位で入れたら足し込む() {
         val inGrams = mapoTofu(multiplier(1)).withRow(0) { it.copy(amount = it.amount?.copy(unit = AmountUnit.GRAM)) }
         val once = assertNotNull(RecipeCartContents().placed(inGrams))
@@ -132,6 +139,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量なしの材料どうしは1行にまとめ片方だけ分量があれば別の行として並べる() {
         val withoutTofuAmount = mapoTofu(multiplier(1)).withRow(0) { it.copy(amount = null) }
         val once = assertNotNull(RecipeCartContents().placed(withoutTofuAmount))
@@ -147,6 +155,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeの中で同じ材料が2行あるときは行ごとに足し込む() {
         val once = assertNotNull(RecipeCartContents().placed(tofuTwice(multiplier(1))))
 
@@ -156,6 +165,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeの中で同じ材料が2行あり片方の単位が違えば足せる行にまとめる() {
         val secondInGrams = tofuTwice(multiplier(1)).withRow(1) { it.copy(amount = it.amount?.copy(unit = AmountUnit.GRAM)) }
         val once = assertNotNull(RecipeCartContents().placed(secondInGrams))
@@ -166,6 +176,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今回だけ足す材料は倍率を掛けずに後ろに続ける() {
         val one = Amount(quantity(1), QuantityNotation.DECIMAL, unit = null)
         val two = Amount(quantity(2), QuantityNotation.DECIMAL, unit = null)
@@ -178,6 +189,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 差し替えると前の中身に足さずに渡した入力をそのまま持つ() {
         val placed = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(1))))
         val edited = placed.entries.single().withRow(0) { it.copy(amount = Amount(quantity(5), QuantityNotation.DECIMAL, AmountUnit.PIECE)) }
@@ -188,6 +200,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 外した1件は元の位置に戻せる() {
         val contents = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(1)))?.placed(misoSoup(multiplier(1))))
         val removal = assertNotNull(contents.removalOf(mapoTofuId))
@@ -199,6 +212,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 外した後に入れ直したRecipeを元に戻すと足し込んで1件のまま元の位置に戻す() {
         val contents = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(1)))?.placed(misoSoup(multiplier(1))))
         val removal = assertNotNull(contents.removalOf(mapoTofuId))
@@ -212,6 +226,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じRecipeを入れ直してもほかの1件と並びは変えない() {
         val contents = assertNotNull(RecipeCartContents().placed(mapoTofu())?.placed(misoSoup()))
 
@@ -222,6 +237,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 足し込んだ分量は両方が分数のときだけ分数にする() {
         val decimalPork = mapoTofu().withRow(1) { it.copy(amount = it.amount?.copy(notation = QuantityNotation.DECIMAL)) }
 
@@ -233,6 +249,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 足した分量があふれる材料は別の行として並べる() {
         val largest = Amount(quantity(Long.MAX_VALUE), QuantityNotation.DECIMAL, AmountUnit.PIECE)
         val once = assertNotNull(RecipeCartContents().placed(mapoTofu().withRow(0) { it.copy(amount = largest) }))
@@ -243,16 +260,25 @@ class RecipeCartContentsTest {
     }
 
     @Test
-    fun 足した倍率があふれるなら入れず元に戻すときは今の中身を変えない() {
+    @TestCase(Situation.REJECTED)
+    fun 足した倍率があふれるなら入れない() {
+        val contents = assertNotNull(RecipeCartContents().placed(misoSoup(multiplier(Long.MAX_VALUE))))
+
+        assertNull(contents.placed(misoSoup()))
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 元に戻すと倍率があふれるなら今の中身を変えない() {
         val contents = assertNotNull(RecipeCartContents().placed(misoSoup(multiplier(Long.MAX_VALUE))))
         val removal = assertNotNull(contents.removalOf(misoSoupId))
         val placedAgain = assertNotNull(contents.removed(removal).placed(misoSoup()))
 
-        assertNull(contents.placed(misoSoup()))
         assertEquals(placedAgain, placedAgain.restored(removal))
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 倍率を掛けた分量があふれるRecipeは1件にしない() {
         val found = foundMapoTofu(RecipeIngredientWithItem(tofu, Amount(quantity(2), QuantityNotation.DECIMAL, AmountUnit.PIECE)))
 
@@ -260,6 +286,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量のない材料は倍率を掛けても分量なしのままにする() {
         val entry = mapoTofuOf(multiplier(2), RecipeIngredientWithItem(tofu, amount = null))
 
@@ -267,6 +294,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今回だけ足す材料は名前が同じでも足し込まずに行を並べる() {
         val one = Amount(quantity(1), QuantityNotation.DECIMAL, unit = null)
         val withGreenOnion = mapoTofu().withExtra("長ねぎ", one)
@@ -278,25 +306,42 @@ class RecipeCartContentsTest {
     }
 
     @Test
-    fun 差し替えてもほかの1件と並びは変えずカートにないRecipeでは何も変えない() {
+    @TestCase(Situation.NORMAL)
+    fun 差し替えてもほかの1件と並びは変えない() {
         val contents = assertNotNull(RecipeCartContents().placed(mapoTofu())?.placed(misoSoup()))
         val edited = contents.entries.first().withExtra("長ねぎ")
 
         assertEquals(listOf(edited, contents.entries.last()), contents.replaced(edited).entries)
-        assertEquals(contents, contents.replaced(edited.copy(recipeId = RecipeId("recipe-missing"))))
     }
 
     @Test
-    fun 末尾の1件も外した後に元の位置に戻せカートにないRecipeは外す対象にならない() {
+    @TestCase(Situation.REJECTED)
+    fun カートにないRecipeで差し替えようとしても何も変えない() {
+        val contents = assertNotNull(RecipeCartContents().placed(mapoTofu())?.placed(misoSoup()))
+
+        assertEquals(contents, contents.replaced(contents.entries.first().copy(recipeId = RecipeId("recipe-missing"))))
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 末尾の1件も外した後に元の位置に戻せる() {
         val contents = assertNotNull(RecipeCartContents().placed(mapoTofu())?.placed(misoSoup()))
         val removal = assertNotNull(contents.removalOf(misoSoupId))
-        val removed = contents.removed(removal)
 
-        assertEquals(contents, removed.restored(removal))
+        assertEquals(contents, contents.removed(removal).restored(removal))
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun カートにないRecipeは外す対象にならない() {
+        val contents = assertNotNull(RecipeCartContents().placed(mapoTofu())?.placed(misoSoup()))
+        val removed = contents.removed(assertNotNull(contents.removalOf(misoSoupId)))
+
         assertNull(removed.removalOf(misoSoupId))
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 買う材料には今回は不要の材料を含めない() {
         val entry = mapoTofu(multiplier(1))
             .withRow(1) { it.copy(isExcluded = true) }
@@ -308,6 +353,7 @@ class RecipeCartContentsTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 追加に渡すときはカートの1件ごとに倍率と掛けた後の分量を渡す() {
         val contents = assertNotNull(RecipeCartContents().placed(mapoTofu(multiplier(2))))
 
