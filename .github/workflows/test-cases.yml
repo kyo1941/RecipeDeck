@@ -25,3 +25,34 @@ jobs:
         run: node --test .github/scripts/*.test.js
       - name: List the test cases
         run: node .github/scripts/test-cases.js >> "$GITHUB_STEP_SUMMARY"
+
+  report-changes:
+    if: |
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # 取り出すのは PR をマージ先に合わせたコミットなので、1つ前まで取れば、マージ先と比べられる。
+          fetch-depth: 2
+      - name: Check out the base branch
+        run: git worktree add "$RUNNER_TEMP/base" HEAD^1
+      - name: Comment the added and removed test cases
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const path = require('node:path');
+            const { reportTestCaseChanges } = require(
+              path.join(process.env.GITHUB_WORKSPACE, '.github/scripts/pr-test-cases.js'),
+            );
+            await reportTestCaseChanges({
+              github,
+              context,
+              baseDirectory: path.join(process.env.RUNNER_TEMP, 'base'),
+              headDirectory: process.env.GITHUB_WORKSPACE,
+            });

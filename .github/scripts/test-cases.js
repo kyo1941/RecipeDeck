@@ -100,8 +100,44 @@ function formatTestCaseList(testCases) {
   return `${lines.join('\n')}\n`;
 }
 
+function findTestCaseChanges(before, after) {
+  const toKey = ({ module, className, name }) => JSON.stringify([module, className, name]);
+  const beforeKeys = new Set(before.map(toKey));
+  const afterKeys = new Set(after.map(toKey));
+  return {
+    added: after.filter((testCase) => !beforeKeys.has(toKey(testCase))),
+    removed: before.filter((testCase) => !afterKeys.has(toKey(testCase))),
+  };
+}
+
+function formatToggle(summary, lines) {
+  return ['', '<details>', `<summary>${summary}（${lines.length}件）</summary>`, '', ...lines, '', '</details>'];
+}
+
+function formatTestCaseChanges({ added, removed }) {
+  const formatSection = (heading, testCases) => {
+    if (testCases.length === 0) {
+      return [];
+    }
+    const lines = ['', `### ${heading}`];
+    for (const [className, inClass] of groupBy(testCases, (testCase) => `${testCase.module} ${testCase.className}`)) {
+      lines.push(...formatToggle(className, inClass.map(({ name }) => `- ${formatTestName(name)}`)));
+    }
+    return lines;
+  };
+
+  return [
+    `## テストケース：${added.length}件追加、${removed.length}件削除`,
+    ...formatSection('追加', added),
+    ...formatSection('削除', removed),
+    '',
+  ].join('\n');
+}
+
 module.exports = {
   extractTestCases,
+  findTestCaseChanges,
+  formatTestCaseChanges,
   formatTestCaseList,
   readTestCases,
 };
