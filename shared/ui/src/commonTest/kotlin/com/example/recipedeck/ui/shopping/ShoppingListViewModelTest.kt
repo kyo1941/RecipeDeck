@@ -598,16 +598,17 @@ class ShoppingListViewModelTest {
     @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 別のRecipeから買う内訳が増えると既存の内訳のチェックを保ったまま品目は未購入に戻る() = runTest {
         val original = recipeSource("1", fraction(1, 2))
+        val excluded = recipeSource("2", fraction(1, 3), isExcluded = true)
         val added = recipeSource("3", fraction(1, 4), sourceRecipeId = "miso-soup", recipeName = "味噌汁")
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(shoppingListItem("長ネギ", original)))
         val viewModel = observedViewModel(results) { _, _ -> MarkShoppingListItemPurchasedResult.Marked }
         viewModel.togglePurchased(negiId)
 
-        results.value = listed(shoppingListItem("長ネギ", original, added))
+        results.value = listed(shoppingListItem("長ネギ", original, excluded, added))
         assertEquals(false, viewModel.isNegiPurchased)
-        results.value = listed(shoppingListItem("長ネギ", original))
+        results.value = listed(shoppingListItem("長ネギ", original, excluded))
         assertEquals(true, viewModel.isNegiPurchased)
-        results.value = listed(shoppingListItem("長ネギ", original, added))
+        results.value = listed(shoppingListItem("長ネギ", original, excluded, added))
         assertEquals(false, viewModel.isNegiPurchased)
     }
 
