@@ -83,6 +83,7 @@ import org.jetbrains.compose.resources.stringResource
 fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick: () -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showsPurchaseSaveFailure by viewModel.showsPurchaseSaveFailure.collectAsStateWithLifecycle()
+    val showsFinishFailure by viewModel.showsFinishFailure.collectAsStateWithLifecycle()
     val showsRemovalFailure by viewModel.showsRemovalFailure.collectAsStateWithLifecycle()
     val undoTarget by viewModel.undoTarget.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) {
@@ -97,6 +98,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
     ShoppingListScreen(
         uiState = uiState,
         showsPurchaseSaveFailure = showsPurchaseSaveFailure,
+        showsFinishFailure = showsFinishFailure,
         showsRemovalFailure = showsRemovalFailure,
         undoTarget = undoTarget,
         onRetry = viewModel::retry,
@@ -122,6 +124,7 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
 fun ShoppingListScreen(
     uiState: ShoppingListUiState,
     showsPurchaseSaveFailure: Boolean,
+    showsFinishFailure: Boolean,
     showsRemovalFailure: Boolean,
     undoTarget: ShoppingListUndoTarget?,
     onRetry: () -> Unit,
@@ -165,7 +168,6 @@ fun ShoppingListScreen(
         }
     }
     val finishFailedMessage = stringResource(Res.string.shopping_list_finish_failed)
-    val showsFinishFailure = uiState is ShoppingListUiState.Shown && uiState.operation == ShoppingListOperation.FinishFailed
     LaunchedEffect(showsFinishFailure) {
         if (!showsFinishFailure) return@LaunchedEffect
         snackbarHostState.showSnackbar(finishFailedMessage, duration = SnackbarDuration.Long)
@@ -408,6 +410,7 @@ private fun ShoppingListScreenListedPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(previewItems, ShoppingListOperation.NotRequested),
             showsPurchaseSaveFailure = false,
+            showsFinishFailure = false,
             showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
@@ -436,6 +439,7 @@ private fun ShoppingListScreenConfirmingFinishPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(previewItems, ShoppingListOperation.ConfirmingFinish),
             showsPurchaseSaveFailure = false,
+            showsFinishFailure = false,
             showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
@@ -473,6 +477,7 @@ private fun ShoppingListScreenChoosingSourcesToRemovePreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(previewItems, previewChoosingSourcesToRemove),
             showsPurchaseSaveFailure = false,
+            showsFinishFailure = false,
             showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
@@ -501,6 +506,7 @@ private fun ShoppingListScreenNoItemsPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(persistentListOf(), ShoppingListOperation.NotRequested),
             showsPurchaseSaveFailure = false,
+            showsFinishFailure = false,
             showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
@@ -529,6 +535,7 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.NoActiveSession,
             showsPurchaseSaveFailure = false,
+            showsFinishFailure = false,
             showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
@@ -557,6 +564,7 @@ private fun ShoppingListScreenLoadFailedPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.LoadFailed,
             showsPurchaseSaveFailure = false,
+            showsFinishFailure = false,
             showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},

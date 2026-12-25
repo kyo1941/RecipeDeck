@@ -1054,35 +1054,35 @@ class ShoppingListViewModelTest {
         viewModel.requestFinish()
         viewModel.confirmFinish()
 
-        assertEquals(ShoppingListOperation.FinishFailed, viewModel.shown.operation)
+        assertEquals(true, viewModel.showsFinishFailure.value)
+        assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
         assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
     }
 
     @Test
     @TestCase(Situation.NORMAL, confirmsStepByStep = true)
-    fun 買い物を終えられなかった知らせを閉じたら終える前に戻す() = runTest {
+    fun 買い物を終えられなかった知らせを閉じたら知らせ終える() = runTest {
         val viewModel = shownViewModel(negi(isPurchased = false), finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) })
         viewModel.requestFinish()
         viewModel.confirmFinish()
-        assertEquals(ShoppingListOperation.FinishFailed, viewModel.shown.operation)
+        assertEquals(true, viewModel.showsFinishFailure.value)
 
         viewModel.discardFinishFailure()
 
-        assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
+        assertEquals(false, viewModel.showsFinishFailure.value)
     }
 
     @Test
-    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
-    fun 失敗を知らせている間にもう一度終えようとすると知らせが閉じても確かめ直す() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 失敗を知らせている間にもう一度終えようとすると知らせを閉じて確かめ直す() = runTest {
         val viewModel = shownViewModel(negi(isPurchased = false), finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) })
         viewModel.requestFinish()
         viewModel.confirmFinish()
 
         viewModel.requestFinish()
-        assertEquals(ShoppingListOperation.ConfirmingFinish, viewModel.shown.operation)
-        viewModel.discardFinishFailure()
 
         assertEquals(ShoppingListOperation.ConfirmingFinish, viewModel.shown.operation)
+        assertEquals(false, viewModel.showsFinishFailure.value)
     }
 
     @Test
@@ -1096,7 +1096,7 @@ class ShoppingListViewModelTest {
 
         viewModel.confirmFinish()
 
-        assertEquals(ShoppingListOperation.FinishFailed, viewModel.shown.operation)
+        assertEquals(true, viewModel.showsFinishFailure.value)
     }
 
     @Test
@@ -1136,12 +1136,12 @@ class ShoppingListViewModelTest {
         subscribe(viewModel)
         viewModel.requestFinish()
         viewModel.confirmFinish()
-        assertEquals(ShoppingListOperation.FinishFailed, viewModel.shown.operation)
+        assertEquals(true, viewModel.showsFinishFailure.value)
 
         results.value = ObserveShoppingListResult.NoActiveSession
         results.value = listed(negi(isPurchased = false))
 
-        assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
+        assertEquals(false, viewModel.showsFinishFailure.value)
     }
 
     private fun negiFromTwoRecipes() = shoppingListItem(
@@ -1292,7 +1292,20 @@ class ShoppingListViewModelTest {
 
         viewModel.requestRemoval(negiId)
 
-        assertEquals(ShoppingListOperation.FinishFailed, viewModel.shown.operation)
+        assertEquals(true, viewModel.showsFinishFailure.value)
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 買い物を終えられなかった知らせは外すRecipeを選び始めても消さない() = runTest {
+        val viewModel = shownViewModel(negiFromTwoRecipes(), finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) })
+        viewModel.requestFinish()
+        viewModel.confirmFinish()
+
+        viewModel.requestRemoval(negiId)
+
+        assertEquals(true, viewModel.showsFinishFailure.value)
+        assertEquals(sourceIds("mapo-1", "mapo-2", "miso-1"), viewModel.choosing.selectedSourceIds)
     }
 
     @Test

@@ -56,6 +56,8 @@ class ShoppingListViewModel(
     // チェックの保存・品目を外す・元に戻す・買い物を終えるを同じ列に並べ、Session の削除とチェック保存が競合しないようにする。
     private val sessionOperations = Channel<QueuedSessionOperation>(Channel.UNLIMITED)
     private val operation = MutableStateFlow<ShoppingListOperation>(ShoppingListOperation.NotRequested)
+    private val _showsFinishFailure = MutableStateFlow(false)
+    val showsFinishFailure: StateFlow<Boolean> = _showsFinishFailure.asStateFlow()
     private val _showsRemovalFailure = MutableStateFlow(false)
     val showsRemovalFailure: StateFlow<Boolean> = _showsRemovalFailure.asStateFlow()
     private val purchaseSaveFailureNotice = MutableStateFlow(PurchaseSaveFailureNotice.NOT_NEEDED)
@@ -66,6 +68,7 @@ class ShoppingListViewModel(
                 is ObserveShoppingListResult.Listed -> addPurchasesOfNewSources(result.items)
                 ObserveShoppingListResult.NoActiveSession -> {
                     operation.update { if (it == ShoppingListOperation.Finishing) it else ShoppingListOperation.NotRequested }
+                    discardFinishFailure()
                     discardRemovalFailure()
                 }
                 is ObserveShoppingListResult.Unexpected -> logger.e(result.cause) { "買い物リストを読み込めなかった" }
@@ -121,6 +124,7 @@ class ShoppingListViewModel(
     }
 
     fun requestFinish() {
+        discardFinishFailure()
         operation.update { if (it == ShoppingListOperation.Finishing) it else ShoppingListOperation.ConfirmingFinish }
     }
 
@@ -134,7 +138,7 @@ class ShoppingListViewModel(
     }
 
     fun discardFinishFailure() {
-        operation.compareAndSet(ShoppingListOperation.FinishFailed, ShoppingListOperation.NotRequested)
+        _showsFinishFailure.value = false
     }
 
     fun discardRemovalFailure() {
@@ -258,7 +262,8 @@ class ShoppingListViewModel(
             }
             is FinishShoppingResult.Unexpected -> {
                 logger.e(result.cause) { "買い物を終えられなかった" }
-                operation.value = ShoppingListOperation.FinishFailed
+                operation.value = ShoppingListOperation.NotRequested
+                _showsFinishFailure.value = true
             }
         }
     }
@@ -303,7 +308,6 @@ sealed interface ShoppingListOperation {
     data object NotRequested : ShoppingListOperation
     data object ConfirmingFinish : ShoppingListOperation
     data object Finishing : ShoppingListOperation
-    data object FinishFailed : ShoppingListOperation
     data class ChoosingSourcesToRemove(
         val sessionItemId: SessionItemId,
         val displayName: String,
