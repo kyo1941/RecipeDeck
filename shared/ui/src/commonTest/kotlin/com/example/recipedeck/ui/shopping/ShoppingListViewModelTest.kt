@@ -207,8 +207,12 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 分数と小数を足した分量は小数で見せる() = runTest {
-        val combined = combinedAmountOf(recipeSource("1", fraction(1, 2)), recipeSource("2", decimal(1)))
+    fun 小数どうしを足して整数になっても分数を合わせた分量は小数で見せる() = runTest {
+        val combined = combinedAmountOf(
+            recipeSource("1", decimal(1, 2)),
+            recipeSource("2", decimal(1, 2)),
+            recipeSource("3", fraction(1, 2)),
+        )
 
         assertEquals(persistentListOf(decimal(3, 2)), combined.amounts)
         assertEquals(false, combined.hasUnspecifiedAmount)

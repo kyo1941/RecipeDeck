@@ -238,13 +238,17 @@ class RecipeCartContentsTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 足し込んだ分量は両方が分数のときだけ分数にする() {
+    fun 足し込んだ分量は整数でない小数が混じらなければ分数のままにする() {
         val decimalPork = mapoTofu().withRow(1) { it.copy(amount = it.amount?.copy(notation = QuantityNotation.DECIMAL)) }
 
+        val wholePork = mapoTofu().withRow(1) { it.copy(amount = Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.GRAM)) }
+
         val fractions = assertNotNull(mapoTofu().mergedWith(mapoTofu()))
+        val withWhole = assertNotNull(wholePork.mergedWith(mapoTofu()))
         val mixed = listOf(mapoTofu().mergedWith(decimalPork), decimalPork.mergedWith(mapoTofu()))
 
         assertEquals(Amount(quantity(1), QuantityNotation.FRACTION, AmountUnit.GRAM), fractions.recipeIngredients[1].amount)
+        assertEquals(Amount(quantity(3, 2), QuantityNotation.FRACTION, AmountUnit.GRAM), withWhole.recipeIngredients[1].amount)
         mixed.forEach { assertEquals(Amount(quantity(1), QuantityNotation.DECIMAL, AmountUnit.GRAM), it?.recipeIngredients?.get(1)?.amount) }
     }
 

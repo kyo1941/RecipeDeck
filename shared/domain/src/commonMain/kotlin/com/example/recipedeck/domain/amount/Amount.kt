@@ -18,5 +18,8 @@ fun List<Amount>.sumOrNull(): Amount? {
     return Amount(quantity, summedNotation(), first.unit)
 }
 
-private fun List<Amount>.summedNotation(): QuantityNotation =
-    if (all { it.notation == QuantityNotation.FRACTION }) QuantityNotation.FRACTION else QuantityNotation.DECIMAL
+private fun List<Amount>.summedNotation(): QuantityNotation {
+    val includesFraction = any { it.notation == QuantityNotation.FRACTION }
+    val includesNonWholeDecimal = any { it.notation == QuantityNotation.DECIMAL && !it.quantity.isWholeNumber }
+    return if (includesFraction && !includesNonWholeDecimal) QuantityNotation.FRACTION else QuantityNotation.DECIMAL
+}
