@@ -13,6 +13,8 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
@@ -52,6 +54,7 @@ class RecipeFormTest {
     private fun IngredientForm.typingQuantity(text: String) = withQuantity(TextFieldValue(text, TextRange(text.length)))
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 読んだRecipeの分量のない材料は分量の欄を空にし単位を選ばない() {
         val form = RecipeForm.of(found(RecipeStatus.READY, pork to null))
 
@@ -62,6 +65,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 下書きのRecipeを読むと下書きの入力になり下書きのまま保存する() {
         val form = RecipeForm.of(found(RecipeStatus.DRAFT, pork to null))
 
@@ -70,6 +74,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集に書いて読み戻すと同じ中身になる() {
         val form = RecipeForm.of(found(RecipeStatus.READY, pork to Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.PIECE)))
             .withIngredientAdded()
@@ -83,6 +88,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 整数になった分数は残った編集から読み戻しても書き換えるまで分数のまま渡す() {
         val form = RecipeForm.of(found(RecipeStatus.READY, pork to Amount(quantity(2), QuantityNotation.FRACTION, AmountUnit.PIECE)))
 
@@ -95,6 +101,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 欄の文字が同じでも入力形式が違えば中身が違う() {
         val form = RecipeForm.of(found(RecipeStatus.READY, pork to Amount(quantity(2), QuantityNotation.FRACTION, null)))
         val retyped = form.withIngredientChanged(form.ingredients.rows.single().key) {
@@ -105,6 +112,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料の行を変えてもほかの行は変えない() {
         val form = RecipeForm.of(found(RecipeStatus.READY, pork to null, ginger to null))
         val (first, second) = form.ingredients.rows
@@ -116,6 +124,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun ない行を変えたり消したりしても何も変えない() {
         val form = RecipeForm.of(found(RecipeStatus.READY, pork to null))
         val missingKey = form.ingredients.rows.single().key + 100
@@ -125,6 +134,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 行を消した後に足した行は消した行のキーを使い回さない() {
         val form = RecipeForm.empty().withIngredientAdded()
         val lastKey = form.ingredients.rows.last().key
@@ -136,6 +146,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 行のキーと欄のカーソルの位置は中身の比べに入れない() {
         val form = RecipeForm.empty()
             .let { it.withIngredientChanged(it.ingredients.rows.single().key) { row -> row.withQuantity(TextFieldValue("12", TextRange(2))) } }
@@ -150,6 +161,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料の並びが違えば中身が違う() {
         val form = RecipeForm.of(found(RecipeStatus.READY, pork to null, ginger to null))
         val swapped = RecipeForm.of(found(RecipeStatus.READY, ginger to null, pork to null))
@@ -158,6 +170,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料の名前を変えると選んでいたItemを外し分量と単位は変えない() {
         val ingredient = IngredientForm.empty().withItemSelected(pork).typingQuantity("200").withUnit(AmountUnit.GRAM)
 
@@ -170,6 +183,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料の名前が変わらなければ選んでいたItemを外さない() {
         val ingredient = IngredientForm.empty().withItemSelected(pork)
 
@@ -177,6 +191,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Itemを選ぶと名前をその表示名にし分量と単位は変えない() {
         val ingredient = typed("ぶた", "200", AmountUnit.GRAM)
 
@@ -189,6 +204,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 単位を変えても分量の欄は変えない() {
         val ingredient = typed("豚肉", "1/2", AmountUnit.PIECE)
 
@@ -199,6 +215,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量の欄は整数4桁と小数3桁まで受け付ける() {
         listOf("9999", "9999.999", ".999", "9999.").forEach { text ->
             assertEquals(text, IngredientForm.empty().typingQuantity(text).quantity.text, "「$text」を受け付けなかった")
@@ -206,6 +223,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量の欄は分子と分母を4桁まで受け付ける() {
         listOf("9999/9999", "1/9999", "9999/1").forEach { text ->
             assertEquals(text, IngredientForm.empty().typingQuantity(text).quantity.text, "「$text」を受け付けなかった")
@@ -213,6 +231,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量の欄で受け付けた入力はカーソルの位置を保つ() {
         val ingredient = IngredientForm.empty().withQuantity(TextFieldValue("123", TextRange(1)))
 
@@ -220,6 +239,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 分量の欄から除いた文字があればカーソルを末尾に置く() {
         val ingredient = IngredientForm.empty().withQuantity(TextFieldValue("1a23", TextRange(2)))
 
@@ -227,6 +247,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun スラッシュは選んでいる範囲を置き換えて入れる() {
         val ingredient = IngredientForm.empty().withQuantity(TextFieldValue("1234", TextRange(1, 3)))
 
@@ -234,6 +255,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun スラッシュがある欄にはもう1つ入れない() {
         val ingredient = IngredientForm.empty().withQuantity(TextFieldValue("1/2", TextRange(3)))
 
@@ -241,6 +263,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 打った分量は欄の文字から入力形式を決める() {
         assertEquals(QuantityNotation.FRACTION, typed("豚肉", "2/1", null).toInput().notation)
         assertEquals(quantity(2), typed("豚肉", "2/1", null).toInput().quantity)
@@ -248,6 +271,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 読んだ分量は打ったときの入力形式のまま渡す() {
         val form = RecipeForm.of(
             found(
@@ -265,6 +289,7 @@ class RecipeFormTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 空の入力は名前も分量もない材料の行を1つ持つ() {
         val form = RecipeForm.empty()
 

@@ -3,12 +3,15 @@ package com.example.recipedeck.ui.recipe
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LeftoverRecipeEditTest {
     @Test
+    @TestCase(Situation.NORMAL)
     fun 埋めた分量を書いていない残った編集も読めて打った文字の分量になる() {
         val stored = """
             {"name":"オムレツ","isDraft":false,"memo":"","ingredients":[

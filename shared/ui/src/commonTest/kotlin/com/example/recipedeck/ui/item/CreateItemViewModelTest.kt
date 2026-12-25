@@ -1,12 +1,14 @@
 package com.example.recipedeck.ui.item
 
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.item.CreateItemResult
 import com.example.recipedeck.usecase.item.CreateItemUseCase
 import com.example.recipedeck.usecase.item.FindRegisteredItemResult
 import com.example.recipedeck.usecase.item.FindRegisteredItemUseCase
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -40,7 +42,8 @@ class CreateItemViewModelTest {
     private val CreateItemViewModel.editor: ItemEditorUiState get() = assertIs<CreateItemUiState.Editing>(uiState.value).editor
 
     @Test
-    fun 打った表示名でItemを作れたら閉じる() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 打った表示名でItemを作る() = runTest {
         val created = mutableListOf<String>()
         val viewModel = viewModel(createItem = {
             created += it
@@ -51,48 +54,88 @@ class CreateItemViewModelTest {
         viewModel.save()
 
         assertEquals(listOf("玉ねぎ"), created)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 作れたら閉じる() = runTest {
+        val viewModel = viewModel()
+        viewModel.changeDisplayName("玉ねぎ")
+
+        viewModel.save()
+
         assertEquals(CreateItemUiState.Closed, viewModel.uiState.value)
     }
 
     @Test
-    fun 保存を連打しても1回だけ作る() = runTest {
-        val result = CompletableDeferred<CreateItemResult>()
+    @TestCase(Situation.REJECTED)
+    fun 保存している間はもう一度保存しない() = runTest {
         var calls = 0
         val viewModel = viewModel(createItem = {
             calls++
-            result.await()
+            awaitCancellation()
         })
 
         viewModel.save()
         viewModel.save()
-        assertEquals(ItemEditorPhase.Saving, viewModel.editor.phase)
-        result.complete(CreateItemResult.Created(onion.id))
 
         assertEquals(1, calls)
-        assertEquals(CreateItemUiState.Closed, viewModel.uiState.value)
+        assertEquals(ItemEditorPhase.Saving, viewModel.editor.phase)
     }
 
     @Test
-    fun 作れなかった理由ごとに入力を残して示す() = runTest {
-        val results = ArrayDeque(
-            listOf(CreateItemResult.DisplayNameRequired, CreateItemResult.AlreadyExists(onion), CreateItemResult.Unexpected(IllegalStateException())),
-        )
-        val viewModel = viewModel(createItem = { results.removeFirst() })
+    @TestCase(Situation.REJECTED)
+    fun 表示名が空白だけなら入力を残して名前が要ることを示す() = runTest {
+        val viewModel = viewModel(createItem = { CreateItemResult.DisplayNameRequired })
+        viewModel.changeDisplayName(" ")
+
+        viewModel.save()
+
+        assertEquals(ItemEditorPhase.DisplayNameRequired, viewModel.editor.phase)
+        assertEquals(" ", viewModel.editor.displayName)
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 登録済みのItemと同じ表示名なら入力を残してそのItemを示す() = runTest {
+        val viewModel = viewModel(createItem = { CreateItemResult.AlreadyExists(onion) })
         viewModel.changeDisplayName("玉ねぎ")
 
         viewModel.save()
-        assertEquals(ItemEditorPhase.DisplayNameRequired, viewModel.editor.phase)
 
-        viewModel.save()
         assertEquals(ItemEditorPhase.Editing, viewModel.editor.phase)
         assertEquals(onion, viewModel.editor.registeredItem)
+        assertEquals("玉ねぎ", viewModel.editor.displayName)
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 作るのに失敗したら入力を残して失敗を示す() = runTest {
+        val viewModel = viewModel(createItem = { CreateItemResult.Unexpected(IllegalStateException()) })
+        viewModel.changeDisplayName("玉ねぎ")
 
         viewModel.save()
+
         assertEquals(ItemEditorPhase.SaveFailed, viewModel.editor.phase)
         assertEquals("玉ねぎ", viewModel.editor.displayName)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
+    fun 作れなかった後ももう一度保存できる() = runTest {
+        val results = ArrayDeque(
+            listOf(CreateItemResult.DisplayNameRequired, CreateItemResult.AlreadyExists(onion), CreateItemResult.Unexpected(IllegalStateException()), CreateItemResult.Created(onion.id)),
+        )
+        val viewModel = viewModel(createItem = { results.removeFirst() })
+        viewModel.changeDisplayName("玉ねぎ")
+
+        repeat(4) { viewModel.save() }
+
+        assertEquals(CreateItemUiState.Closed, viewModel.uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 打つ手が止まってから登録済みかを確かめて示す() = runTest {
         val checked = mutableListOf<String>()
         val viewModel = viewModel(findRegisteredItem = { displayName, _ ->
@@ -113,12 +156,23 @@ class CreateItemViewModelTest {
     }
 
     @Test
-    fun 入力があれば破棄するかを確かめてから閉じる() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 入力があれば閉じる前に破棄するかを確かめる() = runTest {
         val viewModel = viewModel()
         viewModel.changeDisplayName("玉ねぎ")
 
         viewModel.requestClose()
+
         assertEquals(ItemEditorPhase.ConfirmingDiscard, viewModel.editor.phase)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 入力を破棄すると閉じる() = runTest {
+        val viewModel = viewModel()
+        viewModel.changeDisplayName("玉ねぎ")
+        viewModel.requestClose()
+
         viewModel.discard()
 
         assertEquals(CreateItemUiState.Closed, viewModel.uiState.value)

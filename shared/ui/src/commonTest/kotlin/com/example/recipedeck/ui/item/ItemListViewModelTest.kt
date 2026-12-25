@@ -1,5 +1,7 @@
 package com.example.recipedeck.ui.item
 
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.item.ObserveItemListResult
 import com.example.recipedeck.usecase.item.ObserveItemListUseCase
 import kotlinx.collections.immutable.persistentListOf
@@ -40,6 +42,7 @@ class ItemListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun Itemを表示名の順に並べる() = runTest {
         val viewModel = subscribed { flowOf(ObserveItemListResult.Listed(persistentSetOf(onion, carrot))) }
 
@@ -50,6 +53,7 @@ class ItemListViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 画面を見ていない間も一覧の変化を状態に反映し続ける() = runTest {
         val itemList = MutableStateFlow(ObserveItemListResult.Listed(persistentSetOf(onion)))
         val viewModel = ItemListViewModel { itemList }
@@ -67,7 +71,16 @@ class ItemListViewModelTest {
     }
 
     @Test
-    fun 読み込みに失敗したら再試行で読み直せる() = runTest {
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 読み込みに失敗したらそのことを状態にする() = runTest {
+        val viewModel = subscribed { flowOf(ObserveItemListResult.Unexpected(IllegalStateException())) }
+
+        assertEquals(ItemListUiState.LoadFailed, viewModel.uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 再試行するとItemの一覧を読み直す() = runTest {
         val results = ArrayDeque(listOf(ObserveItemListResult.Unexpected(IllegalStateException()), ObserveItemListResult.Listed(persistentSetOf())))
         val viewModel = subscribed { flowOf(results.removeFirst()) }
         assertEquals(ItemListUiState.LoadFailed, viewModel.uiState.value)

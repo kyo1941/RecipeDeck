@@ -13,6 +13,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.shopping.UndoableRecipeAddition
 import com.example.recipedeck.ui.shopping.UndoableRecipeAdditions
 import com.example.recipedeck.usecase.recipe.DeleteRecipeResult
@@ -104,6 +106,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 最初の結果が届くまでは読み込み中になる() = runTest {
         val results = MutableSharedFlow<ObserveRecipeResult>()
         val viewModel = recipeViewModel(observeRecipe = { results })
@@ -117,6 +120,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開いたRecipeのIDで読む() = runTest {
         var observedRecipeId: RecipeId? = null
         val viewModel = recipeViewModel(
@@ -131,6 +135,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料を並びのまま表示名と分量にしメモも持つ() = runTest {
         val result = found(memo = "強火で焼く", ingredients = listOf(RecipeIngredientWithItem(pork, porkAmount), RecipeIngredientWithItem(ginger, null)))
         val viewModel = recipeViewModel(observeRecipe = { flowOf(result) })
@@ -146,6 +151,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 下書きのRecipeはそのことを状態に持つ() = runTest {
         val viewModel = recipeViewModel(observeRecipe = { flowOf(found(status = RecipeStatus.DRAFT)) })
         subscribe(viewModel)
@@ -154,6 +160,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun Recipeが見つからなければそのことを状態にする() = runTest {
         val viewModel = recipeViewModel(observeRecipe = { flowOf(ObserveRecipeResult.RecipeNoLongerExists) })
         subscribe(viewModel)
@@ -162,6 +169,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み込みに失敗したらそのことを状態にする() = runTest {
         val viewModel = recipeViewModel(observeRecipe = { flowOf(ObserveRecipeResult.Unexpected(IllegalStateException())) })
         subscribe(viewModel)
@@ -170,6 +178,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 再試行するとRecipeを読み直して新しい結果を状態にする() = runTest {
         var calls = 0
         val viewModel = recipeViewModel(
@@ -188,19 +197,32 @@ class RecipeViewModelTest {
     }
 
     @Test
-    fun このRecipeを買い物リストに追加したことを示し閉じたら消す() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun このRecipeを買い物リストに追加したことを示す() = runTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()
         val viewModel = recipeViewModel(observeRecipe = { flowOf(found()) }, undoableRecipeAdditions = undoableRecipeAdditions)
         subscribe(viewModel)
 
         undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+
         assertEquals(SessionRecipeId("session-recipe-1"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 買い物リストに追加した知らせを閉じたら示すのをやめる() = runTest {
+        val undoableRecipeAdditions = UndoableRecipeAdditions()
+        val viewModel = recipeViewModel(observeRecipe = { flowOf(found()) }, undoableRecipeAdditions = undoableRecipeAdditions)
+        subscribe(viewModel)
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
 
         viewModel.discardUndoTarget()
+
         assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 時間切れになった対象を空にしても後から来た対象は残す() = runTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()
         val viewModel = recipeViewModel(observeRecipe = { flowOf(found()) }, undoableRecipeAdditions = undoableRecipeAdditions)
@@ -214,6 +236,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 別のRecipeの追加は示さない() = runTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()
         val viewModel = recipeViewModel(observeRecipe = { flowOf(found()) }, undoableRecipeAdditions = undoableRecipeAdditions)
@@ -225,21 +248,32 @@ class RecipeViewModelTest {
     }
 
     @Test
-    fun 買い物リストからの追加は示さず今示している追加も置き換えない() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 買い物リストからの追加は示さない() = runTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()
         val viewModel = recipeViewModel(observeRecipe = { flowOf(found()) }, undoableRecipeAdditions = undoableRecipeAdditions)
         subscribe(viewModel)
-        val fromShoppingList = UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-2")))
 
-        undoableRecipeAdditions.notifyAdded(fromShoppingList)
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-2"))))
+
         assertNull(assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
+    }
 
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 買い物リストからの追加があっても今示している追加を置き換えない() = runTest {
+        val undoableRecipeAdditions = UndoableRecipeAdditions()
+        val viewModel = recipeViewModel(observeRecipe = { flowOf(found()) }, undoableRecipeAdditions = undoableRecipeAdditions)
+        subscribe(viewModel)
         undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
-        undoableRecipeAdditions.notifyAdded(fromShoppingList)
+
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromShoppingList(persistentListOf(SessionRecipeId("session-recipe-2"))))
+
         assertEquals(SessionRecipeId("session-recipe-1"), assertIs<RecipeUiState.Shown>(viewModel.uiState.value).undoTarget)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 元に戻すと追加したSession内のRecipeを渡して示すのをやめる() = runTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()
         var undone: List<SessionRecipeId>? = null
@@ -261,6 +295,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 元に戻すのに失敗しても画面の状態はそのままにする() = runTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()
         val viewModel = recipeViewModel(
@@ -277,6 +312,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 確かめる前に削除しようとしても何も消さない() = runTest {
         var deletions = 0
         val viewModel = recipeViewModel(
@@ -295,6 +331,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 確かめている途中でやめたら何も消さない() = runTest {
         var deletions = 0
         val viewModel = recipeViewModel(
@@ -315,6 +352,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 削除の途中でもう一度削除しようとしても二重に削除しない() = runTest {
         var deletions = 0
         val viewModel = recipeViewModel(
@@ -336,6 +374,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 削除を始めたRecipeがなくなったら結果を待たずに閉じる() = runTest {
         val results = MutableStateFlow<ObserveRecipeResult>(found())
         val viewModel = recipeViewModel(observeRecipe = { results }, deleteRecipe = { awaitCancellation() })
@@ -349,6 +388,7 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 削除の途中で画面が閉じてもそのRecipeの残った編集だけを消す() = runTest {
         val leftover = LeftoverRecipeEdit(name = "生姜焼き", isDraft = false, memo = "", ingredients = emptyList())
         val otherKey = LeftoverRecipeEditKey.OfRecipe(RecipeId("recipe-2"))
@@ -376,7 +416,8 @@ class RecipeViewModelTest {
     }
 
     @Test
-    fun 削除に失敗したら残った編集を消さずに知らせ知らせ終えたら元に戻す() = runTest {
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 削除に失敗したら残った編集を消さずに知らせる() = runTest {
         val key = LeftoverRecipeEditKey.OfRecipe(RecipeId("recipe-1"))
         val store = FakeLeftoverRecipeEditStore(key to LeftoverRecipeEdit(name = "生姜焼き", isDraft = false, memo = "", ingredients = emptyList()))
         val viewModel = recipeViewModel(
@@ -388,10 +429,25 @@ class RecipeViewModelTest {
 
         viewModel.requestDeletion()
         viewModel.confirmDeletion()
+
         assertEquals(RecipeDeletionStatus.FAILED, viewModel.deletionStatus())
         assertEquals(setOf<LeftoverRecipeEditKey>(key), store.edits.value.keys)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 削除の失敗を知らせ終えたら削除を始める前に戻す() = runTest {
+        val viewModel = recipeViewModel(
+            observeRecipe = { flowOf(found()) },
+            deleteRecipe = { DeleteRecipeResult.Unexpected(IllegalStateException()) },
+        )
+        subscribe(viewModel)
+        viewModel.requestDeletion()
+        viewModel.confirmDeletion()
+        assertEquals(RecipeDeletionStatus.FAILED, viewModel.deletionStatus())
 
         viewModel.discardDeletionFailure()
+
         assertEquals(RecipeDeletionStatus.NOT_REQUESTED, viewModel.deletionStatus())
     }
 }

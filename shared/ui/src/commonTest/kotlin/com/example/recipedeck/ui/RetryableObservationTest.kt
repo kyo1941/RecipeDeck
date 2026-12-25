@@ -1,5 +1,7 @@
 package com.example.recipedeck.ui
 
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
@@ -12,6 +14,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class RetryableObservationTest {
     @Test
+    @TestCase(Situation.NORMAL)
     fun 再試行しなくても監視を始める() = runTest {
         val source = MutableSharedFlow<String>()
         val results = mutableListOf<String>()
@@ -24,6 +27,7 @@ class RetryableObservationTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 再試行すると前の監視をやめて監視し直す() = runTest {
         val sources = listOf(MutableSharedFlow<String>(), MutableSharedFlow())
         val remaining = sources.toMutableList()

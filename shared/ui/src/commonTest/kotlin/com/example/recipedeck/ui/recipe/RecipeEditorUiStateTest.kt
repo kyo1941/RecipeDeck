@@ -3,6 +3,8 @@ package com.example.recipedeck.ui.recipe
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,6 +31,7 @@ class RecipeEditorUiStateTest {
         copy(foundItems = FoundItems(ItemQuery(firstKey, keyword), persistentListOf(pork)))
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 名前が空白だけなら保存を試した後に名前の不足を示す() {
         val editor = opened.withFormChanged { it.copy(name = " 　\n") }.saving()
 
@@ -36,6 +39,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 開いたときと同じ中身に戻せば行を足して消していても変更なしとする() {
         val editor = opened
             .withFormChanged { it.withIngredientAdded() }
@@ -45,6 +49,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 保存している間は入力の変更と材料の名前の変更とItemの選択と残った編集の反映を受け付けない() {
         val editor = opened.copy(offeredLeftover = leftover).saving()
 
@@ -55,6 +60,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 保存していないときに届いた保存の結果では状態を変えない() {
         assertEquals(opened, opened.saveRejected())
         assertEquals(opened, opened.saveFailed())
@@ -62,26 +68,37 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
-    fun 保存を拒まれたら入力と不足の表示を残してもう一度保存できる() {
+    @TestCase(Situation.REJECTED)
+    fun 保存を拒まれたら入力を残して不足を示す() {
         val editor = opened.withFormChanged { it.copy(memo = "強火で") }.saving().saveRejected()
 
         assertEquals(SaveStatus.Idle, editor.saveStatus)
         assertEquals("強火で", editor.form.memo)
         assertTrue(editor.isNameRequired)
-        assertNotNull(editor.saveRequested())
     }
 
     @Test
-    fun 保存に失敗した後は入力を受け付けもう一度保存できる() {
-        val failed = opened.saving().saveFailed()
+    @TestCase(Situation.NORMAL)
+    fun 保存を拒まれた後ももう一度保存できる() {
+        assertNotNull(opened.saving().saveRejected().saveRequested())
+    }
 
-        val edited = failed.withFormChanged { it.copy(name = "生姜焼き") }
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存に失敗した後も入力を受け付ける() {
+        val edited = opened.saving().saveFailed().withFormChanged { it.copy(name = "生姜焼き") }
 
         assertEquals("生姜焼き", edited.form.name)
-        assertEquals(SaveStatus.Saving, edited.saving().saveStatus)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存に失敗した後ももう一度保存できる() {
+        assertEquals(SaveStatus.Saving, opened.saving().saveFailed().saving().saveStatus)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 保存に失敗した後に閉じようとすると変更があれば確かめる() {
         val failed = opened.withFormChanged { it.copy(name = "生姜焼き") }.saving().saveFailed()
 
@@ -91,6 +108,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残った編集を反映すると反映前の候補の問い合わせを消し開いたときと違えば変更ありにする() {
         val editor = opened.copy(offeredLeftover = leftover).withIngredientNameChanged(opened.firstKey, "豚")
 
@@ -104,6 +122,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 残った編集がなければ反映しても何も変えない() {
         val editor = opened.withIngredientNameChanged(opened.firstKey, "豚")
 
@@ -111,6 +130,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 名前を変えていない材料の名前の変更を受けても選んだItemを外さず候補を探し直す() {
         val selected = opened.withItemSelected(opened.firstKey, pork)
 
@@ -121,6 +141,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 候補を探した材料の行を消すと候補を出さない() {
         val editor = opened.withFormChanged { it.withIngredientAdded() }
             .withIngredientNameChanged(opened.firstKey, "豚")
@@ -133,6 +154,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 打ち直した名前の候補が届く前に元の名前に戻すと元の名前で探した候補を出す() {
         val editor = opened.withIngredientNameChanged(opened.firstKey, "豚").found("豚")
             .withIngredientNameChanged(opened.firstKey, "豚バ")
@@ -142,7 +164,8 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
-    fun 保存に失敗した後は保存の前に探した候補をまた出す() {
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 保存に失敗したら保存の前に探した候補をまた出す() {
         val editor = opened.withIngredientNameChanged(opened.firstKey, "豚").found("豚").saving()
 
         assertNull(editor.shownFoundItems)
@@ -150,6 +173,7 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 破棄すると残った編集を示していても残さずに閉じる() {
         val editor = opened.copy(offeredLeftover = leftover).withFormChanged { it.copy(name = "生姜焼き") }
 
