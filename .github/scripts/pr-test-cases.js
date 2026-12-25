@@ -25,7 +25,7 @@ async function reportTestCaseChanges({ github, context, baseDirectory, headDirec
     if (reported.body.trim() !== body.trim()) {
       await github.rest.issues.updateComment({ ...context.repo, comment_id: reported.id, body });
     }
-  } else if (changes.added.length > 0 || changes.removed.length > 0) {
+  } else if (Object.values(changes).some((testCases) => testCases.length > 0)) {
     await github.rest.issues.createComment({ ...pullRequest, body });
   }
 }

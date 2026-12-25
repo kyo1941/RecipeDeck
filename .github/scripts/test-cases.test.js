@@ -267,8 +267,8 @@ describe('findTestCaseChanges', () => {
   const saving = { module: ':shared:domain', className: 'RecipeTest', name: '保存する' };
 
   it('returns only the tests that exist on one side', () => {
-    assert.deepEqual(findTestCaseChanges([renaming], [saving]), { added: [saving], removed: [renaming] });
-    assert.deepEqual(findTestCaseChanges([renaming, saving], [saving, renaming]), { added: [], removed: [] });
+    assert.deepEqual(findTestCaseChanges([renaming], [saving]), { added: [saving], removed: [renaming], reclassified: [] });
+    assert.deepEqual(findTestCaseChanges([renaming, saving], [saving, renaming]), { added: [], removed: [], reclassified: [] });
   });
 
   it('tells apart tests of the same name in different classes', () => {
@@ -276,8 +276,23 @@ describe('findTestCaseChanges', () => {
 
     assert.deepEqual(
       findTestCaseChanges([saving], [saving, savingInAnotherClass]),
-      { added: [savingInAnotherClass], removed: [] },
+      { added: [savingInAnotherClass], removed: [], reclassified: [] },
     );
+  });
+
+  it('returns the tests whose situation or declaration changed', () => {
+    const normal = { ...saving, situation: 'NORMAL', confirmsStepByStep: false };
+    const reclassifiedAs = (changes) => findTestCaseChanges([normal], [{ ...normal, ...changes }]).reclassified;
+
+    assert.deepEqual(reclassifiedAs({}), []);
+    assert.deepEqual(reclassifiedAs({ situation: 'REJECTED' }), [{ ...normal, situation: 'REJECTED', previous: normal }]);
+    assert.deepEqual(reclassifiedAs({ confirmsStepByStep: true }), [{ ...normal, confirmsStepByStep: true, previous: normal }]);
+  });
+
+  it('does not report a situation given to a test that had none', () => {
+    const unclassified = { ...saving, situation: null, confirmsStepByStep: false };
+
+    assert.deepEqual(findTestCaseChanges([unclassified], [{ ...unclassified, situation: 'NORMAL' }]).reclassified, []);
   });
 });
 
@@ -290,8 +305,8 @@ describe('formatTestCaseChanges', () => {
       { module: ':androidApp', className: 'AppTest', name: '開く', situation: null },
     ];
 
-    assert.equal(formatTestCaseChanges({ added, removed: [] }), [
-      '## テストケース：4件追加、0件削除',
+    assert.equal(formatTestCaseChanges({ added, removed: [], reclassified: [] }), [
+      '## テストケース：4件追加、0件削除、0件の付け方を変更',
       '',
       '### 追加',
       '',
@@ -359,6 +374,12 @@ describe('repeated confirmations', () => {
     assert.equal(extractAllTestCases(source, 'RecipeTest.kt')[0].repeatsConfirmation, true);
   });
 
+  it('fails instead of passing a test whose body it cannot read', () => {
+    const source = ['class RecipeTest {', '    @Test', '    fun 読めない() =', '        confirm()', '}'].join('\n');
+
+    assert.throws(() => extractAllTestCases(source, 'RecipeTest.kt'), /RecipeTest\.kt:3/);
+  });
+
   it('reads the declaration together with the situation', () => {
     const source = [
       'class RecipeTest {',
@@ -370,6 +391,24 @@ describe('repeated confirmations', () => {
     const [{ situation, confirmsStepByStep }] = extractAllTestCases(source, 'RecipeTest.kt');
 
     assert.deepEqual({ situation, confirmsStepByStep }, { situation: 'NORMAL', confirmsStepByStep: true });
+  });
+});
+
+describe('reclassified test cases', () => {
+  it('shows what changed', () => {
+    const previous = { situation: 'NORMAL', confirmsStepByStep: false };
+    const testCase = { module: ':shared:ui', className: 'RecipeFormTest', name: '戻せる', previous };
+    const lines = formatTestCaseChanges({
+      added: [],
+      removed: [],
+      reclassified: [
+        { ...testCase, situation: 'REJECTED', confirmsStepByStep: false },
+        { ...testCase, situation: 'NORMAL', confirmsStepByStep: true },
+      ],
+    }).split('\n');
+
+    assert.ok(lines.includes('- 戻せる（RecipeFormTest）：正常 → 拒否'));
+    assert.ok(lines.includes('- 戻せる（RecipeFormTest）：続けて確かめる宣言を追加'));
   });
 });
 

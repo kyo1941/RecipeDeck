@@ -16,11 +16,14 @@ const SITUATION_LABELS = new Map([
 const SKIPPED_DIRECTORIES = new Set(['build', 'node_modules']);
 
 function readStatements(lines, functionIndex) {
-  if (!/\{(?:[^{}]*->)?\s*$/.test(lines[functionIndex])) {
+  if (/\}\s*$/.test(lines[functionIndex])) {
     return [];
   }
   const functionIndent = lines[functionIndex].match(/^[ \t]*/)[0];
   const endIndex = lines.findIndex((line, index) => index > functionIndex && line.startsWith(`${functionIndent}}`));
+  if (!/\{(?:[^{}]*->)?\s*$/.test(lines[functionIndex]) || endIndex === -1) {
+    return null;
+  }
   const body = lines.slice(functionIndex + 1, endIndex).filter((line) => line.trim().length > 0);
   const statementIndent = body[0]?.match(/^[ \t]*/)[0];
   return body
@@ -80,12 +83,16 @@ function extractTestCases(source, filePath) {
     if (situation && !SITUATION_LABELS.has(situation)) {
       throw new Error(`${filePath}:${index + 1} の場面 ${situation} の表示名が決まっていません`);
     }
+    const statements = readStatements(lines, functionIndex);
+    if (!statements) {
+      throw new Error(`${filePath}:${functionIndex + 1} のテストの本体を読み取れません`);
+    }
     testCases.push({
       className,
       name: functionMatch[1] ?? functionMatch[2],
       situation,
       confirmsStepByStep: STEP_BY_STEP_PATTERN.test(annotations),
-      repeatsConfirmation: repeatsConfirmation(readStatements(lines, functionIndex)),
+      repeatsConfirmation: repeatsConfirmation(statements),
     });
   });
 
@@ -179,11 +186,17 @@ function formatTestCaseList(testCases) {
 
 function findTestCaseChanges(before, after) {
   const toKey = ({ module, className, name }) => JSON.stringify([module, className, name]);
-  const beforeKeys = new Set(before.map(toKey));
+  const beforeByKey = new Map(before.map((testCase) => [toKey(testCase), testCase]));
   const afterKeys = new Set(after.map(toKey));
   return {
-    added: after.filter((testCase) => !beforeKeys.has(toKey(testCase))),
+    added: after.filter((testCase) => !beforeByKey.has(toKey(testCase))),
     removed: before.filter((testCase) => !afterKeys.has(toKey(testCase))),
+    reclassified: after
+      .map((testCase) => ({ ...testCase, previous: beforeByKey.get(toKey(testCase)) }))
+      .filter(({ previous, situation, confirmsStepByStep }) => (
+        previous?.situation
+        && (previous.situation !== situation || previous.confirmsStepByStep !== confirmsStepByStep)
+      )),
   };
 }
 
@@ -191,8 +204,23 @@ function formatToggle(summary, lines) {
   return ['', '<details>', `<summary>${summary}（${lines.length}件）</summary>`, '', ...lines, '', '</details>'];
 }
 
-function formatTestCaseChanges({ added, removed }) {
-  const formatSection = (heading, testCases) => {
+function formatChangedTestCase({ className, name, confirmsStepByStep }) {
+  return `- ${formatTestName(name)}（${className}${confirmsStepByStep ? '、続けて確かめる' : ''}）`;
+}
+
+function formatReclassification({ className, name, situation, confirmsStepByStep, previous }) {
+  const differences = [];
+  if (previous.situation !== situation) {
+    differences.push(`${SITUATION_LABELS.get(previous.situation)} → ${SITUATION_LABELS.get(situation) ?? '場面なし'}`);
+  }
+  if (previous.confirmsStepByStep !== confirmsStepByStep) {
+    differences.push(confirmsStepByStep ? '続けて確かめる宣言を追加' : '続けて確かめる宣言を削除');
+  }
+  return `- ${formatTestName(name)}（${className}）：${differences.join('、')}`;
+}
+
+function formatTestCaseChanges({ added, removed, reclassified }) {
+  const formatSection = (heading, testCases, formatTestCase) => {
     if (testCases.length === 0) {
       return [];
     }
@@ -201,21 +229,17 @@ function formatTestCaseChanges({ added, removed }) {
     for (const situation of [...SITUATION_LABELS.keys(), null]) {
       const inSituation = bySituation.get(situation) ?? [];
       if (inSituation.length > 0) {
-        lines.push(...formatToggle(
-          SITUATION_LABELS.get(situation) ?? '場面なし',
-          inSituation.map(({ className, name, confirmsStepByStep }) => (
-            `- ${formatTestName(name)}（${className}${confirmsStepByStep ? '、続けて確かめる' : ''}）`
-          )),
-        ));
+        lines.push(...formatToggle(SITUATION_LABELS.get(situation) ?? '場面なし', inSituation.map(formatTestCase)));
       }
     }
     return lines;
   };
 
   return [
-    `## テストケース：${added.length}件追加、${removed.length}件削除`,
-    ...formatSection('追加', added),
-    ...formatSection('削除', removed),
+    `## テストケース：${added.length}件追加、${removed.length}件削除、${reclassified.length}件の付け方を変更`,
+    ...formatSection('追加', added, formatChangedTestCase),
+    ...formatSection('削除', removed, formatChangedTestCase),
+    ...formatSection('付け方の変更', reclassified, formatReclassification),
     '',
   ].join('\n');
 }
