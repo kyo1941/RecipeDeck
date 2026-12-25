@@ -14,6 +14,14 @@ PR を作るときは、[docs/pull-requests.md](docs/pull-requests.md) の目安
 
 - 古い名前を、Kotlin のコードのほか、`iosApp` の Swift と `docs/` でも grep で探して直す。Kotlin の参照の漏れはコンパイルで見つかるが、Swift から呼ぶ名前は iOS アプリのビルドまで流さないと見つからず、docs の記述はどこでも見つからないため
 
+## テストケースの一覧
+
+仕様がどのテストで守られているかと、同じことを守るテストがすでにないかは、次のコマンドの一覧で探す。`main` の一覧は、GitHub Actions の Test Cases の実行結果でも見られる。
+
+```sh
+node .github/scripts/test-cases.js
+```
+
 ## 確認コマンド
 
 ```sh
