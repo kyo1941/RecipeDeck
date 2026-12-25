@@ -11,9 +11,7 @@
     <string name="shopping_list_manual_addition">手動で追加</string>
     <string name="shopping_list_purchase_save_failed">チェックを保存できませんでした。端末の空き容量が足りない可能性があります。アプリを閉じるまでは、チェックはこのまま使えます。空き容量を増やすと、また保存できるようになります</string>
     <string name="shopping_list_delete_item">削除</string>
-    <string name="shopping_list_delete_item_title">%1$sを、どのレシピの分から削除しますか？</string>
-    <string name="shopping_list_delete_item_confirm">削除する</string>
-    <string name="shopping_list_delete_item_cancel">削除しない</string>
+    <string name="shopping_list_delete_item_confirm">選んだ分を削除</string>
     <string name="shopping_list_delete_item_failed">削除できませんでした。端末の空き容量が足りない場合は、空き容量を増やしてからもう一度お試しください</string>
     <string name="shopping_list_deleted_item">%1$sを削除しました</string>
     <string name="shopping_list_deleted_part_of_item">%1$sを、選んだレシピの分だけ削除しました</string>

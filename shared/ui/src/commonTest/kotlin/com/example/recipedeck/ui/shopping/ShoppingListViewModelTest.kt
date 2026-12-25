@@ -1066,7 +1066,7 @@ class ShoppingListViewModelTest {
         viewModel.confirmFinish()
         assertEquals(ShoppingListOperation.FinishFailed, viewModel.shown.operation)
 
-        viewModel.discardOperationFailure()
+        viewModel.discardFinishFailure()
 
         assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
     }
@@ -1080,7 +1080,7 @@ class ShoppingListViewModelTest {
 
         viewModel.requestFinish()
         assertEquals(ShoppingListOperation.ConfirmingFinish, viewModel.shown.operation)
-        viewModel.discardOperationFailure()
+        viewModel.discardFinishFailure()
 
         assertEquals(ShoppingListOperation.ConfirmingFinish, viewModel.shown.operation)
     }
@@ -1166,7 +1166,7 @@ class ShoppingListViewModelTest {
 
         assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
         assertEquals(listOf(sourceIds("1", "2") to true), exclusionRequests)
-        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("1", "2"), isWholeItem = true), viewModel.undoTarget.value)
+        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("1", "2").associateWith { false }, isWholeItem = true), viewModel.undoTarget.value)
     }
 
     @Test
@@ -1203,7 +1203,7 @@ class ShoppingListViewModelTest {
         viewModel.confirmDeletion()
 
         assertEquals(listOf(sourceIds("mapo-1", "mapo-2") to true), exclusionRequests)
-        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("mapo-1", "mapo-2"), isWholeItem = false), viewModel.undoTarget.value)
+        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("mapo-1", "mapo-2").associateWith { false }, isWholeItem = false), viewModel.undoTarget.value)
         assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
     }
 
@@ -1243,7 +1243,7 @@ class ShoppingListViewModelTest {
 
         viewModel.requestDeletion(negiId)
 
-        assertEquals(ShoppingListOperation.DeletionFailed, viewModel.shown.operation)
+        assertEquals(true, viewModel.showsDeletionFailure.value)
         assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
         assertNull(viewModel.undoTarget.value)
     }
@@ -1256,12 +1256,55 @@ class ShoppingListViewModelTest {
             markSourcesExcluded = { _, _ -> MarkShoppingListItemSourcesExcludedResult.Unexpected(IllegalStateException()) },
         )
         viewModel.requestDeletion(negiId)
-        viewModel.discardOperationFailure()
-        assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
+        viewModel.discardDeletionFailure()
+        assertEquals(false, viewModel.showsDeletionFailure.value)
 
         viewModel.requestDeletion(negiId)
 
-        assertEquals(ShoppingListOperation.DeletionFailed, viewModel.shown.operation)
+        assertEquals(true, viewModel.showsDeletionFailure.value)
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 削除の保存を待つ間に買い物を終える確認を開いても削除の失敗を知らせる() = runTest {
+        val mark = HeldMarkShoppingListItemPurchased()
+        val viewModel = shownViewModel(
+            negi(isPurchased = false),
+            markSourcesExcluded = { _, _ -> MarkShoppingListItemSourcesExcludedResult.Unexpected(IllegalStateException()) },
+            markShoppingListItemPurchased = mark,
+        )
+        viewModel.togglePurchased(negiId)
+        viewModel.requestDeletion(negiId)
+        viewModel.requestFinish()
+
+        mark.finish(0)
+
+        assertEquals(true, viewModel.showsDeletionFailure.value)
+        assertEquals(ShoppingListOperation.ConfirmingFinish, viewModel.shown.operation)
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 買い物を終えられなかった知らせは別の品目を削除しても消さない() = runTest {
+        val viewModel = shownViewModel(negi(isPurchased = false), finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) })
+        viewModel.requestFinish()
+        viewModel.confirmFinish()
+
+        viewModel.requestDeletion(negiId)
+
+        assertEquals(ShoppingListOperation.FinishFailed, viewModel.shown.operation)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 削除が届く前にチェックを切り替えても元に戻すと削除する前のチェックに戻る() = runTest {
+        val viewModel = shownViewModel(negi(isPurchased = false))
+        viewModel.requestDeletion(negiId)
+        viewModel.togglePurchased(negiId)
+
+        viewModel.undo()
+
+        assertEquals(false, viewModel.shown.items.single().isPurchased)
     }
 
     @Test
