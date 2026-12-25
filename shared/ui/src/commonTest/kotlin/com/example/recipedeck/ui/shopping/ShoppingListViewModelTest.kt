@@ -1154,26 +1154,26 @@ class ShoppingListViewModelTest {
 
     private fun sourceIds(vararg ids: String) = ids.map { ShoppingListItemSourceId(it) }.toSet()
 
-    private val ShoppingListViewModel.choosing: ShoppingListOperation.ChoosingSourcesToDelete
-        get() = shown.operation as? ShoppingListOperation.ChoosingSourcesToDelete ?: fail("どのレシピの分を削除するかを選んでいない")
+    private val ShoppingListViewModel.choosing: ShoppingListOperation.ChoosingSourcesToRemove
+        get() = shown.operation as? ShoppingListOperation.ChoosingSourcesToRemove ?: fail("どのレシピの分を外すかを選んでいない")
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 一つのRecipeから来た品目は選ばせずに削除して元に戻す対象にする() = runTest {
+    fun 一つのRecipeから来た品目は選ばせずに外して元に戻す対象にする() = runTest {
         val viewModel = shownViewModel(shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2)), recipeSource("2", fraction(1, 2))))
 
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
         assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
         assertEquals(listOf(sourceIds("1", "2") to true), exclusionRequests)
-        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("1", "2"), isWholeItem = true), viewModel.undoTarget.value)
+        assertEquals(ShoppingListUndoTarget.ItemRemoval("長ネギ", sourceIds("1", "2"), isWholeItem = true), viewModel.undoTarget.value)
     }
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 削除を元に戻すと削除した内訳を戻して対象を捨てる() = runTest {
+    fun 外した品目を元に戻すと外した内訳を戻して対象を捨てる() = runTest {
         val viewModel = shownViewModel(shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2)), recipeSource("2", fraction(1, 2))))
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
         viewModel.undo()
 
@@ -1186,7 +1186,7 @@ class ShoppingListViewModelTest {
     fun 複数のRecipeから来た品目は買う内訳のRecipeをすべて選んだ状態で選ばせる() = runTest {
         val viewModel = shownViewModel(negiFromTwoRecipes())
 
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
         assertEquals(listOf("麻婆豆腐" to true, "味噌汁" to true), viewModel.choosing.choices.map { it.source.recipeName to it.isSelected })
         assertEquals(sourceIds("mapo-1", "mapo-2", "miso-1"), viewModel.choosing.selectedSourceIds)
@@ -1195,27 +1195,27 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 選んだRecipeの分だけを削除して元に戻す対象にする() = runTest {
+    fun 選んだRecipeの分だけを外して元に戻す対象にする() = runTest {
         val viewModel = shownViewModel(negiFromTwoRecipes())
-        viewModel.requestDeletion(negiId)
-        viewModel.toggleDeletionChoice(RecipeId("miso-soup"))
+        viewModel.requestRemoval(negiId)
+        viewModel.toggleRemovalChoice(RecipeId("miso-soup"))
 
-        viewModel.confirmDeletion()
+        viewModel.confirmRemoval()
 
         assertEquals(listOf(sourceIds("mapo-1", "mapo-2") to true), exclusionRequests)
-        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("mapo-1", "mapo-2"), isWholeItem = false), viewModel.undoTarget.value)
+        assertEquals(ShoppingListUndoTarget.ItemRemoval("長ネギ", sourceIds("mapo-1", "mapo-2"), isWholeItem = false), viewModel.undoTarget.value)
         assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
     }
 
     @Test
     @TestCase(Situation.REJECTED)
-    fun 削除するRecipeを1つも選んでいなければ削除せずに選ばせ続ける() = runTest {
+    fun 外すRecipeを1つも選んでいなければ外さずに選ばせ続ける() = runTest {
         val viewModel = shownViewModel(negiFromTwoRecipes())
-        viewModel.requestDeletion(negiId)
-        viewModel.toggleDeletionChoice(RecipeId("mapo-tofu"))
-        viewModel.toggleDeletionChoice(RecipeId("miso-soup"))
+        viewModel.requestRemoval(negiId)
+        viewModel.toggleRemovalChoice(RecipeId("mapo-tofu"))
+        viewModel.toggleRemovalChoice(RecipeId("miso-soup"))
 
-        viewModel.confirmDeletion()
+        viewModel.confirmRemoval()
 
         assertEquals(listOf(false, false), viewModel.choosing.choices.map { it.isSelected })
         assertEquals(emptyList(), exclusionRequests)
@@ -1223,11 +1223,11 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 削除するRecipeを選ぶのをやめると何も削除しない() = runTest {
+    fun 外すRecipeを選ぶのをやめると何も外さない() = runTest {
         val viewModel = shownViewModel(negiFromTwoRecipes())
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
-        viewModel.cancelDeletion()
+        viewModel.cancelRemoval()
 
         assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
         assertEquals(emptyList(), exclusionRequests)
@@ -1235,38 +1235,38 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.UNEXPECTED_FAILURE)
-    fun 削除できなければ知らせてリストを残し元に戻す対象にしない() = runTest {
+    fun 外せなければ知らせてリストを残し元に戻す対象にしない() = runTest {
         val viewModel = shownViewModel(
             negi(isPurchased = false),
             markSourcesExcluded = { _, _ -> MarkShoppingListItemSourcesExcludedResult.Unexpected(IllegalStateException()) },
         )
 
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
-        assertEquals(true, viewModel.showsDeletionFailure.value)
+        assertEquals(true, viewModel.showsRemovalFailure.value)
         assertEquals(listOf("長ネギ"), viewModel.uiState.value.itemNames)
         assertNull(viewModel.undoTarget.value)
     }
 
     @Test
     @TestCase(Situation.UNEXPECTED_FAILURE, confirmsStepByStep = true)
-    fun 削除の失敗を知らせ終えた後にまた失敗したら知らせ直す() = runTest {
+    fun 外せなかったことを知らせ終えた後にまた失敗したら知らせ直す() = runTest {
         val viewModel = shownViewModel(
             negi(isPurchased = false),
             markSourcesExcluded = { _, _ -> MarkShoppingListItemSourcesExcludedResult.Unexpected(IllegalStateException()) },
         )
-        viewModel.requestDeletion(negiId)
-        viewModel.discardDeletionFailure()
-        assertEquals(false, viewModel.showsDeletionFailure.value)
+        viewModel.requestRemoval(negiId)
+        viewModel.discardRemovalFailure()
+        assertEquals(false, viewModel.showsRemovalFailure.value)
 
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
-        assertEquals(true, viewModel.showsDeletionFailure.value)
+        assertEquals(true, viewModel.showsRemovalFailure.value)
     }
 
     @Test
     @TestCase(Situation.UNEXPECTED_FAILURE)
-    fun 削除の保存を待つ間に買い物を終える確認を開いても削除の失敗を知らせる() = runTest {
+    fun 外す保存を待つ間に買い物を終える確認を開いても外せなかったことを知らせる() = runTest {
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = shownViewModel(
             negi(isPurchased = false),
@@ -1274,23 +1274,23 @@ class ShoppingListViewModelTest {
             markShoppingListItemPurchased = mark,
         )
         viewModel.togglePurchased(negiId)
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
         viewModel.requestFinish()
 
         mark.finish(0)
 
-        assertEquals(true, viewModel.showsDeletionFailure.value)
+        assertEquals(true, viewModel.showsRemovalFailure.value)
         assertEquals(ShoppingListOperation.ConfirmingFinish, viewModel.shown.operation)
     }
 
     @Test
     @TestCase(Situation.UNEXPECTED_FAILURE)
-    fun 買い物を終えられなかった知らせは別の品目を削除しても消さない() = runTest {
+    fun 買い物を終えられなかった知らせは別の品目を外しても消さない() = runTest {
         val viewModel = shownViewModel(negi(isPurchased = false), finishShopping = { FinishShoppingResult.Unexpected(IllegalStateException()) })
         viewModel.requestFinish()
         viewModel.confirmFinish()
 
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
         assertEquals(ShoppingListOperation.FinishFailed, viewModel.shown.operation)
     }
@@ -1312,40 +1312,40 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 元に戻す対象はその削除で変わった内訳だけにする() = runTest {
+    fun 元に戻す対象はその操作で変わった内訳だけにする() = runTest {
         val viewModel = shownViewModel(
             negiFromTwoRecipes(),
             markSourcesExcluded = { _, _ -> MarkShoppingListItemSourcesExcludedResult.Marked(sourceIds("miso-1")) },
         )
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
-        viewModel.confirmDeletion()
+        viewModel.confirmRemoval()
 
-        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("miso-1"), isWholeItem = true), viewModel.undoTarget.value)
+        assertEquals(ShoppingListUndoTarget.ItemRemoval("長ネギ", sourceIds("miso-1"), isWholeItem = true), viewModel.undoTarget.value)
     }
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 削除で変わった内訳がなければ前の元に戻す対象を残す() = runTest {
+    fun 外して変わった内訳がなければ前の元に戻す対象を残す() = runTest {
         val changed = ArrayDeque(listOf(sourceIds("1"), emptySet()))
         val viewModel = shownViewModel(
             negi(isPurchased = false),
             markSourcesExcluded = { _, _ -> MarkShoppingListItemSourcesExcludedResult.Marked(changed.removeFirst()) },
         )
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
-        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("1"), isWholeItem = true), viewModel.undoTarget.value)
+        assertEquals(ShoppingListUndoTarget.ItemRemoval("長ネギ", sourceIds("1"), isWholeItem = true), viewModel.undoTarget.value)
     }
 
     @Test
     @TestCase(Situation.NORMAL, confirmsStepByStep = true)
-    fun 押した順にチェックの保存が終わってから品目を削除する() = runTest {
+    fun 押した順にチェックの保存が終わってから品目を外す() = runTest {
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = shownViewModel(negi(isPurchased = false), markShoppingListItemPurchased = mark)
         viewModel.togglePurchased(negiId)
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
         assertEquals(emptyList(), exclusionRequests)
 
         mark.finish(0)
@@ -1355,14 +1355,14 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.REJECTED)
-    fun 買い物を終えている途中は品目を削除しない() = runTest {
+    fun 買い物を終えている途中は品目を外さない() = runTest {
         val mark = HeldMarkShoppingListItemPurchased()
         val viewModel = shownViewModel(negi(isPurchased = false), markShoppingListItemPurchased = mark)
         viewModel.togglePurchased(negiId)
         viewModel.requestFinish()
         viewModel.confirmFinish()
 
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
         mark.finish(0)
 
         assertEquals(emptyList(), exclusionRequests)
@@ -1384,11 +1384,11 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 削除するRecipeを選んでいる間にSessionがなくなったら次のSessionでは選ばせない() = runTest {
+    fun 外すRecipeを選んでいる間にSessionがなくなったら次のSessionでは選ばせない() = runTest {
         val results = MutableStateFlow<ObserveShoppingListResult>(listed(negiFromTwoRecipes()))
         val viewModel = shoppingListViewModel(observeShoppingList = { results })
         subscribe(viewModel)
-        viewModel.requestDeletion(negiId)
+        viewModel.requestRemoval(negiId)
 
         results.value = ObserveShoppingListResult.NoActiveSession
         results.value = listed(negiFromTwoRecipes())
