@@ -110,6 +110,10 @@ function findTestCaseChanges(before, after) {
   };
 }
 
+function formatToggle(summary, lines) {
+  return ['', '<details>', `<summary>${summary}（${lines.length}件）</summary>`, '', ...lines, '', '</details>'];
+}
+
 function formatTestCaseChanges({ added, removed }) {
   const formatSection = (heading, testCases) => {
     if (testCases.length === 0) {
@@ -117,7 +121,7 @@ function formatTestCaseChanges({ added, removed }) {
     }
     const lines = ['', `### ${heading}`];
     for (const [className, inClass] of groupBy(testCases, (testCase) => `${testCase.module} ${testCase.className}`)) {
-      lines.push('', `**${className}**`, '', ...inClass.map(({ name }) => `- ${formatTestName(name)}`));
+      lines.push(...formatToggle(className, inClass.map(({ name }) => `- ${formatTestName(name)}`)));
     }
     return lines;
   };

@@ -188,7 +188,7 @@ describe('findTestCaseChanges', () => {
 });
 
 describe('formatTestCaseChanges', () => {
-  it('lists the changes by class and leaves out an empty section', () => {
+  it('folds the changes by class and leaves out an empty section', () => {
     const added = [
       { module: ':shared:domain', className: 'RecipeTest', name: '名前を変える' },
       { module: ':shared:domain', className: 'RecipeTest', name: '保存する' },
@@ -200,14 +200,20 @@ describe('formatTestCaseChanges', () => {
       '',
       '### 追加',
       '',
-      '**:shared:domain RecipeTest**',
+      '<details>',
+      '<summary>:shared:domain RecipeTest（2件）</summary>',
       '',
       '- 名前を変える',
       '- 保存する',
       '',
-      '**:shared:ui RecipeFormTest**',
+      '</details>',
+      '',
+      '<details>',
+      '<summary>:shared:ui RecipeFormTest（1件）</summary>',
       '',
       '- 戻せる',
+      '',
+      '</details>',
       '',
     ].join('\n'));
   });
