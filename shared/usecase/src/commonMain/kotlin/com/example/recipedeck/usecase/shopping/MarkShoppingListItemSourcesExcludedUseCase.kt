@@ -19,8 +19,8 @@ fun MarkShoppingListItemSourcesExcludedUseCase(
         }
         val marked = session.withRecipeSourcesMarkedExcluded(sourceIds, isExcluded)
             ?: return MarkShoppingListItemSourcesExcludedResult.SourceNoLongerExists
-        return when (val saved = shoppingSessionRepository.save(marked)) {
-            is Outcome.Success -> MarkShoppingListItemSourcesExcludedResult.Marked
+        return when (val saved = shoppingSessionRepository.save(marked.session)) {
+            is Outcome.Success -> MarkShoppingListItemSourcesExcludedResult.Marked(marked.changedSourceIds)
             is Outcome.Failure -> saved.error.toMarkShoppingListItemSourcesExcludedResult()
         }
     }
@@ -32,7 +32,7 @@ fun MarkShoppingListItemSourcesExcludedUseCase(
 }
 
 sealed interface MarkShoppingListItemSourcesExcludedResult {
-    data object Marked : MarkShoppingListItemSourcesExcludedResult
+    data class Marked(val changedSourceIds: Set<ShoppingListItemSourceId>) : MarkShoppingListItemSourcesExcludedResult
     data object NoActiveSession : MarkShoppingListItemSourcesExcludedResult
     data object SourceNoLongerExists : MarkShoppingListItemSourcesExcludedResult
     data class Unexpected(val cause: Throwable) : MarkShoppingListItemSourcesExcludedResult

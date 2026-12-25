@@ -73,7 +73,7 @@ class ShoppingListViewModelTest {
         finishShopping: FinishShoppingUseCase = FinishShoppingUseCase { FinishShoppingResult.Finished },
         markSourcesExcluded: MarkShoppingListItemSourcesExcludedUseCase = MarkShoppingListItemSourcesExcludedUseCase { sourceIds, isExcluded ->
             exclusionRequests += sourceIds to isExcluded
-            MarkShoppingListItemSourcesExcludedResult.Marked
+            MarkShoppingListItemSourcesExcludedResult.Marked(sourceIds)
         },
     ) = ShoppingListViewModel(
         observeShoppingList = observeShoppingList,
@@ -93,7 +93,7 @@ class ShoppingListViewModelTest {
         },
         markSourcesExcluded: MarkShoppingListItemSourcesExcludedUseCase = MarkShoppingListItemSourcesExcludedUseCase { sourceIds, isExcluded ->
             exclusionRequests += sourceIds to isExcluded
-            MarkShoppingListItemSourcesExcludedResult.Marked
+            MarkShoppingListItemSourcesExcludedResult.Marked(sourceIds)
         },
         markShoppingListItemPurchased: MarkShoppingListItemPurchasedUseCase = MarkShoppingListItemPurchasedUseCase { _, _ ->
             MarkShoppingListItemPurchasedResult.Marked
@@ -456,7 +456,7 @@ class ShoppingListViewModelTest {
             shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isExcluded = true)),
             markShoppingListItemPurchased = { _, _ ->
                 markCount++
-                MarkShoppingListItemPurchasedResult.AllSourcesExcluded
+                MarkShoppingListItemPurchasedResult.SourceNoLongerExists
             },
         )
 
@@ -486,13 +486,13 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 切り替えると今の値の反対を品目と一緒に渡す() = runTest {
-        val requests = mutableListOf<Pair<SessionItemId, Boolean>>()
+    fun 切り替えると今の値の反対を買う内訳と一緒に渡す() = runTest {
+        val requests = mutableListOf<Pair<Set<ShoppingListItemSourceId>, Boolean>>()
         val viewModel = shownViewModel(
             shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2))),
             shoppingListItem("豆腐", recipeSource("2", fraction(1, 1), isPurchased = true)),
-            markShoppingListItemPurchased = { sessionItemId, isPurchased ->
-                requests += sessionItemId to isPurchased
+            markShoppingListItemPurchased = { sourceIds, isPurchased ->
+                requests += sourceIds to isPurchased
                 MarkShoppingListItemPurchasedResult.Marked
             },
         )
@@ -500,15 +500,15 @@ class ShoppingListViewModelTest {
         viewModel.togglePurchased(SessionItemId("session-item-長ネギ"))
         viewModel.togglePurchased(SessionItemId("session-item-豆腐"))
 
-        assertEquals(listOf(SessionItemId("session-item-長ネギ") to true, SessionItemId("session-item-豆腐") to false), requests)
+        assertEquals(listOf(setOf(ShoppingListItemSourceId("1")) to true, setOf(ShoppingListItemSourceId("2")) to false), requests)
     }
 
     private class HeldMarkShoppingListItemPurchased : MarkShoppingListItemPurchasedUseCase {
-        val requests = mutableListOf<Pair<SessionItemId, Boolean>>()
+        val requests = mutableListOf<Pair<Set<ShoppingListItemSourceId>, Boolean>>()
         private val pendingResults = mutableListOf<CompletableDeferred<MarkShoppingListItemPurchasedResult>>()
 
-        override suspend fun invoke(sessionItemId: SessionItemId, isPurchased: Boolean): MarkShoppingListItemPurchasedResult {
-            requests += sessionItemId to isPurchased
+        override suspend fun invoke(sourceIds: Set<ShoppingListItemSourceId>, isPurchased: Boolean): MarkShoppingListItemPurchasedResult {
+            requests += sourceIds to isPurchased
             val result = CompletableDeferred<MarkShoppingListItemPurchasedResult>()
             pendingResults += result
             return result.await()
@@ -520,6 +520,8 @@ class ShoppingListViewModelTest {
     }
 
     private val negiId = SessionItemId("session-item-長ネギ")
+    private val negiSources = setOf(ShoppingListItemSourceId("1"))
+    private val tofuSources = setOf(ShoppingListItemSourceId("tofu"))
     private val tofuId = SessionItemId("session-item-豆腐")
 
     private fun negi(isPurchased: Boolean) = shoppingListItem("長ネギ", recipeSource("1", fraction(1, 2), isPurchased = isPurchased))
@@ -562,11 +564,11 @@ class ShoppingListViewModelTest {
         viewModel.togglePurchased(negiId)
         assertEquals(false, viewModel.isNegiPurchased)
 
-        assertEquals(listOf(negiId to true), mark.requests)
+        assertEquals(listOf(negiSources to true), mark.requests)
         mark.finish(0)
-        assertEquals(listOf(negiId to true, tofuId to true), mark.requests)
+        assertEquals(listOf(negiSources to true, tofuSources to true), mark.requests)
         mark.finish(1)
-        assertEquals(listOf(negiId to true, tofuId to true, negiId to false), mark.requests)
+        assertEquals(listOf(negiSources to true, tofuSources to true, negiSources to false), mark.requests)
         mark.finish(2)
     }
 
@@ -717,8 +719,7 @@ class ShoppingListViewModelTest {
     fun 記録しなかった想定内の結果でもチェックを戻さない() = runTest {
         val results = listOf(
             MarkShoppingListItemPurchasedResult.NoActiveSession,
-            MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
-            MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
+            MarkShoppingListItemPurchasedResult.SourceNoLongerExists,
         )
         results.forEach { result ->
             val viewModel = observedViewModel(MutableStateFlow(listed(negi(isPurchased = false)))) { _, _ -> result }
@@ -792,8 +793,7 @@ class ShoppingListViewModelTest {
     fun 記録しなかった想定内の結果では失敗を知らせない() = runTest {
         val results = listOf(
             MarkShoppingListItemPurchasedResult.NoActiveSession,
-            MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
-            MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
+            MarkShoppingListItemPurchasedResult.SourceNoLongerExists,
         )
         results.forEach { result ->
             val viewModel = observedViewModel(MutableStateFlow(listed(negi(isPurchased = false)))) { _, _ -> result }
@@ -1166,7 +1166,7 @@ class ShoppingListViewModelTest {
 
         assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
         assertEquals(listOf(sourceIds("1", "2") to true), exclusionRequests)
-        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("1", "2").associateWith { false }, isWholeItem = true), viewModel.undoTarget.value)
+        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("1", "2"), isWholeItem = true), viewModel.undoTarget.value)
     }
 
     @Test
@@ -1203,7 +1203,7 @@ class ShoppingListViewModelTest {
         viewModel.confirmDeletion()
 
         assertEquals(listOf(sourceIds("mapo-1", "mapo-2") to true), exclusionRequests)
-        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("mapo-1", "mapo-2").associateWith { false }, isWholeItem = false), viewModel.undoTarget.value)
+        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("mapo-1", "mapo-2"), isWholeItem = false), viewModel.undoTarget.value)
         assertEquals(ShoppingListOperation.NotRequested, viewModel.shown.operation)
     }
 
@@ -1297,14 +1297,46 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 削除が届く前にチェックを切り替えても元に戻すと削除する前のチェックに戻る() = runTest {
-        val viewModel = shownViewModel(negi(isPurchased = false))
-        viewModel.requestDeletion(negiId)
+    fun チェックは押したときに表示していた内訳だけを保存に渡す() = runTest {
+        val remaining = recipeSource("miso-1", fraction(1, 3), sourceRecipeId = "miso-soup", recipeName = "味噌汁")
+        val mark = HeldMarkShoppingListItemPurchased()
+        val viewModel = shownViewModel(
+            shoppingListItem("長ネギ", recipeSource("mapo-1", fraction(1, 2), isExcluded = true), remaining),
+            markShoppingListItemPurchased = mark,
+        )
+
         viewModel.togglePurchased(negiId)
 
-        viewModel.undo()
+        assertEquals(listOf(sourceIds("miso-1") to true), mark.requests)
+    }
 
-        assertEquals(false, viewModel.shown.items.single().isPurchased)
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 元に戻す対象はその削除で変わった内訳だけにする() = runTest {
+        val viewModel = shownViewModel(
+            negiFromTwoRecipes(),
+            markSourcesExcluded = { _, _ -> MarkShoppingListItemSourcesExcludedResult.Marked(sourceIds("miso-1")) },
+        )
+        viewModel.requestDeletion(negiId)
+
+        viewModel.confirmDeletion()
+
+        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("miso-1"), isWholeItem = true), viewModel.undoTarget.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 削除で変わった内訳がなければ前の元に戻す対象を残す() = runTest {
+        val changed = ArrayDeque(listOf(sourceIds("1"), emptySet()))
+        val viewModel = shownViewModel(
+            negi(isPurchased = false),
+            markSourcesExcluded = { _, _ -> MarkShoppingListItemSourcesExcludedResult.Marked(changed.removeFirst()) },
+        )
+        viewModel.requestDeletion(negiId)
+
+        viewModel.requestDeletion(negiId)
+
+        assertEquals(ShoppingListUndoTarget.ItemDeletion("長ネギ", sourceIds("1"), isWholeItem = true), viewModel.undoTarget.value)
     }
 
     @Test

@@ -117,7 +117,6 @@ class ShoppingListViewModel(
 
     fun undo() {
         val target = _undoTarget.getAndUpdate { null } ?: return
-        if (target is ShoppingListUndoTarget.ItemDeletion) purchasedBySourceId.update { it.orEmpty() + target.purchasedBySourceId }
         sessionOperations.trySend(QueuedSessionOperation.Undo(target))
     }
 
@@ -176,8 +175,7 @@ class ShoppingListViewModel(
     private fun startDeletion(displayName: String, sourceIds: Set<ShoppingListItemSourceId>, isWholeItem: Boolean) {
         if (sourceIds.isEmpty()) return
         discardDeletionFailure()
-        val purchases = purchasedBySourceId.value.orEmpty().filterKeys { it in sourceIds }
-        sessionOperations.trySend(QueuedSessionOperation.DeleteItem(ShoppingListUndoTarget.ItemDeletion(displayName, purchases, isWholeItem)))
+        sessionOperations.trySend(QueuedSessionOperation.DeleteItem(ShoppingListUndoTarget.ItemDeletion(displayName, sourceIds, isWholeItem)))
     }
 
     fun retry() = shoppingListObservation.retry()
@@ -190,8 +188,9 @@ class ShoppingListViewModel(
     }
 
     private fun markPurchased(item: ShoppingListItem, isPurchased: Boolean) {
-        purchasedBySourceId.update { it.orEmpty() + item.sourcesToBuy.associate { source -> source.id to isPurchased } }
-        sessionOperations.trySend(QueuedSessionOperation.MarkItemPurchased(item.sessionItemId, isPurchased))
+        val sourceIds = item.sourcesToBuy.map { it.id }.toSet()
+        purchasedBySourceId.update { it.orEmpty() + sourceIds.associateWith { isPurchased } }
+        sessionOperations.trySend(QueuedSessionOperation.MarkItemPurchased(sourceIds, isPurchased))
     }
 
     private fun addPurchasesOfNewSources(items: ImmutableList<ShoppingListItem>) {
@@ -202,11 +201,10 @@ class ShoppingListViewModel(
     }
 
     private suspend fun record(request: QueuedSessionOperation.MarkItemPurchased) {
-        when (val result = markShoppingListItemPurchased(request.sessionItemId, request.isPurchased)) {
+        when (val result = markShoppingListItemPurchased(request.sourceIds, request.isPurchased)) {
             MarkShoppingListItemPurchasedResult.Marked,
             MarkShoppingListItemPurchasedResult.NoActiveSession,
-            MarkShoppingListItemPurchasedResult.ShoppingListItemNoLongerExists,
-            MarkShoppingListItemPurchasedResult.AllSourcesExcluded,
+            MarkShoppingListItemPurchasedResult.SourceNoLongerExists,
             -> Unit
             is MarkShoppingListItemPurchasedResult.Unexpected -> {
                 logger.e(result.cause) { "購入済みを記録できなかった" }
@@ -217,7 +215,8 @@ class ShoppingListViewModel(
 
     private suspend fun delete(target: ShoppingListUndoTarget.ItemDeletion) {
         when (val result = markSourcesExcluded(target.sourceIds, isExcluded = true)) {
-            MarkShoppingListItemSourcesExcludedResult.Marked -> _undoTarget.value = target
+            is MarkShoppingListItemSourcesExcludedResult.Marked ->
+                if (result.changedSourceIds.isNotEmpty()) _undoTarget.value = target.copy(sourceIds = result.changedSourceIds)
             MarkShoppingListItemSourcesExcludedResult.NoActiveSession,
             MarkShoppingListItemSourcesExcludedResult.SourceNoLongerExists,
             -> Unit
@@ -230,7 +229,7 @@ class ShoppingListViewModel(
 
     private suspend fun undoDeletion(target: ShoppingListUndoTarget.ItemDeletion) {
         when (val result = markSourcesExcluded(target.sourceIds, isExcluded = false)) {
-            MarkShoppingListItemSourcesExcludedResult.Marked,
+            is MarkShoppingListItemSourcesExcludedResult.Marked,
             MarkShoppingListItemSourcesExcludedResult.NoActiveSession,
             MarkShoppingListItemSourcesExcludedResult.SourceNoLongerExists,
             -> Unit
@@ -279,7 +278,7 @@ class ShoppingListViewModel(
 }
 
 private sealed interface QueuedSessionOperation {
-    data class MarkItemPurchased(val sessionItemId: SessionItemId, val isPurchased: Boolean) : QueuedSessionOperation
+    data class MarkItemPurchased(val sourceIds: Set<ShoppingListItemSourceId>, val isPurchased: Boolean) : QueuedSessionOperation
     data class DeleteItem(val target: ShoppingListUndoTarget.ItemDeletion) : QueuedSessionOperation
     data class Undo(val target: ShoppingListUndoTarget) : QueuedSessionOperation
     data object FinishShopping : QueuedSessionOperation
@@ -324,11 +323,9 @@ sealed interface ShoppingListUndoTarget {
     data class RecipeAddition(val sessionRecipeIds: ImmutableList<SessionRecipeId>) : ShoppingListUndoTarget
     data class ItemDeletion(
         val displayName: String,
-        val purchasedBySourceId: Map<ShoppingListItemSourceId, Boolean>,
+        val sourceIds: Set<ShoppingListItemSourceId>,
         val isWholeItem: Boolean,
-    ) : ShoppingListUndoTarget {
-        val sourceIds: Set<ShoppingListItemSourceId> get() = purchasedBySourceId.keys
-    }
+    ) : ShoppingListUndoTarget
 }
 
 data class ShoppingListItemUiModel(

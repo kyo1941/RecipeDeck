@@ -37,7 +37,7 @@ class MarkShoppingListItemSourcesExcludedUseCaseTest {
 
         val result = markSourcesExcluded(setOf(greenOnionSource), isExcluded = true)
 
-        assertEquals(MarkShoppingListItemSourcesExcludedResult.Marked, result)
+        assertEquals(MarkShoppingListItemSourcesExcludedResult.Marked(setOf(greenOnionSource)), result)
         assertEquals(listOf(true, false), shoppingSessionRepository.savedSessions.last().recipes.single().ingredients.map { it.isExcluded })
     }
 
@@ -50,7 +50,7 @@ class MarkShoppingListItemSourcesExcludedUseCaseTest {
 
         val result = markSourcesExcluded(setOf(greenOnionSource), isExcluded = false)
 
-        assertEquals(MarkShoppingListItemSourcesExcludedResult.Marked, result)
+        assertEquals(MarkShoppingListItemSourcesExcludedResult.Marked(setOf(greenOnionSource)), result)
         assertEquals(session, shoppingSessionRepository.savedSessions.last())
     }
 

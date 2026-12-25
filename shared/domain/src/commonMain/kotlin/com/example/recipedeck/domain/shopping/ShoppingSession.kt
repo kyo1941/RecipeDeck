@@ -77,11 +77,11 @@ data class ShoppingSession private constructor(
         data object NotFound : RecipesRemoved
     }
 
-    fun withRecipeSourcesMarkedExcluded(sourceIds: Set<ShoppingListItemSourceId>, isExcluded: Boolean): ShoppingSession? {
-        val recipeSourceIds = recipes.flatMap { recipe -> recipe.ingredients.map { it.id } }.toSet()
-        if (!recipeSourceIds.containsAll(sourceIds)) return null
+    fun withRecipeSourcesMarkedExcluded(sourceIds: Set<ShoppingListItemSourceId>, isExcluded: Boolean): RecipeSourcesMarkedExcluded? {
+        val markedIngredients = recipes.flatMap { it.ingredients }.filter { it.id in sourceIds }
+        if (markedIngredients.size != sourceIds.size) return null
 
-        return copy(
+        val session = copy(
             recipes = recipes
                 .map { recipe ->
                     recipe.copy(
@@ -92,7 +92,13 @@ data class ShoppingSession private constructor(
                 }
                 .toImmutableList(),
         )
+        return RecipeSourcesMarkedExcluded(
+            session = session,
+            changedSourceIds = markedIngredients.filter { it.isExcluded != isExcluded }.map { it.id }.toSet(),
+        )
     }
+
+    data class RecipeSourcesMarkedExcluded(val session: ShoppingSession, val changedSourceIds: Set<ShoppingListItemSourceId>)
 
     fun withItemLinkReplaced(itemIdToRemove: ItemId, itemIdToKeep: ItemId): ShoppingSession {
         val displayNamesAlreadyLinkedToItemToKeep = items.filter { it.itemId == itemIdToKeep }.map { it.displayName }.toSet()

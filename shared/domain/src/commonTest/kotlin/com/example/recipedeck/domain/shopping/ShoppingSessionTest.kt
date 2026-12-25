@@ -482,8 +482,20 @@ class ShoppingSessionTest {
 
         val marked = assertNotNull(session.withRecipeSourcesMarkedExcluded(setOf(firstGreenOnion), isExcluded = true))
 
-        assertEquals(listOf(true, false, false), marked.recipes.flatMap { it.ingredients }.map { it.isExcluded })
-        assertEquals(session.items, marked.items)
+        assertEquals(setOf(firstGreenOnion), marked.changedSourceIds)
+        assertEquals(listOf(true, false, false), marked.session.recipes.flatMap { it.ingredients }.map { it.isExcluded })
+        assertEquals(session.items, marked.session.items)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun すでに今回は不要の内訳は変えた内訳に含めない() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true), ingredient(doubanjiang))
+        val (alreadyExcluded, doubanjiangSource) = session.recipes.single().ingredients.map { it.id }
+
+        val marked = assertNotNull(session.withRecipeSourcesMarkedExcluded(setOf(alreadyExcluded, doubanjiangSource), isExcluded = true))
+
+        assertEquals(setOf(doubanjiangSource), marked.changedSourceIds)
     }
 
     @Test
@@ -493,9 +505,9 @@ class ShoppingSessionTest {
         val greenOnionSource = session.recipes.single().ingredients.first().id
         val marked = assertNotNull(session.withRecipeSourcesMarkedExcluded(setOf(greenOnionSource), isExcluded = true))
 
-        val restored = marked.withRecipeSourcesMarkedExcluded(setOf(greenOnionSource), isExcluded = false)
+        val restored = marked.session.withRecipeSourcesMarkedExcluded(setOf(greenOnionSource), isExcluded = false)
 
-        assertEquals(session, restored)
+        assertEquals(session, restored?.session)
     }
 
     @Test
@@ -505,8 +517,8 @@ class ShoppingSessionTest {
 
         val marked = assertNotNull(session.withRecipeSourcesMarkedExcluded(setOf(session.recipes.single().ingredients.single().id), isExcluded = true))
 
-        assertEquals(session.recipes.map { it.id }, marked.recipes.map { it.id })
-        assertEquals(session.items, marked.items)
+        assertEquals(session.recipes.map { it.id }, marked.session.recipes.map { it.id })
+        assertEquals(session.items, marked.session.items)
     }
 
     @Test
