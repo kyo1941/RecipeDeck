@@ -164,8 +164,8 @@ class RecipeEditorUiStateTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
-    fun 保存に失敗した後は保存の前に探した候補をまた出す() {
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 保存に失敗したら保存の前に探した候補をまた出す() {
         val editor = opened.withIngredientNameChanged(opened.firstKey, "豚").found("豚").saving()
 
         assertNull(editor.shownFoundItems)
