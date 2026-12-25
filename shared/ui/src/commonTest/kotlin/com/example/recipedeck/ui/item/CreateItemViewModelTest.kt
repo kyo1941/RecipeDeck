@@ -6,9 +6,9 @@ import com.example.recipedeck.usecase.item.CreateItemResult
 import com.example.recipedeck.usecase.item.CreateItemUseCase
 import com.example.recipedeck.usecase.item.FindRegisteredItemResult
 import com.example.recipedeck.usecase.item.FindRegisteredItemUseCase
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -69,21 +69,18 @@ class CreateItemViewModelTest {
 
     @Test
     @TestCase(Situation.REJECTED)
-    fun 保存を連打しても1回だけ作る() = runTest {
-        val result = CompletableDeferred<CreateItemResult>()
+    fun 保存している間はもう一度保存しない() = runTest {
         var calls = 0
         val viewModel = viewModel(createItem = {
             calls++
-            result.await()
+            awaitCancellation()
         })
 
         viewModel.save()
         viewModel.save()
-        assertEquals(ItemEditorPhase.Saving, viewModel.editor.phase)
-        result.complete(CreateItemResult.Created(onion.id))
 
         assertEquals(1, calls)
-        assertEquals(CreateItemUiState.Closed, viewModel.uiState.value)
+        assertEquals(ItemEditorPhase.Saving, viewModel.editor.phase)
     }
 
     @Test

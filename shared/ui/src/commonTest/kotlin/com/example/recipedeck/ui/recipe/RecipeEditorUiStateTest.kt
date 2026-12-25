@@ -69,24 +69,32 @@ class RecipeEditorUiStateTest {
 
     @Test
     @TestCase(Situation.REJECTED)
-    fun 保存を拒まれたら入力と不足の表示を残してもう一度保存できる() {
+    fun 保存を拒まれたら入力を残して不足を示す() {
         val editor = opened.withFormChanged { it.copy(memo = "強火で") }.saving().saveRejected()
 
         assertEquals(SaveStatus.Idle, editor.saveStatus)
         assertEquals("強火で", editor.form.memo)
         assertTrue(editor.isNameRequired)
-        assertNotNull(editor.saveRequested())
     }
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 保存に失敗した後は入力を受け付けもう一度保存できる() {
-        val failed = opened.saving().saveFailed()
+    fun 保存を拒まれた後ももう一度保存できる() {
+        assertNotNull(opened.saving().saveRejected().saveRequested())
+    }
 
-        val edited = failed.withFormChanged { it.copy(name = "生姜焼き") }
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存に失敗した後も入力を受け付ける() {
+        val edited = opened.saving().saveFailed().withFormChanged { it.copy(name = "生姜焼き") }
 
         assertEquals("生姜焼き", edited.form.name)
-        assertEquals(SaveStatus.Saving, edited.saving().saveStatus)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存に失敗した後ももう一度保存できる() {
+        assertEquals(SaveStatus.Saving, opened.saving().saveFailed().saving().saveStatus)
     }
 
     @Test
