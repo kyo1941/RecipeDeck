@@ -3,6 +3,8 @@ package com.example.recipedeck.usecase.item
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -15,6 +17,7 @@ class CreateItemUseCaseTest {
     private val groundMeat = Item(ItemId("item-1"), notBlankStringOrFail("ひき肉"))
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 指定された表示名でItemを保存する() = runTest {
         val result = createItem("豆腐")
 
@@ -24,6 +27,7 @@ class CreateItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 表示名の前後の空白を除いて保存する() = runTest {
         createItem("　豆腐 \n")
 
@@ -31,6 +35,7 @@ class CreateItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 表示名が空白だけなら保存せずに失敗を返す() = runTest {
         val result = createItem(" 　\n")
 
@@ -39,6 +44,7 @@ class CreateItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 前後の空白を除いた表示名が同じItemがあれば保存せずに既存のItemを返す() = runTest {
         itemRepository.savedItems += groundMeat
 
@@ -49,6 +55,7 @@ class CreateItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 表示名の一部だけが同じItemしかなければ保存する() = runTest {
         itemRepository.savedItems += groundMeat
 
@@ -60,6 +67,7 @@ class CreateItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み込みに失敗したら保存せずに原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         itemRepository.findFailure = ItemRepositoryFailure.Unexpected(cause)
@@ -71,6 +79,7 @@ class CreateItemUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 保存に失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先に書き込めない")
         itemRepository.saveFailure = ItemRepositoryFailure.Unexpected(cause)

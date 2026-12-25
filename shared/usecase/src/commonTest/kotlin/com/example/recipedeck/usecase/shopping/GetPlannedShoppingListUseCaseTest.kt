@@ -12,6 +12,8 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.FakeItemRepository
@@ -66,6 +68,7 @@ class GetPlannedShoppingListUseCaseTest {
         items.flatMap { it.sources }.filter { it is ShoppingListItemSource.FromRecipe && it.sessionRecipeId in sessionRecipeIds }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今のリストに足した後の買い物リストと足したSession内のRecipeを返し何も保存しない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += listOf(tofu, greenOnion)
@@ -93,6 +96,7 @@ class GetPlannedShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionが無ければ足した後の買い物リストの内訳はすべて足したSession内のRecipeのものになる() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -105,6 +109,7 @@ class GetPlannedShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 足すRecipeがなければ何も読まずにそのことを返す() = runTest {
         shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(IllegalStateException("読まれないはず"))
 
@@ -112,6 +117,7 @@ class GetPlannedShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 追加できないRecipeがあればその位置を返す() = runTest {
         val result = getPlannedShoppingList(listOf(RecipeAdditionInput(mapoTofu.id, multiplierOrFail(1), emptyList())))
 
@@ -119,6 +125,7 @@ class GetPlannedShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 進行中のSessionの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         val cause = IllegalStateException("保存先から読み込めない")
@@ -130,6 +137,7 @@ class GetPlannedShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 今ある内訳は購入の記録どおりの購入状態で今足す内訳は未購入で返す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -147,6 +155,7 @@ class GetPlannedShoppingListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 購入の記録を読めなければ原因を持った予期しない失敗を返す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu

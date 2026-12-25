@@ -10,6 +10,8 @@ import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.FakeTransactionRunner
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
@@ -48,6 +50,7 @@ class CreateRecipeUseCaseTest {
     ) = IngredientInput(item, quantity, QuantityNotation.FRACTION, unit)
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 指定された名前と状態でRecipeを保存する() = runTest {
         val result = createRecipe(name = "麻婆豆腐", status = RecipeStatus.READY, memo = "", ingredients = emptyList())
 
@@ -59,6 +62,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 作った日時を作成日時として保存する() = runTest {
         createRecipe(name = "麻婆豆腐", status = RecipeStatus.DRAFT, memo = "", ingredients = emptyList())
 
@@ -66,6 +70,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun メモを付けて保存する() = runTest {
         createRecipe(name = "麻婆豆腐", status = RecipeStatus.READY, memo = "花椒を多めに", ingredients = emptyList())
 
@@ -73,6 +78,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 空白だけのメモはメモなしとして保存する() = runTest {
         createRecipe(name = "麻婆豆腐", status = RecipeStatus.READY, memo = " 　\n", ingredients = emptyList())
 
@@ -80,6 +86,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 名前の前後の空白を除いて保存する() = runTest {
         createRecipe(name = "　麻婆豆腐 \n", status = RecipeStatus.DRAFT, memo = "", ingredients = emptyList())
 
@@ -87,6 +94,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 名前が空白だけなら保存せずに失敗を返す() = runTest {
         val result = createRecipe(name = " 　\n", status = RecipeStatus.DRAFT, memo = "", ingredients = emptyList())
 
@@ -95,6 +103,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料を持ったRecipeと新しいItemを保存して既存に寄せたItemを返す() = runTest {
         itemRepository.savedItems += listOf(groundMeat, tofu)
 
@@ -120,6 +129,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 表示名を求める材料の位置を返して何も保存しない() = runTest {
         val result = createRecipe(
             name = "麻婆豆腐",
@@ -138,6 +148,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Itemの読み込みに失敗したら取り消して原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先を読めない")
         itemRepository.findFailure = ItemRepositoryFailure.Unexpected(cause)
@@ -155,6 +166,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Itemの保存に失敗したら取り消して原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先に書き込めない")
         itemRepository.saveFailure = ItemRepositoryFailure.Unexpected(cause)
@@ -172,6 +184,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Recipeの保存に失敗したら取り消して原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先に書き込めない")
         recipeRepository.saveFailure = RecipeRepositoryFailure.Unexpected(cause)
@@ -188,6 +201,7 @@ class CreateRecipeUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun トランザクションが失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("データベースを開けない")
         transactionRunner.runFailure = TransactionRunnerFailure.Unexpected(cause)

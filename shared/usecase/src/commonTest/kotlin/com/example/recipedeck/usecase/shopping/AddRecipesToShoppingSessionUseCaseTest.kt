@@ -14,6 +14,8 @@ import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.FakeItemRepository
@@ -72,6 +74,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     ) = SessionIngredientInput(IngredientInput(item, quantity, QuantityNotation.FRACTION, unit), isExcluded)
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionが無ければ作ってRecipeを追加する() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -97,6 +100,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionがあればそこに追加する() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += listOf(tofu, greenOnion)
@@ -111,6 +115,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 追加したSession内のRecipeのIDを返す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -123,7 +128,23 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
-    fun 同じRecipeを2回追加すると別々のSessionRecipeになり同じItemのSessionItemを使い回す() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 同じRecipeを2回追加すると追加したときの倍率を持つ別々のSessionRecipeになる() = runTest {
+        recipeRepository.savedRecipes += mapoTofu
+        itemRepository.savedItems += tofu
+        addRecipe(mapoTofu.id, multiplierOrFail(1), listOf(ingredient(ItemInput.Selected(tofu.id), quantityOrFail(1))))
+
+        addRecipe(mapoTofu.id, multiplierOrFail(1, 2), listOf(ingredient(ItemInput.Selected(tofu.id), quantityOrFail(1, 2))))
+
+        assertEquals(
+            listOf(multiplierOrFail(1), multiplierOrFail(1, 2)),
+            shoppingSessionRepository.savedSessions.last().recipes.map { it.multiplier },
+        )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 同じRecipeを2回追加しても同じItemのSessionItemを使い回す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
         addRecipe(mapoTofu.id, multiplierOrFail(1), listOf(ingredient(ItemInput.Selected(tofu.id), quantityOrFail(1))))
@@ -132,11 +153,11 @@ class AddRecipesToShoppingSessionUseCaseTest {
 
         val saved = shoppingSessionRepository.savedSessions.last()
         val sessionItem = saved.items.single()
-        assertEquals(listOf(multiplierOrFail(1), multiplierOrFail(1, 2)), saved.recipes.map { it.multiplier })
         assertEquals(listOf(sessionItem.id, sessionItem.id), saved.recipes.map { it.ingredients.single().sessionItemId })
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 除外した材料も除外した行として追加する() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += listOf(tofu, greenOnion)
@@ -155,28 +176,42 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
-    fun 新しい表示名は既存のItemと一致すれば既存のItemを指し一致しなければSession限定の品目になる() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 新しい表示名が既存のItemと一致すれば既存のItemを指し寄せた分として返す() = runTest {
+        recipeRepository.savedRecipes += mapoTofu
+        itemRepository.savedItems += greenOnion
+
+        val result = addRecipe(mapoTofu.id, multiplierOrFail(1), listOf(ingredient(ItemInput.Typed(" 長ネギ"))))
+
+        assertEquals(
+            listOf("長ネギ" to greenOnion.id),
+            shoppingSessionRepository.savedSessions.single().items.map { it.displayName.value to it.itemId },
+        )
+        assertEquals(persistentListOf(greenOnion), assertIs<AddRecipesToShoppingSessionResult.Added>(result).matchedExistingItems)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 新しい表示名が既存のItemと一致しなければItemを作らずSession限定の品目にする() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += greenOnion
 
         val result = addRecipe(
             recipeId = mapoTofu.id,
             multiplier = multiplierOrFail(1),
-            ingredients = listOf(
-                ingredient(ItemInput.Typed(" 長ネギ")),
-                ingredient(ItemInput.Typed("豆板醤 "), quantityOrFail(15), AmountUnit.GRAM),
-            ),
+            ingredients = listOf(ingredient(ItemInput.Typed("豆板醤 "), quantityOrFail(15), AmountUnit.GRAM)),
         )
 
         assertEquals(
-            listOf("長ネギ" to greenOnion.id, "豆板醤" to null),
+            listOf("豆板醤" to null),
             shoppingSessionRepository.savedSessions.single().items.map { it.displayName.value to it.itemId },
         )
         assertEquals(listOf(greenOnion), itemRepository.savedItems)
-        assertEquals(persistentListOf(greenOnion), assertIs<AddRecipesToShoppingSessionResult.Added>(result).matchedExistingItems)
+        assertEquals(persistentListOf(), assertIs<AddRecipesToShoppingSessionResult.Added>(result).matchedExistingItems)
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じ既存のItemに複数の材料が寄っても寄せた分には1つだけ含める() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += greenOnion
@@ -195,6 +230,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じ表示名のSession限定の品目は1つにまとめる() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         addRecipe(mapoTofu.id, multiplierOrFail(1), listOf(ingredient(ItemInput.Typed("豆板醤"))))
@@ -206,6 +242,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 選んだItemの表示名を追加したときのものとしてSessionに写す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += greenOnion
@@ -220,6 +257,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 選んだItemが見つからなければその材料の位置を返して何も保存しない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -238,6 +276,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 表示名も分量もない材料は追加しない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -252,6 +291,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 材料が無くてもRecipeを追加できる() = runTest {
         recipeRepository.savedRecipes += mapoTofu
 
@@ -262,6 +302,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 表示名を求める材料の位置を返して何も保存しない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
 
@@ -279,6 +320,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 下書きのRecipeは追加せずに失敗を返す() = runTest {
         recipeRepository.savedRecipes += mapoTofu.copy(status = RecipeStatus.DRAFT)
 
@@ -289,6 +331,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun Recipeが無ければ追加せずに失敗を返す() = runTest {
         val result = addRecipe(mapoTofu.id, multiplierOrFail(1), emptyList())
 
@@ -297,6 +340,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Recipeの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         recipeRepository.findFailure = RecipeRepositoryFailure.Unexpected(cause)
@@ -307,6 +351,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Itemの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         val cause = IllegalStateException("保存先から読み込めない")
@@ -319,6 +364,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 進行中のSessionの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         val cause = IllegalStateException("保存先から読み込めない")
@@ -331,6 +377,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Sessionの保存に失敗したら原因を持った予期しない失敗を返す() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         val cause = IllegalStateException("保存先に書き込めない")
@@ -358,6 +405,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
         RecipeAdditionInput(recipe.id, multiplierOrFail(multiplier.toLong()), ingredients.toList())
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 複数のRecipeを1回の保存でまとめて追加しそれぞれ別のSession内のRecipeにする() = runTest {
         recipeRepository.savedRecipes += listOf(mapoTofu, misoSoup)
         itemRepository.savedItems += listOf(tofu, greenOnion)
@@ -377,6 +425,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionがあればそこにまとめて追加する() = runTest {
         recipeRepository.savedRecipes += listOf(mapoTofu, misoSoup)
         itemRepository.savedItems += listOf(tofu, greenOnion)
@@ -391,6 +440,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 同じ品目を持つRecipeをまとめて追加すると同じ品目を使い回す() = runTest {
         recipeRepository.savedRecipes += listOf(mapoTofu, misoSoup)
         itemRepository.savedItems += tofu
@@ -409,6 +459,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 追加するRecipeが無ければ何も読まず何も保存せずに追加したRecipeなしで返す() = runTest {
         recipeRepository.findFailure = RecipeRepositoryFailure.Unexpected(IllegalStateException("読まれないはず"))
 
@@ -419,6 +470,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 追加できないRecipeが1つでもあればその位置を返して何も保存しない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -430,6 +482,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 下書きのRecipeがあればその位置を返して何も保存しない() = runTest {
         val draft = mapoTofu.copy(id = RecipeId("recipe-draft"), status = RecipeStatus.DRAFT)
         recipeRepository.savedRecipes += listOf(mapoTofu, draft)
@@ -441,6 +494,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 選んだItemが見つからない材料があればその位置を返して何も保存しない() = runTest {
         recipeRepository.savedRecipes += listOf(mapoTofu, misoSoup)
         itemRepository.savedItems += tofu
@@ -457,6 +511,7 @@ class AddRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 表示名がなく分量がある材料があればその位置を返して何も保存しない() = runTest {
         recipeRepository.savedRecipes += listOf(mapoTofu, misoSoup)
 

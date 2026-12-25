@@ -4,6 +4,8 @@ import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.shopping.SessionItem
 import com.example.recipedeck.domain.shopping.SessionItemId
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.item.DuplicateCandidate
 import com.example.recipedeck.usecase.item.DuplicateCandidateFinderFailure
 import com.example.recipedeck.usecase.item.FakeDuplicateCandidateFinder
@@ -18,6 +20,7 @@ class FindSessionDuplicateCandidatesUseCaseTest {
     private val findSessionDuplicateCandidates = FindSessionDuplicateCandidatesUseCase(duplicateCandidateFinder)
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 前後の空白を除いた表示名で探しItemとSessionの品目の候補を返す() = runTest {
         val candidates = persistentListOf(
             DuplicateCandidate.OfItem(Item(ItemId("item-onion"), notBlankStringOrFail("たまねぎ"))),
@@ -34,6 +37,7 @@ class FindSessionDuplicateCandidatesUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 入力が空白だけなら探さずに何も返さない() = runTest {
         val result = findSessionDuplicateCandidates(" 　\n")
 
@@ -42,6 +46,7 @@ class FindSessionDuplicateCandidatesUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 探すのに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("候補を探せない")
         duplicateCandidateFinder.findFailure = DuplicateCandidateFinderFailure.Unexpected(cause)

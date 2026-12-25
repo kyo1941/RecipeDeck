@@ -4,6 +4,8 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeRepositoryFailure
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -32,6 +34,7 @@ class ObserveRecipeListUseCaseTest {
     )
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 登録されているRecipeを返す() = runTest {
         val gingerPork = recipe("recipe-1", "生姜焼き")
         val salad = recipe("recipe-2", "サラダ")
@@ -41,6 +44,7 @@ class ObserveRecipeListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Recipeの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         recipeRepository.findFailure = RecipeRepositoryFailure.Unexpected(cause)
@@ -50,6 +54,7 @@ class ObserveRecipeListUseCaseTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
+    @TestCase(Situation.NORMAL)
     fun Recipeが保存されると返し直す() = runTest {
         val results = mutableListOf<ObserveRecipeListResult>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { observeRecipeList().toList(results) }

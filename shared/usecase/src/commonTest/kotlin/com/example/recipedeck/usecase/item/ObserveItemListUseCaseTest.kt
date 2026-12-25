@@ -3,6 +3,8 @@ package com.example.recipedeck.usecase.item
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.flow.first
@@ -15,6 +17,7 @@ class ObserveItemListUseCaseTest {
     private val observeItemList = ObserveItemListUseCase(itemRepository)
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 登録されているItemを返す() = runTest {
         val onion = Item(ItemId("item-onion"), notBlankStringOrFail("玉ねぎ"))
         itemRepository.savedItems += onion
@@ -23,6 +26,7 @@ class ObserveItemListUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         itemRepository.findFailure = ItemRepositoryFailure.Unexpected(cause)

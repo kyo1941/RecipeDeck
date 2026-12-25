@@ -4,6 +4,8 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.multiplierOrFail
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.coroutines.test.runTest
@@ -31,6 +33,7 @@ class FinishShoppingUseCaseTest {
     ).session
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionを削除する() = runTest {
         shoppingSessionRepository.save(session)
 
@@ -39,12 +42,14 @@ class FinishShoppingUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 進行中のSessionがなければそのことを返す() = runTest {
         assertEquals(FinishShoppingResult.NoActiveSession, finishShopping())
         assertEquals(emptyList(), shoppingSessionRepository.deletedSessionIds)
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Sessionを読めなければ原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)
@@ -53,6 +58,7 @@ class FinishShoppingUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Sessionを削除できなければ原因を持った予期しない失敗を返す() = runTest {
         shoppingSessionRepository.save(session)
         val cause = IllegalStateException("保存先に書き込めない")

@@ -8,6 +8,8 @@ import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.multiplierOrFail
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.coroutines.test.runTest
@@ -50,6 +52,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     private fun ShoppingSession.itemIdOf(displayName: NotBlankString): SessionItemId = items.single { it.displayName == displayName }.id
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 購入済みにすると品目の除外していない内訳をすべて購入済みとして記録する() = runTest {
         val session = savedSession(ingredient(greenOnion)) {
             withAddedRecipe("炒飯", ingredient(greenOnion), ingredient(greenOnion, isExcluded = true))
@@ -63,6 +66,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 未購入にすると品目の内訳の購入済みの記録を外しほかの品目の記録は残す() = runTest {
         val session = savedSession(ingredient(greenOnion), ingredient(tofu))
         val (greenOnionSource, tofuSource) = session.recipes.single().ingredients.map { it.id }
@@ -75,6 +79,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 進行中のSessionが無ければ何も記録せずにそのことを返す() = runTest {
         val result = markShoppingListItemPurchased(SessionItemId("green-onion"), isPurchased = true)
 
@@ -83,6 +88,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 進行中のSessionに品目が無ければ何も記録せずにそのことを返す() = runTest {
         savedSession(ingredient(greenOnion))
 
@@ -93,6 +99,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 品目の内訳がすべて除外されていれば何も記録せずにそのことを返す() = runTest {
         val session = savedSession(ingredient(greenOnion, isExcluded = true))
 
@@ -103,6 +110,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 進行中のSessionの読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)
@@ -111,6 +119,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 購入の記録の読み込みに失敗したら何も記録せずに原因を持った予期しない失敗を返す() = runTest {
         val session = savedSession(ingredient(greenOnion))
         val cause = IllegalStateException("保存先から読み込めない")
@@ -123,6 +132,7 @@ class MarkShoppingListItemPurchasedUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 購入の記録の書き込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val session = savedSession(ingredient(greenOnion))
         val cause = IllegalStateException("保存先に書き込めない")

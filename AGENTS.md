@@ -39,6 +39,15 @@ Kotlin のコードと Gradle の設定の書式は ktlint で確かめる。崩
 ./gradlew ktlintCheck
 ```
 
+すべてのテストに場面が付いているかを確かめる。場面の決め方は [docs/coding-conventions.md](docs/coding-conventions.md#テスト) に沿う。
+
+- まだ場面を付けていないモジュールは、確認の対象から外している
+- 1つのテストが約束を2つ守っていることは、この確認では見分けられない。レビューで見る
+
+```sh
+node .github/scripts/test-cases.js check
+```
+
 iOS アプリのビルドは時間がかかるので、PR の前と、ビルドの設定（Gradle・Xcode のプロジェクト・モジュールの構成）を変えたときに流す。
 
 ```sh

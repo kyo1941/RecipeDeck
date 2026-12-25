@@ -14,6 +14,8 @@ import com.example.recipedeck.domain.shopping.AddedRecipe
 import com.example.recipedeck.domain.shopping.AddedRecipeIngredient
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.FakeTransactionRunner
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import com.example.recipedeck.usecase.recipe.FakeRecipeRepository
@@ -62,6 +64,7 @@ class MergeItemsUseCaseTest {
     ).session
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun まとめられるItemを使うすべてのRecipeを付け替えてからItemを消す() = runTest {
         recipeRepository.savedRecipes += listOf(recipe("recipe-1", misspelledOnion), recipe("recipe-2", misspelledOnion), recipe("recipe-3", tofu))
 
@@ -76,6 +79,7 @@ class MergeItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionは表示名を変えずにItemへのつながりだけを付け替える() = runTest {
         shoppingSessionRepository.savedSessions += sessionWith(misspelledOnion)
 
@@ -87,6 +91,7 @@ class MergeItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun まとめられるItemがSessionになければSessionを保存しない() = runTest {
         shoppingSessionRepository.savedSessions += sessionWith(tofu)
 
@@ -96,12 +101,14 @@ class MergeItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 同じItemどうしなら何も変えずにそのことを返す() = runTest {
         assertEquals(MergeItemsResult.SameItem, mergeItems(onion.id, onion.id))
         assertEquals(listOf(misspelledOnion, onion, tofu), itemRepository.savedItems)
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun どちらかのItemがもうなければ取り消してそのことを返す() = runTest {
         val missing = ItemId("item-missing")
 
@@ -112,6 +119,7 @@ class MergeItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Recipeの保存に失敗したら取り消して原因を返す() = runTest {
         val cause = IllegalStateException("保存先に書き込めない")
         recipeRepository.savedRecipes += recipe("recipe-1", misspelledOnion)
@@ -122,6 +130,7 @@ class MergeItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Sessionの保存に失敗したら取り消して原因を返す() = runTest {
         val cause = IllegalStateException("保存先に書き込めない")
         shoppingSessionRepository.savedSessions += sessionWith(misspelledOnion)
@@ -132,6 +141,7 @@ class MergeItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Itemの削除に失敗したら取り消して原因を返す() = runTest {
         val cause = IllegalStateException("保存先に書き込めない")
         itemRepository.deleteFailure = ItemRepositoryFailure.Unexpected(cause)
@@ -141,6 +151,7 @@ class MergeItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun トランザクションを始められなければ原因を返す() = runTest {
         val cause = IllegalStateException("データベースを開けない")
         transactionRunner.runFailure = TransactionRunnerFailure.Unexpected(cause)

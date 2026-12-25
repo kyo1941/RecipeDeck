@@ -18,6 +18,7 @@ kotlin {
             api(project(":shared:domain"))
         }
         commonTest.dependencies {
+            implementation(project(":shared:testing"))
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }

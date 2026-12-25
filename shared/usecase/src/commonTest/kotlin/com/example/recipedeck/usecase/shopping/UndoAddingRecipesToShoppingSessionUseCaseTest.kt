@@ -10,6 +10,8 @@ import com.example.recipedeck.domain.shopping.PurchaseRecordRepositoryFailure
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingSession
 import com.example.recipedeck.domain.shopping.ShoppingSessionRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.FakeTransactionRunner
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.coroutines.test.runTest
@@ -43,6 +45,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
         withAddedRecipes(listOf(AddedRecipe(RecipeId(recipeId), notBlankStringOrFail(name), assertNotNull(Multiplier.of(1)), ingredients.toList())))
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 空の一覧を渡したら何も読まず書かずに完了を返す() = runTest {
         shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(IllegalStateException())
 
@@ -52,6 +55,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 進行中のSessionがなければNoActiveSessionを返す() = runTest {
         assertEquals(
             UndoAddingRecipesToShoppingSessionResult.NoActiveSession,
@@ -61,6 +65,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 指定したRecipeが1つでもSessionになければ何も変えずSessionRecipeNoLongerExistsを返す() = runTest {
         val added = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         shoppingSessionRepository.save(added.session)
@@ -77,6 +82,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 残るRecipeがあるときは外したRecipeの購入記録を消し残りのSessionを保存する() = runTest {
         val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         val second = first.session.addRecipe("recipe-2", "炒飯", ingredient("長ネギ", greenOnionId), ingredient("卵"))
@@ -97,6 +103,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 全てのRecipeを外して空になったときはSessionごと削除する() = runTest {
         val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         val second = first.session.addRecipe("recipe-2", "炒飯", ingredient("卵"))
@@ -111,6 +118,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Sessionの読み込みに失敗したらロールバックしてUnexpectedを返す() = runTest {
         val cause = IllegalStateException("read failed")
         shoppingSessionRepository.findFailure = ShoppingSessionRepositoryFailure.Unexpected(cause)
@@ -122,6 +130,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 購入記録の削除に失敗したらロールバックしてUnexpectedを返す() = runTest {
         val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         val added = first.session.addRecipe("recipe-2", "炒飯", ingredient("卵"))
@@ -137,6 +146,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Sessionの保存に失敗したらロールバックしてUnexpectedを返す() = runTest {
         val first = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         val second = first.session.addRecipe("recipe-2", "炒飯", ingredient("卵"))
@@ -151,6 +161,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun Sessionの削除に失敗したらロールバックしてUnexpectedを返す() = runTest {
         val added = sessionWithRecipe("recipe-1", "麻婆豆腐", ingredient("長ネギ", greenOnionId))
         shoppingSessionRepository.save(added.session)
@@ -164,6 +175,7 @@ class UndoAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun トランザクションの実行に失敗したらUnexpectedを返す() = runTest {
         val cause = IllegalStateException("tx failed")
         transactionRunner.runFailure = TransactionRunnerFailure.Unexpected(cause)

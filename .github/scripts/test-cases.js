@@ -6,6 +6,13 @@ const path = require('node:path');
 const TEST_ANNOTATION_PATTERN = /^[ \t]*@(?:\w+\.)*Test\b/;
 const TEST_FUNCTION_PATTERN = /^[ \t]*(?:@\S+[ \t]+)*(?:\w+[ \t]+)*fun[ \t]+(?:`([^`]+)`|([^\s(`]+))[ \t]*\(/;
 const TOP_LEVEL_CLASS_PATTERN = /^(?:\w+ )*class (\w+)/;
+const SITUATION_PATTERN = /@TestCase\([^)]*\bSituation\.(\w+)/;
+const SITUATION_LABELS = new Map([
+  ['NORMAL', '正常'],
+  ['REJECTED', '拒否'],
+  ['UNEXPECTED_FAILURE', '予期しない失敗'],
+]);
+const MODULES_WITHOUT_SITUATIONS = new Set([':shared:data', ':shared:domain', ':shared:ui']);
 const SKIPPED_DIRECTORIES = new Set(['build', 'node_modules']);
 
 function extractTestCases(source, filePath) {
@@ -22,15 +29,29 @@ function extractTestCases(source, filePath) {
       return;
     }
 
+    const isBetweenDeclarations = (lineIndex) => /^\s*$|[{}]\s*$/.test(lines[lineIndex] ?? '');
+    const isFunction = (lineIndex) => /\bfun\b/.test(lines[lineIndex] ?? '');
+    let firstAnnotationIndex = index;
+    while (!isBetweenDeclarations(firstAnnotationIndex - 1) && !isFunction(firstAnnotationIndex - 1)) {
+      firstAnnotationIndex -= 1;
+    }
     let functionIndex = index;
-    while (/^[ \t]*@/.test(lines[functionIndex] ?? '') && !/\bfun\b/.test(lines[functionIndex])) {
+    while (!isFunction(functionIndex) && !isBetweenDeclarations(functionIndex)) {
       functionIndex += 1;
     }
     const functionMatch = (lines[functionIndex] ?? '').match(TEST_FUNCTION_PATTERN);
     if (!functionMatch || !className) {
       throw new Error(`${filePath}:${index + 1} の @Test から、テスト名かクラス名を読み取れません`);
     }
-    testCases.push({ className, name: functionMatch[1] ?? functionMatch[2] });
+    const annotations = lines
+      .slice(firstAnnotationIndex, functionIndex + 1)
+      .join('\n')
+      .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    const situation = annotations.match(SITUATION_PATTERN)?.[1] ?? null;
+    if (situation && !SITUATION_LABELS.has(situation)) {
+      throw new Error(`${filePath}:${index + 1} の場面 ${situation} の表示名が決まっていません`);
+    }
+    testCases.push({ className, name: functionMatch[1] ?? functionMatch[2], situation });
   });
 
   return testCases;
@@ -75,6 +96,10 @@ function groupBy(items, toKey) {
   return groups;
 }
 
+function findTestCasesMissingSituation(testCases, exemptModules = MODULES_WITHOUT_SITUATIONS) {
+  return testCases.filter(({ module, situation }) => !situation && !exemptModules.has(module));
+}
+
 function formatTestName(name) {
   return /^[\p{L}\p{N}_]+$/u.test(name) ? name : `\`${name}\``;
 }
@@ -84,10 +109,11 @@ function formatTestCaseList(testCases) {
     [...groupBy(testCases, ({ name }) => name)]
       .map(([name, sameNamed]) => [name, new Set(sameNamed.map(({ className }) => className))]),
   );
-  const formatTestCase = ({ className, name }) => {
+  const formatTestCase = ({ className, name, situation }) => {
     const otherClassNames = [...classNamesByTestName.get(name)].filter((other) => other !== className);
     const sameNameNote = otherClassNames.length > 0 ? `（同じ名前: ${otherClassNames.join('、')}）` : '';
-    return `- ${formatTestName(name)}${sameNameNote}`;
+    const situationLabel = situation ? `${SITUATION_LABELS.get(situation)}：` : '';
+    return `- ${situationLabel}${formatTestName(name)}${sameNameNote}`;
   };
 
   const lines = [`# テストケースの一覧（${testCases.length}件）`];
@@ -120,8 +146,15 @@ function formatTestCaseChanges({ added, removed }) {
       return [];
     }
     const lines = ['', `### ${heading}`];
-    for (const [className, inClass] of groupBy(testCases, (testCase) => `${testCase.module} ${testCase.className}`)) {
-      lines.push(...formatToggle(className, inClass.map(({ name }) => `- ${formatTestName(name)}`)));
+    const bySituation = groupBy(testCases, ({ situation }) => situation);
+    for (const situation of [...SITUATION_LABELS.keys(), null]) {
+      const inSituation = bySituation.get(situation) ?? [];
+      if (inSituation.length > 0) {
+        lines.push(...formatToggle(
+          SITUATION_LABELS.get(situation) ?? '場面なし',
+          inSituation.map(({ className, name }) => `- ${formatTestName(name)}（${className}）`),
+        ));
+      }
     }
     return lines;
   };
@@ -137,11 +170,21 @@ function formatTestCaseChanges({ added, removed }) {
 module.exports = {
   extractTestCases,
   findTestCaseChanges,
+  findTestCasesMissingSituation,
   formatTestCaseChanges,
   formatTestCaseList,
   readTestCases,
 };
 
 if (require.main === module) {
-  process.stdout.write(formatTestCaseList(readTestCases(process.cwd())));
+  const testCases = readTestCases(process.cwd());
+  if (process.argv[2] === 'check') {
+    const missing = findTestCasesMissingSituation(testCases);
+    missing.forEach(({ module, className, name }) => {
+      console.error(`${module} ${className} の「${name}」に、場面（@TestCase）がありません`);
+    });
+    process.exitCode = missing.length > 0 ? 1 : 0;
+  } else {
+    process.stdout.write(formatTestCaseList(testCases));
+  }
 }

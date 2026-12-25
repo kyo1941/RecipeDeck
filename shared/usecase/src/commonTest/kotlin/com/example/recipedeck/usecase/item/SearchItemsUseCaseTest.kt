@@ -3,6 +3,8 @@ package com.example.recipedeck.usecase.item
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.item.ItemRepositoryFailure
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.notBlankStringOrFail
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.test.runTest
@@ -18,6 +20,7 @@ class SearchItemsUseCaseTest {
     private val tofu = Item(ItemId("item-3"), notBlankStringOrFail("豆腐"))
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 表示名に入力した文字を含むItemを返す() = runTest {
         itemRepository.savedItems += listOf(groundMeat, porkBelly, tofu)
 
@@ -27,6 +30,7 @@ class SearchItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 入力した文字の前後の空白を除いて探す() = runTest {
         itemRepository.savedItems += listOf(groundMeat, tofu)
 
@@ -36,6 +40,7 @@ class SearchItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 入力が空白だけなら何も返さない() = runTest {
         itemRepository.savedItems += listOf(groundMeat, tofu)
 
@@ -45,6 +50,7 @@ class SearchItemsUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 読み込みに失敗したら原因を持った予期しない失敗を返す() = runTest {
         val cause = IllegalStateException("保存先から読み込めない")
         itemRepository.findFailure = ItemRepositoryFailure.Unexpected(cause)

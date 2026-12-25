@@ -8,6 +8,8 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.testing.Situation
+import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.ingredient.IngredientInput
 import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.item.FakeItemRepository
@@ -56,6 +58,7 @@ class PlanAddingRecipesToShoppingSessionUseCaseTest {
     )
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionが無ければ新しいSessionに足した結果を返し保存はしない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -69,6 +72,7 @@ class PlanAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
     fun 進行中のSessionがあればそこに足した結果を返し保存はしない() = runTest {
         recipeRepository.savedRecipes += mapoTofu
         itemRepository.savedItems += tofu
@@ -84,6 +88,7 @@ class PlanAddingRecipesToShoppingSessionUseCaseTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
     fun 追加できないRecipeがあればその位置を返す() = runTest {
         val result = planAddingRecipesToShoppingSession(listOf(addition()))
 
