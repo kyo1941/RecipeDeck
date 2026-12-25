@@ -192,8 +192,8 @@ class SessionRecipeEditorUiStateTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
-    fun 保存に失敗した後は保存の前に探した候補をまた出す() {
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 保存に失敗したら保存の前に探した候補をまた出す() {
         val saving = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ").saving()
 
         assertNotNull(saving.saveFailed().shownFoundItems)
