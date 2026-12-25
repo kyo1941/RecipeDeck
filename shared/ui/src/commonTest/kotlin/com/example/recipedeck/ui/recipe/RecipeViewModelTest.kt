@@ -277,7 +277,7 @@ class RecipeViewModelTest {
     }
 
     @Test
-    fun 削除は確かめてから行いやめれば何も消さない() = runTest {
+    fun 確かめる前に削除しようとしても何も消さない() = runTest {
         var deletions = 0
         val viewModel = recipeViewModel(
             observeRecipe = { flowOf(found()) },
@@ -289,22 +289,36 @@ class RecipeViewModelTest {
         subscribe(viewModel)
 
         viewModel.confirmDeletion()
-        assertEquals(RecipeDeletionStatus.NOT_REQUESTED, viewModel.deletionStatus())
 
+        assertEquals(0, deletions)
+        assertEquals(RecipeDeletionStatus.NOT_REQUESTED, viewModel.deletionStatus())
+    }
+
+    @Test
+    fun 確かめている途中でやめたら何も消さない() = runTest {
+        var deletions = 0
+        val viewModel = recipeViewModel(
+            observeRecipe = { flowOf(found()) },
+            deleteRecipe = {
+                deletions++
+                DeleteRecipeResult.Deleted
+            },
+        )
+        subscribe(viewModel)
         viewModel.requestDeletion()
         assertEquals(RecipeDeletionStatus.CONFIRMING, viewModel.deletionStatus())
 
         viewModel.cancelDeletion()
-        assertEquals(RecipeDeletionStatus.NOT_REQUESTED, viewModel.deletionStatus())
+
         assertEquals(0, deletions)
+        assertEquals(RecipeDeletionStatus.NOT_REQUESTED, viewModel.deletionStatus())
     }
 
     @Test
-    fun 削除を始めたRecipeがなくなったら結果を待たずに閉じる() = runTest {
-        val results = MutableStateFlow<ObserveRecipeResult>(found())
+    fun 削除の途中でもう一度削除しようとしても二重に削除しない() = runTest {
         var deletions = 0
         val viewModel = recipeViewModel(
-            observeRecipe = { results },
+            observeRecipe = { flowOf(found()) },
             deleteRecipe = {
                 deletions++
                 awaitCancellation()
@@ -313,10 +327,21 @@ class RecipeViewModelTest {
         subscribe(viewModel)
         viewModel.requestDeletion()
         viewModel.confirmDeletion()
+
         viewModel.requestDeletion()
         viewModel.confirmDeletion()
-        assertEquals(RecipeDeletionStatus.DELETING, viewModel.deletionStatus())
+
         assertEquals(1, deletions)
+        assertEquals(RecipeDeletionStatus.DELETING, viewModel.deletionStatus())
+    }
+
+    @Test
+    fun 削除を始めたRecipeがなくなったら結果を待たずに閉じる() = runTest {
+        val results = MutableStateFlow<ObserveRecipeResult>(found())
+        val viewModel = recipeViewModel(observeRecipe = { results }, deleteRecipe = { awaitCancellation() })
+        subscribe(viewModel)
+        viewModel.requestDeletion()
+        viewModel.confirmDeletion()
 
         results.value = ObserveRecipeResult.RecipeNoLongerExists
 
