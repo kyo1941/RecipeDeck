@@ -45,6 +45,20 @@ describe('extractTestCases', () => {
     ]);
   });
 
+  it('reads a function on the same line and a qualified annotation', () => {
+    const source = [
+      'class RecipeTest {',
+      '    @Test fun 一つ目() {}',
+      '    fun helper() {}',
+      '',
+      '    @kotlin.test.Test',
+      '    fun 二つ目() {}',
+      '}',
+    ].join('\n');
+
+    assert.deepEqual(extractTestCases(source, 'RecipeTest.kt').map(({ name }) => name), ['一つ目', '二つ目']);
+  });
+
   it('attributes tests to the top-level class, not to a nested one', () => {
     const source = [
       'class FirstTest {',

@@ -3,8 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const TEST_ANNOTATION_PATTERN = /^[ \t]*@Test\b/;
-const TEST_FUNCTION_PATTERN = /^[ \t]*(?:\w+[ \t]+)*fun[ \t]+(?:`([^`]+)`|([^\s(`]+))[ \t]*\(/;
+const TEST_ANNOTATION_PATTERN = /^[ \t]*@(?:\w+\.)*Test\b/;
+const TEST_FUNCTION_PATTERN = /^[ \t]*(?:@\S+[ \t]+)*(?:\w+[ \t]+)*fun[ \t]+(?:`([^`]+)`|([^\s(`]+))[ \t]*\(/;
 const TOP_LEVEL_CLASS_PATTERN = /^(?:\w+ )*class (\w+)/;
 const SKIPPED_DIRECTORIES = new Set(['build', 'node_modules']);
 
@@ -22,8 +22,8 @@ function extractTestCases(source, filePath) {
       return;
     }
 
-    let functionIndex = index + 1;
-    while (/^[ \t]*@/.test(lines[functionIndex] ?? '')) {
+    let functionIndex = index;
+    while (/^[ \t]*@/.test(lines[functionIndex] ?? '') && !TEST_FUNCTION_PATTERN.test(lines[functionIndex])) {
       functionIndex += 1;
     }
     const functionMatch = (lines[functionIndex] ?? '').match(TEST_FUNCTION_PATTERN);
