@@ -23,6 +23,8 @@ jobs:
           node-version: 24
       - name: Test the scripts
         run: node --test .github/scripts/*.test.js
+      - name: Check that every test case has a situation
+        run: node .github/scripts/test-cases.js check
       - name: List the test cases
         run: node .github/scripts/test-cases.js >> "$GITHUB_STEP_SUMMARY"
 

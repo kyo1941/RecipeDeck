@@ -9,6 +9,7 @@ const path = require('node:path');
 const {
   extractTestCases,
   findTestCaseChanges,
+  findTestCasesMissingSituation,
   formatTestCaseChanges,
   formatTestCaseList,
   readTestCases,
@@ -31,9 +32,37 @@ describe('extractTestCases', () => {
     ].join('\n');
 
     assert.deepEqual(extractTestCases(source, 'RecipeTest.kt'), [
-      { className: 'RecipeTest', name: '名前を変える' },
-      { className: 'RecipeTest', name: '保存する' },
+      { className: 'RecipeTest', name: '名前を変える', situation: null },
+      { className: 'RecipeTest', name: '保存する', situation: null },
     ]);
+  });
+
+  it('reads the situation from the annotations around @Test', () => {
+    const source = [
+      'class RecipeTest {',
+      '    @Test',
+      '    @TestCase(Situation.REJECTED)',
+      '    fun 保存しない() {}',
+      '',
+      '    @TestCase(situation = Situation.NORMAL)',
+      '    @Test',
+      '    fun 保存する() {}',
+      '',
+      '    @Test',
+      '    fun 場面を付けていない() {}',
+      '}',
+    ].join('\n');
+
+    assert.deepEqual(
+      extractTestCases(source, 'RecipeTest.kt').map(({ situation }) => situation),
+      ['REJECTED', 'NORMAL', null],
+    );
+  });
+
+  it('fails on a situation it has no label for', () => {
+    const source = ['class RecipeTest {', '    @Test', '    @TestCase(Situation.UNKNOWN)', '    fun 確かめる() {}', '}'].join('\n');
+
+    assert.throws(() => extractTestCases(source, 'RecipeTest.kt'), /UNKNOWN/);
   });
 
   it('reads names in backticks and functions with other annotations or modifiers', () => {
@@ -47,7 +76,7 @@ describe('extractTestCases', () => {
     ].join('\n');
 
     assert.deepEqual(extractTestCases(source, 'RecipeTest.kt'), [
-      { className: 'RecipeTest', name: 'a name with spaces' },
+      { className: 'RecipeTest', name: 'a name with spaces', situation: null },
     ]);
   });
 
@@ -81,8 +110,8 @@ describe('extractTestCases', () => {
     ].join('\n');
 
     assert.deepEqual(extractTestCases(source, 'Tests.kt'), [
-      { className: 'FirstTest', name: '一つ目' },
-      { className: 'SecondTest', name: '二つ目' },
+      { className: 'FirstTest', name: '一つ目', situation: null },
+      { className: 'SecondTest', name: '二つ目', situation: null },
     ]);
   });
 
@@ -128,9 +157,9 @@ describe('readTestCases', () => {
     write('shared/domain/build/src/commonTest/kotlin/Generated.kt', 'Generated');
 
     assert.deepEqual(readTestCases(root), [
-      { module: ':androidApp', className: 'AppTest', name: '確かめる' },
-      { module: ':shared:data', className: 'DeviceTest', name: '確かめる' },
-      { module: ':shared:domain', className: 'DomainTest', name: '確かめる' },
+      { module: ':androidApp', className: 'AppTest', name: '確かめる', situation: null },
+      { module: ':shared:data', className: 'DeviceTest', name: '確かめる', situation: null },
+      { module: ':shared:domain', className: 'DomainTest', name: '確かめる', situation: null },
     ]);
   });
 });
@@ -138,7 +167,7 @@ describe('readTestCases', () => {
 describe('formatTestCaseList', () => {
   it('groups by module and class and points at tests of the same name in other classes', () => {
     const list = formatTestCaseList([
-      { module: ':shared:domain', className: 'RecipeTest', name: '名前を変える' },
+      { module: ':shared:domain', className: 'RecipeTest', name: '名前を変える', situation: 'NORMAL' },
       { module: ':shared:ui', className: 'RecipeFormTest', name: '戻せる' },
       { module: ':shared:ui', className: 'RecipeViewModelTest', name: '戻せる' },
       { module: ':shared:ui', className: 'RecipeViewModelTest', name: 'a name with @mention' },
@@ -151,7 +180,7 @@ describe('formatTestCaseList', () => {
       '',
       '### RecipeTest（1件）',
       '',
-      '- 名前を変える',
+      '- 正常：名前を変える',
       '',
       '## :shared:ui（3件）',
       '',
@@ -188,33 +217,54 @@ describe('findTestCaseChanges', () => {
 });
 
 describe('formatTestCaseChanges', () => {
-  it('folds the changes by class and leaves out an empty section', () => {
+  it('folds the changes by situation and leaves out what is empty', () => {
     const added = [
-      { module: ':shared:domain', className: 'RecipeTest', name: '名前を変える' },
-      { module: ':shared:domain', className: 'RecipeTest', name: '保存する' },
-      { module: ':shared:ui', className: 'RecipeFormTest', name: '戻せる' },
+      { module: ':shared:domain', className: 'RecipeTest', name: '作れない', situation: 'REJECTED' },
+      { module: ':shared:domain', className: 'RecipeTest', name: '保存する', situation: 'NORMAL' },
+      { module: ':shared:ui', className: 'RecipeFormTest', name: '戻せる', situation: 'NORMAL' },
+      { module: ':androidApp', className: 'AppTest', name: '開く', situation: null },
     ];
 
     assert.equal(formatTestCaseChanges({ added, removed: [] }), [
-      '## テストケース：3件追加、0件削除',
+      '## テストケース：4件追加、0件削除',
       '',
       '### 追加',
       '',
       '<details>',
-      '<summary>:shared:domain RecipeTest（2件）</summary>',
+      '<summary>正常（2件）</summary>',
       '',
-      '- 名前を変える',
-      '- 保存する',
+      '- 保存する（RecipeTest）',
+      '- 戻せる（RecipeFormTest）',
       '',
       '</details>',
       '',
       '<details>',
-      '<summary>:shared:ui RecipeFormTest（1件）</summary>',
+      '<summary>拒否（1件）</summary>',
       '',
-      '- 戻せる',
+      '- 作れない（RecipeTest）',
+      '',
+      '</details>',
+      '',
+      '<details>',
+      '<summary>場面なし（1件）</summary>',
+      '',
+      '- 開く（AppTest）',
       '',
       '</details>',
       '',
     ].join('\n'));
+  });
+});
+
+describe('findTestCasesMissingSituation', () => {
+  it('returns the tests without a situation, except in the exempt modules', () => {
+    const annotated = { module: ':shared:usecase', className: 'SaveTest', name: '保存する', situation: 'NORMAL' };
+    const missing = { module: ':shared:usecase', className: 'SaveTest', name: '付け忘れた', situation: null };
+    const exempt = { module: ':shared:ui', className: 'ScreenTest', name: 'まだ付けていない', situation: null };
+
+    assert.deepEqual(
+      findTestCasesMissingSituation([annotated, missing, exempt], new Set([':shared:ui'])),
+      [missing],
+    );
   });
 });
