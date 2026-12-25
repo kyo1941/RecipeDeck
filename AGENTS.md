@@ -12,8 +12,8 @@ PR を作るときは、[docs/pull-requests.md](docs/pull-requests.md) の目安
 
 ## 作業場所と片付け
 
-- 作業は毎回、worktree `../RecipeDeck-issue-<番号>` で行い、`local.properties` をコピーする
-- マージ後は、マージ先のブランチ（通常は `main`）を追従させ、worktree とブランチを撤去する
+- 作業は毎回、worktree `../RecipeDeck-issue-<番号>-<作業の内容>` で行い、`local.properties` をコピーする
+- マージ後は、マージ先のブランチ（通常は `main`）を追従させ、使い終わった worktree とブランチを撤去する
 
 ## 名前を変えるとき
 
