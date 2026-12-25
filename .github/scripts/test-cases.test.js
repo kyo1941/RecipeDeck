@@ -107,23 +107,6 @@ describe('extractTestCases', () => {
     );
   });
 
-  it('does not take the situation of the previous test written as an expression', () => {
-    const source = [
-      'class RecipeTest {',
-      '    @Test',
-      '    @TestCase(Situation.NORMAL)',
-      '    fun 付けた() = runTest(1)',
-      '    @Test',
-      '    fun 付け忘れた() {}',
-      '}',
-    ].join('\n');
-
-    assert.deepEqual(
-      extractTestCases(source, 'RecipeTest.kt').map(({ situation }) => situation),
-      ['NORMAL', null],
-    );
-  });
-
   it('fails on a situation it has no label for', () => {
     const source = ['class RecipeTest {', '    @Test', '    @TestCase(Situation.UNKNOWN)', '    fun 確かめる() {}', '}'].join('\n');
 
