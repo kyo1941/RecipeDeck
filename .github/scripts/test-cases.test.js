@@ -98,6 +98,12 @@ describe('extractTestCases', () => {
 
     assert.throws(() => extractTestCases(source, 'RecipeTest.kt'), /RecipeTest\.kt:2/);
   });
+
+  it('fails on a test it cannot read instead of reading the next function', () => {
+    const source = ['class RecipeTest {', '    @Test @Suppress("A", "B") fun 確かめる() {}', '    fun helper() {}', '}'].join('\n');
+
+    assert.throws(() => extractTestCases(source, 'RecipeTest.kt'), /RecipeTest\.kt:2/);
+  });
 });
 
 describe('readTestCases', () => {

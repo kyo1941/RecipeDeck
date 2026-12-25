@@ -23,7 +23,7 @@ function extractTestCases(source, filePath) {
     }
 
     let functionIndex = index;
-    while (/^[ \t]*@/.test(lines[functionIndex] ?? '') && !TEST_FUNCTION_PATTERN.test(lines[functionIndex])) {
+    while (/^[ \t]*@/.test(lines[functionIndex] ?? '') && !/\bfun\b/.test(lines[functionIndex])) {
       functionIndex += 1;
     }
     const functionMatch = (lines[functionIndex] ?? '').match(TEST_FUNCTION_PATTERN);
