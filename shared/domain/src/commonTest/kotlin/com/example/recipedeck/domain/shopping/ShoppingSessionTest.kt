@@ -176,12 +176,19 @@ class ShoppingSessionTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 同じRecipeを2回足すと別々のSession内のRecipeになり同じ品目のSessionItemを使い回す() {
+    fun 同じRecipeを2回足すと別々のSession内のRecipeになる() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId)).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+
+        assertEquals(2, session.recipes.size)
+        assertNotEquals(session.recipes[0].id, session.recipes[1].id)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 同じRecipeを2回足しても同じ品目のSessionItemを使い回す() {
         val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId)).withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
 
         val item = session.items.single()
-        assertEquals(2, session.recipes.size)
-        assertNotEquals(session.recipes[0].id, session.recipes[1].id)
         assertEquals(listOf(item.id, item.id), session.recipes.map { it.ingredients.single().sessionItemId })
     }
 
