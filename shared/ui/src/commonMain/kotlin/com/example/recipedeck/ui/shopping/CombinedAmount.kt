@@ -14,12 +14,12 @@ data class CombinedAmount private constructor(
     companion object {
         fun of(sourcesToBuy: List<ShoppingListItemSource>): CombinedAmount {
             val amounts = sourcesToBuy.map { it.amount }
-            val addableAmounts = mutableListOf<List<Amount>>()
+            val addableAmountGroups = mutableListOf<List<Amount>>()
             amounts.filterNotNull().forEach { amount ->
-                val index = addableAmounts.indexOfFirst { (it + amount).sumOrNull() != null }
-                if (index == -1) addableAmounts += listOf(amount) else addableAmounts[index] += amount
+                val index = addableAmountGroups.indexOfFirst { (it + amount).sumOrNull() != null }
+                if (index == -1) addableAmountGroups += listOf(amount) else addableAmountGroups[index] += amount
             }
-            val combined = addableAmounts.mapNotNull { it.sumOrNull() }
+            val combined = addableAmountGroups.mapNotNull { it.sumOrNull() }
             return CombinedAmount(combined.toImmutableList(), hasUnspecifiedAmount = amounts.any { it == null })
         }
     }
