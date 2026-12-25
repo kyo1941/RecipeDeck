@@ -353,7 +353,7 @@ class AddRecipeToShoppingSessionViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 再試行するとRecipeを読み直す() = runTest {
         var results = listOf<GetRecipeResult>(GetRecipeResult.Unexpected(IllegalStateException("broken")), mapoTofu)
         val viewModel = viewModel(getRecipe = { results.first().also { results = results.drop(1) } })

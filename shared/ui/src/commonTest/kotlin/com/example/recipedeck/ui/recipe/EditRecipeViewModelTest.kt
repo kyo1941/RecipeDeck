@@ -198,7 +198,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 再試行するとRecipeを読み直す() = runTest {
         var calls = 0
         val viewModel = viewModel(
@@ -281,7 +281,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun Itemを選んであった材料の名前を打ち直しても候補から元のItemに戻せる() = runTest {
         val viewModel = viewModel(searchItems = { SearchItemsResult.Found(persistentListOf(pork)) })
         viewModel.changeIngredientName(viewModel.firstKey, "豚")
@@ -317,7 +317,7 @@ class EditRecipeViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 分数で入力した整数の材料はメモだけ直して保存しても分数のまま() = runTest {
         val twoWhole = Amount(quantity(2), QuantityNotation.FRACTION, AmountUnit.PIECE)
         val found = gingerPork.copy(

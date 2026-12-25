@@ -39,9 +39,11 @@ Kotlin のコードと Gradle の設定の書式は ktlint で確かめる。崩
 ./gradlew ktlintCheck
 ```
 
-すべてのテストに場面が付いているかを確かめる。場面の決め方は [docs/coding-conventions.md](docs/coding-conventions.md#テスト) に沿う。
+すべてのテストに場面が付いていて、操作と確認が1回ずつになっているかを確かめる。場面の決め方と、続けて確かめてよいテストは [docs/coding-conventions.md](docs/coding-conventions.md#テスト) に沿う。
 
-- 1つのテストが約束を2つ守っていることは、この確認では見分けられない。レビューで見る
+- 次のものは、この確認では見分けられない。レビューで見る
+  - 1つの操作で約束を2つ確かめていること
+  - `val` の右辺や、入れ子のブロックの中で、操作や確認をしていること
 
 ```sh
 node .github/scripts/test-cases.js check

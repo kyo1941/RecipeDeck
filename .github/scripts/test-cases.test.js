@@ -7,13 +7,17 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
-  extractTestCases,
+  extractTestCases: extractAllTestCases,
   findTestCaseChanges,
-  findTestCasesMissingSituation,
+  findTestCaseProblems,
   formatTestCaseChanges,
   formatTestCaseList,
-  readTestCases,
+  readTestCases: readAllTestCases,
 } = require('./test-cases');
+
+const withoutConfirmations = ({ confirmsStepByStep, repeatsConfirmation, ...testCase }) => testCase;
+const extractTestCases = (...args) => extractAllTestCases(...args).map(withoutConfirmations);
+const readTestCases = (...args) => readAllTestCases(...args).map(withoutConfirmations);
 
 describe('extractTestCases', () => {
   it('reads the class name and the test name', () => {
@@ -100,23 +104,6 @@ describe('extractTestCases', () => {
     assert.deepEqual(
       extractTestCases(source, 'RecipeTest.kt').map(({ situation }) => situation),
       ['NORMAL', null, null],
-    );
-  });
-
-  it('does not take the situation of the previous test written as an expression', () => {
-    const source = [
-      'class RecipeTest {',
-      '    @Test',
-      '    @TestCase(Situation.NORMAL)',
-      '    fun 付けた() = runTest(1)',
-      '    @Test',
-      '    fun 付け忘れた() {}',
-      '}',
-    ].join('\n');
-
-    assert.deepEqual(
-      extractTestCases(source, 'RecipeTest.kt').map(({ situation }) => situation),
-      ['NORMAL', null],
     );
   });
 
@@ -228,7 +215,7 @@ describe('readTestCases', () => {
 describe('formatTestCaseList', () => {
   it('groups by module and class and points at tests of the same name in other classes', () => {
     const list = formatTestCaseList([
-      { module: ':shared:domain', className: 'RecipeTest', name: '名前を変える', situation: 'NORMAL' },
+      { module: ':shared:domain', className: 'RecipeTest', name: '名前を変える', situation: 'NORMAL', confirmsStepByStep: true },
       { module: ':shared:ui', className: 'RecipeFormTest', name: '戻せる' },
       { module: ':shared:ui', className: 'RecipeViewModelTest', name: '戻せる' },
       { module: ':shared:ui', className: 'RecipeViewModelTest', name: 'a name with @mention' },
@@ -241,7 +228,7 @@ describe('formatTestCaseList', () => {
       '',
       '### RecipeTest（1件）',
       '',
-      '- 正常：名前を変える',
+      '- 正常：名前を変える（続けて確かめる）',
       '',
       '## :shared:ui（3件）',
       '',
@@ -263,8 +250,8 @@ describe('findTestCaseChanges', () => {
   const saving = { module: ':shared:domain', className: 'RecipeTest', name: '保存する' };
 
   it('returns only the tests that exist on one side', () => {
-    assert.deepEqual(findTestCaseChanges([renaming], [saving]), { added: [saving], removed: [renaming] });
-    assert.deepEqual(findTestCaseChanges([renaming, saving], [saving, renaming]), { added: [], removed: [] });
+    assert.deepEqual(findTestCaseChanges([renaming], [saving]), { added: [saving], removed: [renaming], reclassified: [] });
+    assert.deepEqual(findTestCaseChanges([renaming, saving], [saving, renaming]), { added: [], removed: [], reclassified: [] });
   });
 
   it('tells apart tests of the same name in different classes', () => {
@@ -272,22 +259,37 @@ describe('findTestCaseChanges', () => {
 
     assert.deepEqual(
       findTestCaseChanges([saving], [saving, savingInAnotherClass]),
-      { added: [savingInAnotherClass], removed: [] },
+      { added: [savingInAnotherClass], removed: [], reclassified: [] },
     );
+  });
+
+  it('returns the tests whose situation or declaration changed', () => {
+    const normal = { ...saving, situation: 'NORMAL', confirmsStepByStep: false };
+    const reclassifiedAs = (changes) => findTestCaseChanges([normal], [{ ...normal, ...changes }]).reclassified;
+
+    assert.deepEqual(reclassifiedAs({}), []);
+    assert.deepEqual(reclassifiedAs({ situation: 'REJECTED' }), [{ ...normal, situation: 'REJECTED', previous: normal }]);
+    assert.deepEqual(reclassifiedAs({ confirmsStepByStep: true }), [{ ...normal, confirmsStepByStep: true, previous: normal }]);
+  });
+
+  it('does not report a situation given to a test that had none', () => {
+    const unclassified = { ...saving, situation: null, confirmsStepByStep: false };
+
+    assert.deepEqual(findTestCaseChanges([unclassified], [{ ...unclassified, situation: 'NORMAL' }]).reclassified, []);
   });
 });
 
 describe('formatTestCaseChanges', () => {
   it('folds the changes by situation and leaves out what is empty', () => {
     const added = [
-      { module: ':shared:domain', className: 'RecipeTest', name: '作れない', situation: 'REJECTED' },
+      { module: ':shared:domain', className: 'RecipeTest', name: '作れない', situation: 'REJECTED', confirmsStepByStep: true },
       { module: ':shared:domain', className: 'RecipeTest', name: '保存する', situation: 'NORMAL' },
       { module: ':shared:ui', className: 'RecipeFormTest', name: '戻せる', situation: 'NORMAL' },
       { module: ':androidApp', className: 'AppTest', name: '開く', situation: null },
     ];
 
-    assert.equal(formatTestCaseChanges({ added, removed: [] }), [
-      '## テストケース：4件追加、0件削除',
+    assert.equal(formatTestCaseChanges({ added, removed: [], reclassified: [] }), [
+      '## テストケース：4件追加、0件削除、0件の付け方を変更',
       '',
       '### 追加',
       '',
@@ -302,7 +304,7 @@ describe('formatTestCaseChanges', () => {
       '<details>',
       '<summary>拒否（1件）</summary>',
       '',
-      '- 作れない（RecipeTest）',
+      '- 作れない（RecipeTest、続けて確かめる）',
       '',
       '</details>',
       '',
@@ -317,11 +319,107 @@ describe('formatTestCaseChanges', () => {
   });
 });
 
-describe('findTestCasesMissingSituation', () => {
-  it('returns the tests without a situation', () => {
-    const annotated = { module: ':shared:usecase', className: 'SaveTest', name: '保存する', situation: 'NORMAL' };
-    const missing = { module: ':shared:usecase', className: 'SaveTest', name: '付け忘れた', situation: null };
+describe('repeated confirmations', () => {
+  function repeatsConfirmation(...body) {
+    const source = ['class RecipeTest {', '    @Test', '    fun 確かめる() = runTest {', ...body.map((line) => `        ${line}`), '    }', '}'];
+    return extractAllTestCases(source.join('\n'), 'RecipeTest.kt')[0].repeatsConfirmation;
+  }
 
-    assert.deepEqual(findTestCasesMissingSituation([annotated, missing]), [missing]);
+  it('finds an action between confirmations', () => {
+    assert.equal(repeatsConfirmation('viewModel.save()', 'assertEquals(1, calls)', 'viewModel.close()', 'assertTrue(closed)'), true);
+    assert.equal(repeatsConfirmation('assertIs<Loading>(state)', 'results.value = found', 'assertIs<Shown>(state)'), true);
+  });
+
+  it('allows one action followed by several confirmations', () => {
+    assert.equal(repeatsConfirmation('viewModel.save()', 'assertEquals(1, calls)', 'assertTrue(closed)'), false);
+    assert.equal(repeatsConfirmation('viewModel.save()', 'assertEquals(1, calls)', 'val saved = store.saved', 'assertEquals("豆腐", saved.name)'), false);
+  });
+
+  it('does not take the lines of a multi-line statement as actions', () => {
+    assert.equal(
+      repeatsConfirmation('viewModel.save()', 'assertEquals(', '    expected,', '    actual,', ')', '// 補足', 'assertTrue(closed)'),
+      false,
+    );
+  });
+
+  it('reads the body of a function that takes a lambda parameter', () => {
+    const source = [
+      'class RecipeTest {',
+      '    @Test',
+      '    fun 読み直す() = runTestWithDatabase { database ->',
+      '        assertEquals(1, database.count())',
+      '        database.clear()',
+      '        assertEquals(0, database.count())',
+      '    }',
+      '}',
+    ].join('\n');
+
+    assert.equal(extractAllTestCases(source, 'RecipeTest.kt')[0].repeatsConfirmation, true);
+  });
+
+  it('fails instead of passing a test whose body it cannot read', () => {
+    const source = ['class RecipeTest {', '    @Test', '    fun 読めない() =', '        confirm()', '}'].join('\n');
+
+    assert.throws(() => extractAllTestCases(source, 'RecipeTest.kt'), /RecipeTest\.kt:3/);
+  });
+
+  it('reads the declaration together with the situation', () => {
+    const source = [
+      'class RecipeTest {',
+      '    @Test',
+      '    @TestCase(Situation.NORMAL, confirmsStepByStep = true)',
+      '    fun 続けて確かめる() {}',
+      '}',
+    ].join('\n');
+    const [{ situation, confirmsStepByStep }] = extractAllTestCases(source, 'RecipeTest.kt');
+
+    assert.deepEqual({ situation, confirmsStepByStep }, { situation: 'NORMAL', confirmsStepByStep: true });
+  });
+});
+
+describe('reclassified test cases', () => {
+  it('shows what changed', () => {
+    const previous = { situation: 'NORMAL', confirmsStepByStep: false };
+    const testCase = { module: ':shared:ui', className: 'RecipeFormTest', name: '戻せる', previous };
+    const lines = formatTestCaseChanges({
+      added: [],
+      removed: [],
+      reclassified: [
+        { ...testCase, situation: 'REJECTED', confirmsStepByStep: false },
+        { ...testCase, situation: 'NORMAL', confirmsStepByStep: true },
+      ],
+    }).split('\n');
+
+    assert.ok(lines.includes('- 戻せる（RecipeFormTest）：正常 → 拒否'));
+    assert.ok(lines.includes('- 戻せる（RecipeFormTest）：続けて確かめる宣言を追加'));
+  });
+});
+
+describe('findTestCaseProblems', () => {
+  const testCase = {
+    module: ':shared:usecase',
+    className: 'SaveTest',
+    name: '保存する',
+    situation: 'NORMAL',
+    confirmsStepByStep: false,
+    repeatsConfirmation: false,
+  };
+  const problemOf = (overrides) => findTestCaseProblems([{ ...testCase, ...overrides }])[0]?.problem;
+
+  it('returns nothing for a test with a situation and one confirmation', () => {
+    assert.equal(problemOf({}), undefined);
+  });
+
+  it('returns a test without a situation', () => {
+    assert.match(problemOf({ situation: null }), /場面/);
+  });
+
+  it('returns repeated confirmations unless they are declared', () => {
+    assert.match(problemOf({ repeatsConfirmation: true }), /テストを分けるか/);
+    assert.equal(problemOf({ repeatsConfirmation: true, confirmsStepByStep: true }), undefined);
+  });
+
+  it('returns a declaration that is no longer needed', () => {
+    assert.match(problemOf({ confirmsStepByStep: true }), /要りません/);
   });
 });

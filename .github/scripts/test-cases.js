@@ -7,12 +7,45 @@ const TEST_ANNOTATION_PATTERN = /^[ \t]*@(?:\w+\.)*Test\b/;
 const TEST_FUNCTION_PATTERN = /^[ \t]*(?:@\S+[ \t]+)*(?:\w+[ \t]+)*fun[ \t]+(?:`([^`]+)`|([^\s(`]+))[ \t]*\(/;
 const TOP_LEVEL_CLASS_PATTERN = /^(?:\w+ )*class (\w+)/;
 const SITUATION_PATTERN = /@TestCase\([^)]*\bSituation\.(\w+)/;
+const STEP_BY_STEP_PATTERN = /@TestCase\([^)]*\bconfirmsStepByStep\s*=\s*true\b/;
 const SITUATION_LABELS = new Map([
   ['NORMAL', '正常'],
   ['REJECTED', '拒否'],
   ['UNEXPECTED_FAILURE', '予期しない失敗'],
 ]);
 const SKIPPED_DIRECTORIES = new Set(['build', 'node_modules']);
+
+function readStatements(lines, functionIndex) {
+  if (/\}\s*$/.test(lines[functionIndex])) {
+    return [];
+  }
+  const functionIndent = lines[functionIndex].match(/^[ \t]*/)[0];
+  const endIndex = lines.findIndex((line, index) => index > functionIndex && line.startsWith(`${functionIndent}}`));
+  if (!/\{(?:[^{}]*->)?\s*$/.test(lines[functionIndex]) || endIndex === -1) {
+    return null;
+  }
+  const body = lines.slice(functionIndex + 1, endIndex).filter((line) => line.trim().length > 0);
+  const statementIndent = body[0]?.match(/^[ \t]*/)[0];
+  return body
+    .filter((line) => line.startsWith(statementIndent) && !/^[ \t]/.test(line.slice(statementIndent.length)))
+    .map((line) => line.trim());
+}
+
+function repeatsConfirmation(statements) {
+  let hasConfirmed = false;
+  let hasActedAfterConfirming = false;
+  for (const statement of statements) {
+    if (/^(?:assert\w*|fail)\b/.test(statement)) {
+      if (hasActedAfterConfirming) {
+        return true;
+      }
+      hasConfirmed = true;
+    } else if (!/^(?:va[lr]\b|[)}\]]|\/[/*]|\*)/.test(statement)) {
+      hasActedAfterConfirming = hasConfirmed;
+    }
+  }
+  return false;
+}
 
 function extractTestCases(source, filePath) {
   const lines = source.split(/\r?\n/);
@@ -50,7 +83,17 @@ function extractTestCases(source, filePath) {
     if (situation && !SITUATION_LABELS.has(situation)) {
       throw new Error(`${filePath}:${index + 1} の場面 ${situation} の表示名が決まっていません`);
     }
-    testCases.push({ className, name: functionMatch[1] ?? functionMatch[2], situation });
+    const statements = readStatements(lines, functionIndex);
+    if (!statements) {
+      throw new Error(`${filePath}:${functionIndex + 1} のテストの本体を読み取れません`);
+    }
+    testCases.push({
+      className,
+      name: functionMatch[1] ?? functionMatch[2],
+      situation,
+      confirmsStepByStep: STEP_BY_STEP_PATTERN.test(annotations),
+      repeatsConfirmation: repeatsConfirmation(statements),
+    });
   });
 
   return testCases;
@@ -95,8 +138,23 @@ function groupBy(items, toKey) {
   return groups;
 }
 
-function findTestCasesMissingSituation(testCases) {
-  return testCases.filter(({ situation }) => !situation);
+function findProblem({ situation, confirmsStepByStep, repeatsConfirmation }) {
+  if (!situation) {
+    return '場面（@TestCase）がありません';
+  }
+  if (repeatsConfirmation && !confirmsStepByStep) {
+    return '確認した後に、また操作して確認しています。テストを分けるか、続けて確かめる必要があれば confirmsStepByStep = true を付けてください';
+  }
+  if (confirmsStepByStep && !repeatsConfirmation) {
+    return '操作と確認が1回ずつなので、confirmsStepByStep は要りません';
+  }
+  return null;
+}
+
+function findTestCaseProblems(testCases) {
+  return testCases
+    .map((testCase) => ({ ...testCase, problem: findProblem(testCase) }))
+    .filter(({ problem }) => problem);
 }
 
 function formatTestName(name) {
@@ -108,11 +166,12 @@ function formatTestCaseList(testCases) {
     [...groupBy(testCases, ({ name }) => name)]
       .map(([name, sameNamed]) => [name, new Set(sameNamed.map(({ className }) => className))]),
   );
-  const formatTestCase = ({ className, name, situation }) => {
+  const formatTestCase = ({ className, name, situation, confirmsStepByStep }) => {
     const otherClassNames = [...classNamesByTestName.get(name)].filter((other) => other !== className);
     const sameNameNote = otherClassNames.length > 0 ? `（同じ名前: ${otherClassNames.join('、')}）` : '';
     const situationLabel = situation ? `${SITUATION_LABELS.get(situation)}：` : '';
-    return `- ${situationLabel}${formatTestName(name)}${sameNameNote}`;
+    const stepByStepNote = confirmsStepByStep ? '（続けて確かめる）' : '';
+    return `- ${situationLabel}${formatTestName(name)}${stepByStepNote}${sameNameNote}`;
   };
 
   const lines = [`# テストケースの一覧（${testCases.length}件）`];
@@ -127,11 +186,17 @@ function formatTestCaseList(testCases) {
 
 function findTestCaseChanges(before, after) {
   const toKey = ({ module, className, name }) => JSON.stringify([module, className, name]);
-  const beforeKeys = new Set(before.map(toKey));
+  const beforeByKey = new Map(before.map((testCase) => [toKey(testCase), testCase]));
   const afterKeys = new Set(after.map(toKey));
   return {
-    added: after.filter((testCase) => !beforeKeys.has(toKey(testCase))),
+    added: after.filter((testCase) => !beforeByKey.has(toKey(testCase))),
     removed: before.filter((testCase) => !afterKeys.has(toKey(testCase))),
+    reclassified: after
+      .map((testCase) => ({ ...testCase, previous: beforeByKey.get(toKey(testCase)) }))
+      .filter(({ previous, situation, confirmsStepByStep }) => (
+        previous?.situation
+        && (previous.situation !== situation || previous.confirmsStepByStep !== confirmsStepByStep)
+      )),
   };
 }
 
@@ -139,8 +204,23 @@ function formatToggle(summary, lines) {
   return ['', '<details>', `<summary>${summary}（${lines.length}件）</summary>`, '', ...lines, '', '</details>'];
 }
 
-function formatTestCaseChanges({ added, removed }) {
-  const formatSection = (heading, testCases) => {
+function formatChangedTestCase({ className, name, confirmsStepByStep }) {
+  return `- ${formatTestName(name)}（${className}${confirmsStepByStep ? '、続けて確かめる' : ''}）`;
+}
+
+function formatReclassification({ className, name, situation, confirmsStepByStep, previous }) {
+  const differences = [];
+  if (previous.situation !== situation) {
+    differences.push(`${SITUATION_LABELS.get(previous.situation)} → ${SITUATION_LABELS.get(situation) ?? '場面なし'}`);
+  }
+  if (previous.confirmsStepByStep !== confirmsStepByStep) {
+    differences.push(confirmsStepByStep ? '続けて確かめる宣言を追加' : '続けて確かめる宣言を削除');
+  }
+  return `- ${formatTestName(name)}（${className}）：${differences.join('、')}`;
+}
+
+function formatTestCaseChanges({ added, removed, reclassified }) {
+  const formatSection = (heading, testCases, formatTestCase) => {
     if (testCases.length === 0) {
       return [];
     }
@@ -149,19 +229,17 @@ function formatTestCaseChanges({ added, removed }) {
     for (const situation of [...SITUATION_LABELS.keys(), null]) {
       const inSituation = bySituation.get(situation) ?? [];
       if (inSituation.length > 0) {
-        lines.push(...formatToggle(
-          SITUATION_LABELS.get(situation) ?? '場面なし',
-          inSituation.map(({ className, name }) => `- ${formatTestName(name)}（${className}）`),
-        ));
+        lines.push(...formatToggle(SITUATION_LABELS.get(situation) ?? '場面なし', inSituation.map(formatTestCase)));
       }
     }
     return lines;
   };
 
   return [
-    `## テストケース：${added.length}件追加、${removed.length}件削除`,
-    ...formatSection('追加', added),
-    ...formatSection('削除', removed),
+    `## テストケース：${added.length}件追加、${removed.length}件削除、${reclassified.length}件の付け方を変更`,
+    ...formatSection('追加', added, formatChangedTestCase),
+    ...formatSection('削除', removed, formatChangedTestCase),
+    ...formatSection('付け方の変更', reclassified, formatReclassification),
     '',
   ].join('\n');
 }
@@ -169,7 +247,7 @@ function formatTestCaseChanges({ added, removed }) {
 module.exports = {
   extractTestCases,
   findTestCaseChanges,
-  findTestCasesMissingSituation,
+  findTestCaseProblems,
   formatTestCaseChanges,
   formatTestCaseList,
   readTestCases,
@@ -178,11 +256,11 @@ module.exports = {
 if (require.main === module) {
   const testCases = readTestCases(process.cwd());
   if (process.argv[2] === 'check') {
-    const missing = findTestCasesMissingSituation(testCases);
-    missing.forEach(({ module, className, name }) => {
-      console.error(`${module} ${className} の「${name}」に、場面（@TestCase）がありません`);
+    const problems = findTestCaseProblems(testCases);
+    problems.forEach(({ module, className, name, problem }) => {
+      console.error(`${module} ${className} の「${name}」：${problem}`);
     });
-    process.exitCode = missing.length > 0 ? 1 : 0;
+    process.exitCode = problems.length > 0 ? 1 : 0;
   } else {
     process.stdout.write(formatTestCaseList(testCases));
   }

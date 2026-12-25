@@ -232,7 +232,7 @@ class RoomItemRepositoryTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 一覧の監視は全件を流しItemが増減すると流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomItemRepository(database)
         repository.save(item("item-1", "玉ねぎ"))

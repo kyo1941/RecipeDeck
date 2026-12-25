@@ -112,7 +112,7 @@ class RoomShoppingSessionRepositoryTest {
         assertNotNull(assertIs<Outcome.Success<ShoppingSession?>>(this).value)
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 進行中のSessionの監視はSessionの中のどの表が変わっても流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         repository.save(sessionWithMapoTofu())
@@ -133,7 +133,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 進行中のSessionの監視は読み戻しに失敗しても閉じず次の変更で流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val session = sessionWithMapoTofu()
@@ -217,7 +217,7 @@ class RoomShoppingSessionRepositoryTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 進行中のSessionの監視はSessionを消すとnullを流す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomShoppingSessionRepository(database)
         val session = sessionWithMapoTofu()
@@ -321,13 +321,18 @@ class RoomShoppingSessionRepositoryTest {
 
     @Test
     @TestCase(Situation.UNEXPECTED_FAILURE)
-    fun 読み戻したRecipe名や表示名の前後に空白があれば失敗を返す() = runTestWithRecipeDeckDatabase { database ->
+    fun 読み戻したRecipe名の前後に空白があれば失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredSession(database, recipe = storedRecipe.copy(recipeName = "麻婆豆腐 "))
-        val repository = RoomShoppingSessionRepository(database)
-        assertIs<Outcome.Failure<ShoppingSessionRepositoryFailure.Unexpected>>(repository.findActive())
 
+        assertIs<Outcome.Failure<ShoppingSessionRepositoryFailure.Unexpected>>(RoomShoppingSessionRepository(database).findActive())
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun 読み戻した品目の表示名の前後に空白があれば失敗を返す() = runTestWithRecipeDeckDatabase { database ->
         saveStoredSession(database, item = storedItem.copy(displayName = " 長ネギ"))
-        assertIs<Outcome.Failure<ShoppingSessionRepositoryFailure.Unexpected>>(repository.findActive())
+
+        assertIs<Outcome.Failure<ShoppingSessionRepositoryFailure.Unexpected>>(RoomShoppingSessionRepository(database).findActive())
     }
 
     private suspend fun saveStoredSession(

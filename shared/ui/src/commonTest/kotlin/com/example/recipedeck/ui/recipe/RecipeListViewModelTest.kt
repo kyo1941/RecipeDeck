@@ -62,7 +62,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 最初の結果が届くまでは読み込み中になる() = runTest {
         val results = MutableSharedFlow<ObserveRecipeListResult>()
         val viewModel = RecipeListViewModel(observeRecipeList = { results }, leftoverEdits = FakeLeftoverRecipeEditStore())
@@ -127,7 +127,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 結果が届き直すたびに状態を置き換える() = runTest {
         val results = MutableSharedFlow<ObserveRecipeListResult>()
         val viewModel = RecipeListViewModel(observeRecipeList = { results }, leftoverEdits = FakeLeftoverRecipeEditStore())
@@ -144,7 +144,7 @@ class RecipeListViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 再試行するとRecipeの一覧を読み直して新しい結果を状態にする() = runTest {
         var calls = 0
         val viewModel = RecipeListViewModel(

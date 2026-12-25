@@ -86,7 +86,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 一覧の監視は読み戻しに失敗しても閉じず次の変更で流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomRecipeRepository(database)
         val saved = recipe(id = "recipe-1", name = "生姜焼き")
@@ -146,7 +146,7 @@ class RoomRecipeRepositoryTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun IDでの監視は読み戻しに失敗しても閉じず次の変更で流し直す() = runTestWithRecipeDeckDatabase { database ->
         val repository = RoomRecipeRepository(database)
         val saved = recipe(id = "recipe-1", name = "生姜焼き")

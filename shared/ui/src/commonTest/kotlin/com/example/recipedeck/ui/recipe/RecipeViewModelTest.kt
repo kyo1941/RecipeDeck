@@ -106,7 +106,7 @@ class RecipeViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 最初の結果が届くまでは読み込み中になる() = runTest {
         val results = MutableSharedFlow<ObserveRecipeResult>()
         val viewModel = recipeViewModel(observeRecipe = { results })
@@ -178,7 +178,7 @@ class RecipeViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 再試行するとRecipeを読み直して新しい結果を状態にする() = runTest {
         var calls = 0
         val viewModel = recipeViewModel(
@@ -331,7 +331,7 @@ class RecipeViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 確かめている途中でやめたら何も消さない() = runTest {
         var deletions = 0
         val viewModel = recipeViewModel(
@@ -435,7 +435,7 @@ class RecipeViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 削除の失敗を知らせ終えたら削除を始める前に戻す() = runTest {
         val viewModel = recipeViewModel(
             observeRecipe = { flowOf(found()) },

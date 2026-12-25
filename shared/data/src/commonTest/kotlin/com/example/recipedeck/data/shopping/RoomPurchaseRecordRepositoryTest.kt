@@ -33,7 +33,7 @@ class RoomPurchaseRecordRepositoryTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 購入の記録の監視は記録すると流し直す() = runTestWithRecipeDeckDatabase { database ->
         database.saveSession(sessionId)
         val repository = RoomPurchaseRecordRepository(database)

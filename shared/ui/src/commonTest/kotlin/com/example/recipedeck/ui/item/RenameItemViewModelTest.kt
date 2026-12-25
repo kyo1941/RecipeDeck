@@ -91,7 +91,7 @@ class RenameItemViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
     fun 再試行するとItemを読み直す() = runTest {
         val results = ArrayDeque(listOf(GetItemResult.Unexpected(IllegalStateException()), GetItemResult.Found(misspelledOnion)))
         val viewModel = viewModel(getItem = { results.removeFirst() })
