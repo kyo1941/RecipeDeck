@@ -28,4 +28,37 @@ class AmountTest {
     fun 単位だけを入力すると分量なしになる() {
         assertNull(Amount.ofOrNull(quantity = null, QuantityNotation.FRACTION, AmountUnit.GRAM))
     }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 同じ単位の分量は数量を足して1つの分量になる() {
+        val sum = listOf(fraction(1, 2), fraction(1, 3), fraction(1, 6)).sumOrNull()
+
+        assertEquals(fraction(1), sum)
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 単位が違う分量は足せない() {
+        assertNull(listOf(decimal(1), decimal(1).copy(unit = AmountUnit.GRAM)).sumOrNull())
+        assertNull(listOf(decimal(1), decimal(1).copy(unit = null)).sumOrNull())
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 足した数量があふれる分量は足せない() {
+        assertNull(listOf(decimal(Long.MAX_VALUE), decimal(1)).sumOrNull())
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 分量が1つもなければ足した分量もない() {
+        assertNull(emptyList<Amount>().sumOrNull())
+    }
+
+    private fun fraction(numerator: Long, denominator: Long = 1) =
+        Amount(quantityOrFail(numerator, denominator), QuantityNotation.FRACTION, AmountUnit.PIECE)
+
+    private fun decimal(numerator: Long, denominator: Long = 1) =
+        Amount(quantityOrFail(numerator, denominator), QuantityNotation.DECIMAL, AmountUnit.PIECE)
 }

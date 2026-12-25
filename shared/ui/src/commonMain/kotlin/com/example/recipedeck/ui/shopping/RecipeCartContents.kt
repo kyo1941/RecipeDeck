@@ -4,6 +4,7 @@ import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.amount.QuantityNotation
+import com.example.recipedeck.domain.amount.sumOrNull
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.usecase.ingredient.IngredientInput
@@ -164,17 +165,6 @@ private fun RecipeCartEntry.RecipeIngredient.mergedWith(
     return when {
         amount == null && other.amount == null -> this
         amount == null || other.amount == null -> null
-        else -> amount.plus(other.amount)?.let { copy(amount = it) }
+        else -> listOf(amount, other.amount).sumOrNull()?.let { copy(amount = it) }
     }
-}
-
-private fun Amount.plus(other: Amount): Amount? {
-    if (unit != other.unit) return null
-    val quantity = quantity.plus(other.quantity) ?: return null
-    val notation = if (notation == QuantityNotation.FRACTION && other.notation == QuantityNotation.FRACTION) {
-        QuantityNotation.FRACTION
-    } else {
-        QuantityNotation.DECIMAL
-    }
-    return Amount(quantity, notation, unit)
 }
