@@ -146,8 +146,7 @@ class ShoppingListViewModel(
         if (finishStatus.value == FinishShoppingStatus.FINISHING) return
         val shown = uiState.value as? ShoppingListUiState.Shown ?: return
         val item = shown.items.find { it.sessionItemId == sessionItemId } ?: return
-        val sourcesToRemove = item.recipeSources.filter { it.recipeId in recipeIds }
-        if (sourcesToRemove.isEmpty()) return
+        val sourcesToRemove = item.recipeSources.filter { it.recipeId in recipeIds }.ifEmpty { return }
 
         discardRemovalFailure()
         val target = ShoppingListUndoTarget.ItemRemoval(
