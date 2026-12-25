@@ -6,7 +6,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { extractTestCases, formatTestCaseList, readTestCases } = require('./test-cases');
+const {
+  extractTestCases,
+  findTestCaseChanges,
+  formatTestCaseChanges,
+  formatTestCaseList,
+  readTestCases,
+} = require('./test-cases');
 
 describe('extractTestCases', () => {
   it('reads the class name and the test name', () => {
@@ -157,6 +163,51 @@ describe('formatTestCaseList', () => {
       '',
       '- 戻せる（同じ名前: RecipeFormTest）',
       '- `a name with @mention`',
+      '',
+    ].join('\n'));
+  });
+});
+
+describe('findTestCaseChanges', () => {
+  const renaming = { module: ':shared:domain', className: 'RecipeTest', name: '名前を変える' };
+  const saving = { module: ':shared:domain', className: 'RecipeTest', name: '保存する' };
+
+  it('returns only the tests that exist on one side', () => {
+    assert.deepEqual(findTestCaseChanges([renaming], [saving]), { added: [saving], removed: [renaming] });
+    assert.deepEqual(findTestCaseChanges([renaming, saving], [saving, renaming]), { added: [], removed: [] });
+  });
+
+  it('tells apart tests of the same name in different classes', () => {
+    const savingInAnotherClass = { ...saving, className: 'ItemTest' };
+
+    assert.deepEqual(
+      findTestCaseChanges([saving], [saving, savingInAnotherClass]),
+      { added: [savingInAnotherClass], removed: [] },
+    );
+  });
+});
+
+describe('formatTestCaseChanges', () => {
+  it('lists the changes by class and leaves out an empty section', () => {
+    const added = [
+      { module: ':shared:domain', className: 'RecipeTest', name: '名前を変える' },
+      { module: ':shared:domain', className: 'RecipeTest', name: '保存する' },
+      { module: ':shared:ui', className: 'RecipeFormTest', name: '戻せる' },
+    ];
+
+    assert.equal(formatTestCaseChanges({ added, removed: [] }), [
+      '## テストケース：3件追加、0件削除',
+      '',
+      '### 追加',
+      '',
+      '**:shared:domain RecipeTest**',
+      '',
+      '- 名前を変える',
+      '- 保存する',
+      '',
+      '**:shared:ui RecipeFormTest**',
+      '',
+      '- 戻せる',
       '',
     ].join('\n'));
   });
