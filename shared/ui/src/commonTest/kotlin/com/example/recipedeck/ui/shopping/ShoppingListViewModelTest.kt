@@ -611,7 +611,23 @@ class ShoppingListViewModelTest {
         runCurrent()
 
         assertEquals(true, viewModel.isNegiPurchased)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 張り直した監視が失敗した後に届いた記録でも押したチェックを上書きしない() = runTest {
+        val results = MutableStateFlow<ObserveShoppingListResult>(listed(negi(isPurchased = false)))
+        val viewModel = shoppingListViewModel(observeShoppingList = { results })
+        val subscription = subscribe(viewModel)
+        viewModel.togglePurchased(negiId)
+        subscription.cancel()
+        advanceTimeBy(5_001)
+        results.value = ObserveShoppingListResult.Unexpected(IllegalStateException())
+        subscribe(viewModel)
+        runCurrent()
+
         results.value = listed(negi(isPurchased = false))
+
         assertEquals(true, viewModel.isNegiPurchased)
     }
 

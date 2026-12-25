@@ -261,12 +261,19 @@ class RecipeCartContentsTest {
 
     @Test
     @TestCase(Situation.REJECTED)
-    fun 足した倍率があふれるなら入れず元に戻すときは今の中身を変えない() {
+    fun 足した倍率があふれるなら入れない() {
+        val contents = assertNotNull(RecipeCartContents().placed(misoSoup(multiplier(Long.MAX_VALUE))))
+
+        assertNull(contents.placed(misoSoup()))
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 元に戻すと倍率があふれるなら今の中身を変えない() {
         val contents = assertNotNull(RecipeCartContents().placed(misoSoup(multiplier(Long.MAX_VALUE))))
         val removal = assertNotNull(contents.removalOf(misoSoupId))
         val placedAgain = assertNotNull(contents.removed(removal).placed(misoSoup()))
 
-        assertNull(contents.placed(misoSoup()))
         assertEquals(placedAgain, placedAgain.restored(removal))
     }
 

@@ -278,8 +278,13 @@ class AddRecipesInBulkStateTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 材料の調整は選ぶ一覧の行とカートの1件から始められる() {
+    fun 選ぶ一覧の行から材料の調整を始められる() {
         assertIs<AddRecipesInBulkPage.Editing.ChoosableRecipe>(assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu)).page)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun カートの1件から材料の調整を始められる() {
         assertIs<AddRecipesInBulkPage.Editing.CartEntry>(cartPage.cartEntryEditingStarted(mapoTofu).page)
     }
 
@@ -703,11 +708,17 @@ class AddRecipesInBulkStateTest {
 
     @Test
     @TestCase(Situation.REJECTED)
-    fun カートの外では外せずカートにないRecipeを外そうとしても何も変えない() {
+    fun カートの外では外せない() {
         val choosing = AddRecipesInBulkState().withPlaced(listOf(mapoTofu))
-        val cart = choosing.cartOpened()
 
         assertEquals(choosing, choosing.removed(mapoTofu))
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun カートにないRecipeを外そうとしても何も変えない() {
+        val cart = AddRecipesInBulkState().withPlaced(listOf(mapoTofu)).cartOpened()
+
         assertEquals(cart, cart.removed(misoSoup))
     }
 
@@ -739,13 +750,19 @@ class AddRecipesInBulkStateTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 追加に失敗した後も外して元に戻せもう一度追加できる() {
+    fun 追加に失敗した後も外した1件を元に戻せる() {
         val failed = assertNotNull(cartPage.shoppingListAdditionRequested().shoppingListAdditionConfirmed()).shoppingListAdditionFailed()
 
-        val undone = failed.removed(mapoTofu).removalUndone()
-        val retried = assertNotNull(undone.shoppingListAdditionRequested().shoppingListAdditionConfirmed())
+        assertEquals(failed, failed.removed(mapoTofu).removalUndone())
+    }
 
-        assertEquals(failed, undone)
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 追加に失敗した後ももう一度追加できる() {
+        val failed = assertNotNull(cartPage.shoppingListAdditionRequested().shoppingListAdditionConfirmed()).shoppingListAdditionFailed()
+
+        val retried = assertNotNull(failed.shoppingListAdditionRequested().shoppingListAdditionConfirmed())
+
         assertEquals(AddRecipesInBulkPage.Cart(saveStatus = SaveStatus.Saving), retried.page)
     }
 

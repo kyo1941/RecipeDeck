@@ -85,7 +85,7 @@ class SessionRecipeEditorUiStateTest {
 
     @Test
     @TestCase(Situation.REJECTED)
-    fun 保存を拒まれたら入力と不足の表示を残してもう一度保存できる() {
+    fun 保存を拒まれたら入力を残して不足を示す() {
         val saving = opened.withExtraQuantity("1").saving()
 
         val rejected = saving.saveRejected()
@@ -93,7 +93,12 @@ class SessionRecipeEditorUiStateTest {
         assertEquals(SaveStatus.Idle, rejected.saveStatus)
         assertEquals(saving.form, rejected.form)
         assertEquals(setOf(extraKey), rejected.extraIngredientKeysRequiringName)
-        assertNotNull(rejected.saveRequested())
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存を拒まれた後ももう一度保存できる() {
+        assertNotNull(opened.withExtraQuantity("1").saving().saveRejected().saveRequested())
     }
 
     @Test
@@ -109,10 +114,17 @@ class SessionRecipeEditorUiStateTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 保存に失敗した後は続けて編集しもう一度保存できる() {
+    fun 保存に失敗した後も続けて編集できる() {
         val failed = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").saving().saveFailed()
 
         assertTrue(failed.withExtraQuantity("1").form != failed.form)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存に失敗した後ももう一度保存できる() {
+        val failed = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").saving().saveFailed()
+
         assertEquals(SaveStatus.Saving, failed.saving().saveStatus)
     }
 
@@ -173,10 +185,17 @@ class SessionRecipeEditorUiStateTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 保存している間は候補を出さず失敗した後はまた出す() {
+    fun 保存している間は候補を出さない() {
         val saving = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ").saving()
 
         assertNull(saving.shownFoundItems)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 保存に失敗した後は保存の前に探した候補をまた出す() {
+        val saving = opened.withExtraIngredientNameChanged(extraKey, "ねぎ").found("ねぎ").saving()
+
         assertNotNull(saving.saveFailed().shownFoundItems)
     }
 
