@@ -475,6 +475,63 @@ class ShoppingSessionTest {
 
     @Test
     @TestCase(Situation.NORMAL)
+    fun 内訳を今回は不要にすると指定した内訳だけが除外されほかの内訳と品目は変わらない() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang))
+            .withAddedMapoTofu(ingredient(greenOnion, greenOnionId))
+        val firstGreenOnion = session.recipes.first().ingredients.first().id
+
+        val marked = assertNotNull(session.withRecipeSourcesMarkedExcluded(setOf(firstGreenOnion), isExcluded = true))
+
+        assertEquals(setOf(firstGreenOnion), marked.changedSourceIds)
+        assertEquals(listOf(true, false, false), marked.session.recipes.flatMap { it.ingredients }.map { it.isExcluded })
+        assertEquals(session.items, marked.session.items)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun すでに今回は不要の内訳は変えた内訳に含めない() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId, isExcluded = true), ingredient(doubanjiang))
+        val (alreadyExcluded, doubanjiangSource) = session.recipes.single().ingredients.map { it.id }
+
+        val marked = assertNotNull(session.withRecipeSourcesMarkedExcluded(setOf(alreadyExcluded, doubanjiangSource), isExcluded = true))
+
+        assertEquals(setOf(doubanjiangSource), marked.changedSourceIds)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 今回は不要にした内訳を戻すと元のSessionになる() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang))
+        val greenOnionSource = session.recipes.single().ingredients.first().id
+        val marked = assertNotNull(session.withRecipeSourcesMarkedExcluded(setOf(greenOnionSource), isExcluded = true))
+
+        val restored = marked.session.withRecipeSourcesMarkedExcluded(setOf(greenOnionSource), isExcluded = false)
+
+        assertEquals(session, restored?.session)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun すべての内訳を今回は不要にしてもSessionにRecipeと品目が残る() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId))
+
+        val marked = assertNotNull(session.withRecipeSourcesMarkedExcluded(setOf(session.recipes.single().ingredients.single().id), isExcluded = true))
+
+        assertEquals(session.recipes.map { it.id }, marked.session.recipes.map { it.id })
+        assertEquals(session.items, marked.session.items)
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 指定した内訳が1つでもSession内の材料になければ今回は不要にできない() {
+        val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId))
+        val greenOnionSource = session.recipes.single().ingredients.single().id
+
+        assertNull(session.withRecipeSourcesMarkedExcluded(setOf(greenOnionSource, ShoppingListItemSourceId("not-in-session")), isExcluded = true))
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun Itemへのつながりを付け替えてもつながり以外は変わらない() {
         val session = sessionWithMapoTofu(ingredient(greenOnion, greenOnionId), ingredient(doubanjiang))
         val leekId = ItemId("leek")

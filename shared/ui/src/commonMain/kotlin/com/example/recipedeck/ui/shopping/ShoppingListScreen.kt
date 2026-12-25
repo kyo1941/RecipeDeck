@@ -1,7 +1,9 @@
 package com.example.recipedeck.ui.shopping
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,6 +13,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,7 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -64,6 +72,11 @@ import com.example.recipedeck.ui.resources.shopping_list_manual_addition
 import com.example.recipedeck.ui.resources.shopping_list_no_active_session
 import com.example.recipedeck.ui.resources.shopping_list_no_items
 import com.example.recipedeck.ui.resources.shopping_list_purchase_save_failed
+import com.example.recipedeck.ui.resources.shopping_list_remove_item
+import com.example.recipedeck.ui.resources.shopping_list_remove_item_confirm
+import com.example.recipedeck.ui.resources.shopping_list_remove_item_failed
+import com.example.recipedeck.ui.resources.shopping_list_removed_item
+import com.example.recipedeck.ui.resources.shopping_list_removed_part_of_item
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
@@ -72,29 +85,34 @@ import org.jetbrains.compose.resources.stringResource
 fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick: () -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showsPurchaseSaveFailure by viewModel.showsPurchaseSaveFailure.collectAsStateWithLifecycle()
+    val showsRemovalFailure by viewModel.showsRemovalFailure.collectAsStateWithLifecycle()
     val undoTarget by viewModel.undoTarget.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) {
         onDispose {
             viewModel.interruptPurchaseSaveFailureNotice()
             viewModel.discardUndoTarget()
             viewModel.discardFinishFailure()
+            viewModel.discardRemovalFailure()
         }
     }
 
     ShoppingListScreen(
         uiState = uiState,
         showsPurchaseSaveFailure = showsPurchaseSaveFailure,
+        showsRemovalFailure = showsRemovalFailure,
         undoTarget = undoTarget,
         onRetry = viewModel::retry,
         onAddRecipeClick = onAddRecipeClick,
         onPurchasedToggle = viewModel::togglePurchased,
         onPurchaseSaveFailureNoticeFinished = viewModel::finishPurchaseSaveFailureNotice,
-        onUndoAddition = viewModel::undoAddition,
+        onUndo = viewModel::undo,
         onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
         onFinishRequest = viewModel::requestFinish,
         onFinishCancel = viewModel::cancelFinish,
         onFinishConfirm = viewModel::confirmFinish,
+        onRemove = viewModel::remove,
         onFinishFailureNoticeFinished = viewModel::discardFinishFailure,
+        onRemovalFailureNoticeFinished = viewModel::discardRemovalFailure,
         modifier = modifier,
     )
 }
@@ -103,17 +121,20 @@ fun ShoppingListScreenHolder(viewModel: ShoppingListViewModel, onAddRecipeClick:
 fun ShoppingListScreen(
     uiState: ShoppingListUiState,
     showsPurchaseSaveFailure: Boolean,
-    undoTarget: UndoableRecipeAddition.FromShoppingList?,
+    showsRemovalFailure: Boolean,
+    undoTarget: ShoppingListUndoTarget?,
     onRetry: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onPurchasedToggle: (SessionItemId) -> Unit,
     onPurchaseSaveFailureNoticeFinished: () -> Unit,
-    onUndoAddition: () -> Unit,
-    onUndoTargetDiscardIfStill: (UndoableRecipeAddition.FromShoppingList) -> Unit,
+    onUndo: () -> Unit,
+    onUndoTargetDiscardIfStill: (ShoppingListUndoTarget) -> Unit,
     onFinishRequest: () -> Unit,
     onFinishCancel: () -> Unit,
     onFinishConfirm: () -> Unit,
+    onRemove: (SessionItemId, Set<RecipeId>) -> Unit,
     onFinishFailureNoticeFinished: () -> Unit,
+    onRemovalFailureNoticeFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -123,12 +144,19 @@ fun ShoppingListScreen(
         snackbarHostState.showSnackbar(purchaseSaveFailedMessage, duration = SnackbarDuration.Long)
         onPurchaseSaveFailureNoticeFinished()
     }
-    val addedMessage = stringResource(Res.string.added_to_shopping_list)
+    val undoMessage = when (undoTarget) {
+        null -> ""
+        is ShoppingListUndoTarget.RecipeAddition -> stringResource(Res.string.added_to_shopping_list)
+        is ShoppingListUndoTarget.ItemRemoval -> stringResource(
+            if (undoTarget.isWholeItem) Res.string.shopping_list_removed_item else Res.string.shopping_list_removed_part_of_item,
+            undoTarget.displayName,
+        )
+    }
     val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
     LaunchedEffect(undoTarget) {
         if (undoTarget == null) return@LaunchedEffect
-        when (snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
-            SnackbarResult.ActionPerformed -> onUndoAddition()
+        when (snackbarHostState.showSnackbar(undoMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
+            SnackbarResult.ActionPerformed -> onUndo()
             SnackbarResult.Dismissed -> onUndoTargetDiscardIfStill(undoTarget)
         }
     }
@@ -138,6 +166,12 @@ fun ShoppingListScreen(
         if (!showsFinishFailure) return@LaunchedEffect
         snackbarHostState.showSnackbar(finishFailedMessage, duration = SnackbarDuration.Long)
         onFinishFailureNoticeFinished()
+    }
+    val removalFailedMessage = stringResource(Res.string.shopping_list_remove_item_failed)
+    LaunchedEffect(showsRemovalFailure) {
+        if (!showsRemovalFailure) return@LaunchedEffect
+        snackbarHostState.showSnackbar(removalFailedMessage, duration = SnackbarDuration.Long)
+        onRemovalFailureNoticeFinished()
     }
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -162,7 +196,7 @@ fun ShoppingListScreen(
         when (val state = uiState) {
             ShoppingListUiState.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
             ShoppingListUiState.NoActiveSession -> CenteredContent(contentModifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
-            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, contentModifier)
+            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, onRemove, contentModifier)
             ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, contentModifier)
         }
     }
@@ -198,6 +232,7 @@ private fun FinishShoppingConfirmationDialog(hasUnpurchasedItems: Boolean, onCan
 private fun ShoppingListContent(
     state: ShoppingListUiState.Shown,
     onPurchasedToggle: (SessionItemId) -> Unit,
+    onRemove: (SessionItemId, Set<RecipeId>) -> Unit,
     modifier: Modifier,
 ) {
     if (state.items.isEmpty()) {
@@ -206,13 +241,21 @@ private fun ShoppingListContent(
     }
     LazyColumn(modifier.fillMaxSize()) {
         items(state.items, key = { it.sessionItemId.value }) { item ->
-            ShoppingListItemContent(item, onPurchasedToggle = { onPurchasedToggle(item.sessionItemId) })
+            ShoppingListItemContent(
+                item = item,
+                onPurchasedToggle = { onPurchasedToggle(item.sessionItemId) },
+                onRemove = { recipeIds -> onRemove(item.sessionItemId, recipeIds) },
+            )
         }
     }
 }
 
 @Composable
-private fun ShoppingListItemContent(item: ShoppingListItemUiModel, onPurchasedToggle: () -> Unit) {
+private fun ShoppingListItemContent(
+    item: ShoppingListItemUiModel,
+    onPurchasedToggle: () -> Unit,
+    onRemove: (Set<RecipeId>) -> Unit,
+) {
     ListItem(
         modifier = Modifier.toggleable(
             value = item.isPurchased,
@@ -226,7 +269,72 @@ private fun ShoppingListItemContent(item: ShoppingListItemUiModel, onPurchasedTo
                 item.sources.forEach { source -> Text(sourceText(source)) }
             }
         },
-        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(combinedAmountText(item.combinedAmount))
+                RemoveItemButton(item.recipeSources, onRemove)
+            }
+        },
+    )
+}
+
+@Composable
+private fun RemoveItemButton(recipeSources: List<ShoppingListItemSourceUiModel.FromRecipe>, onRemove: (Set<RecipeId>) -> Unit) {
+    var isChoosing by remember { mutableStateOf(false) }
+    var recipeIdsToKeep by remember { mutableStateOf(emptySet<RecipeId>()) }
+    val recipeIds = recipeSources.map { it.recipeId }.toSet()
+
+    Box {
+        TextButton(
+            onClick = {
+                if (recipeIds.size > 1) {
+                    recipeIdsToKeep = emptySet()
+                    isChoosing = true
+                } else {
+                    onRemove(recipeIds)
+                }
+            },
+        ) { Text(stringResource(Res.string.shopping_list_remove_item)) }
+        DropdownMenu(expanded = isChoosing, onDismissRequest = { isChoosing = false }) {
+            RemovalChoices(
+                recipeSources = recipeSources,
+                selectedRecipeIds = recipeIds - recipeIdsToKeep,
+                onToggle = { recipeId -> recipeIdsToKeep = if (recipeId in recipeIdsToKeep) recipeIdsToKeep - recipeId else recipeIdsToKeep + recipeId },
+                onConfirm = {
+                    isChoosing = false
+                    onRemove(recipeIds - recipeIdsToKeep)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RemovalChoices(
+    recipeSources: List<ShoppingListItemSourceUiModel.FromRecipe>,
+    selectedRecipeIds: Set<RecipeId>,
+    onToggle: (RecipeId) -> Unit,
+    onConfirm: () -> Unit,
+) {
+    recipeSources.forEach { source ->
+        val isSelected = source.recipeId in selectedRecipeIds
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = { onToggle(source.recipeId) })
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = isSelected, onCheckedChange = null)
+            Text(sourceText(source), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+    HorizontalDivider()
+    DropdownMenuItem(
+        text = { Text(stringResource(Res.string.shopping_list_remove_item_confirm)) },
+        onClick = onConfirm,
+        enabled = selectedRecipeIds.isNotEmpty(),
     )
 }
 
@@ -268,14 +376,22 @@ private val previewMapoTofuNegiSources = listOf(
 
 private val previewMisoSoupNegiSources = listOf(previewRecipeSource("negi-3", "味噌汁", previewAmount(1, 3, AmountUnit.PIECE)))
 
+private fun previewRecipeSourceUiModel(sources: List<ShoppingListItemSource.FromRecipe>) =
+    ShoppingListItemSourceUiModel.FromRecipe(
+        recipeId = sources.last().sourceRecipeId,
+        recipeName = sources.last().recipeName.value,
+        combinedAmount = CombinedAmount.of(sources),
+        sourceIds = sources.map { it.id }.toSet(),
+    )
+
 private val previewItems = persistentListOf(
     ShoppingListItemUiModel(
         sessionItemId = SessionItemId("negi"),
         displayName = "長ネギ",
         combinedAmount = CombinedAmount.of(previewMapoTofuNegiSources + previewMisoSoupNegiSources),
         sources = persistentListOf(
-            ShoppingListItemSourceUiModel.FromRecipe("麻婆豆腐", CombinedAmount.of(previewMapoTofuNegiSources)),
-            ShoppingListItemSourceUiModel.FromRecipe("味噌汁", CombinedAmount.of(previewMisoSoupNegiSources)),
+            previewRecipeSourceUiModel(previewMapoTofuNegiSources),
+            previewRecipeSourceUiModel(previewMisoSoupNegiSources),
         ),
         isPurchased = false,
     ),
@@ -295,17 +411,20 @@ private fun ShoppingListScreenListedPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.NOT_REQUESTED),
             showsPurchaseSaveFailure = false,
+            showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
-            onUndoAddition = {},
+            onUndo = {},
             onUndoTargetDiscardIfStill = {},
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
+            onRemove = { _, _ -> },
             onFinishFailureNoticeFinished = {},
+            onRemovalFailureNoticeFinished = {},
         )
     }
 }
@@ -317,18 +436,36 @@ private fun ShoppingListScreenConfirmingFinishPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.CONFIRMING),
             showsPurchaseSaveFailure = false,
+            showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
-            onUndoAddition = {},
+            onUndo = {},
             onUndoTargetDiscardIfStill = {},
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
+            onRemove = { _, _ -> },
             onFinishFailureNoticeFinished = {},
+            onRemovalFailureNoticeFinished = {},
         )
+    }
+}
+
+@Preview
+@Composable
+private fun RemovalChoicesPreview() {
+    ScreenPreview {
+        Column {
+            RemovalChoices(
+                recipeSources = listOf(previewRecipeSourceUiModel(previewMapoTofuNegiSources), previewRecipeSourceUiModel(previewMisoSoupNegiSources)),
+                selectedRecipeIds = setOf(RecipeId("recipe-味噌汁")),
+                onToggle = {},
+                onConfirm = {},
+            )
+        }
     }
 }
 
@@ -339,17 +476,20 @@ private fun ShoppingListScreenNoItemsPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(persistentListOf(), FinishShoppingStatus.NOT_REQUESTED),
             showsPurchaseSaveFailure = false,
+            showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
-            onUndoAddition = {},
+            onUndo = {},
             onUndoTargetDiscardIfStill = {},
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
+            onRemove = { _, _ -> },
             onFinishFailureNoticeFinished = {},
+            onRemovalFailureNoticeFinished = {},
         )
     }
 }
@@ -361,17 +501,20 @@ private fun ShoppingListScreenNoActiveSessionPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.NoActiveSession,
             showsPurchaseSaveFailure = false,
+            showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
-            onUndoAddition = {},
+            onUndo = {},
             onUndoTargetDiscardIfStill = {},
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
+            onRemove = { _, _ -> },
             onFinishFailureNoticeFinished = {},
+            onRemovalFailureNoticeFinished = {},
         )
     }
 }
@@ -383,17 +526,20 @@ private fun ShoppingListScreenLoadFailedPreview() {
         ShoppingListScreen(
             uiState = ShoppingListUiState.LoadFailed,
             showsPurchaseSaveFailure = false,
+            showsRemovalFailure = false,
             undoTarget = null,
             onRetry = {},
             onAddRecipeClick = {},
             onPurchasedToggle = {},
             onPurchaseSaveFailureNoticeFinished = {},
-            onUndoAddition = {},
+            onUndo = {},
             onUndoTargetDiscardIfStill = {},
             onFinishRequest = {},
             onFinishCancel = {},
             onFinishConfirm = {},
+            onRemove = { _, _ -> },
             onFinishFailureNoticeFinished = {},
+            onRemovalFailureNoticeFinished = {},
         )
     }
 }
