@@ -31,7 +31,10 @@ val allowedModuleDependencies = mapOf(
     ":shared:data" to setOf(":shared:domain"),
     ":shared:usecase" to setOf(":shared:domain"),
     ":shared:domain" to emptySet(),
+    ":shared:testing" to emptySet(),
 )
+
+val modulesOnlyForTests = setOf(":shared:testing")
 
 val dependencyScopes = listOf("api", "implementation", "compileOnly", "runtimeOnly")
 
@@ -44,13 +47,21 @@ abstract class CheckModuleDependencies : DefaultTask() {
     abstract val allowedDependencies: SetProperty<String>
 
     @get:Input
+    abstract val allowedOnlyInTests: SetProperty<String>
+
+    @get:Input
     abstract val declaredDependencies: MapProperty<String, Set<String>>
 
     @TaskAction
     fun check() {
         val allowed = allowedDependencies.orNull
             ?: throw GradleException("${module.get()} の依存の向きが決まっていません。docs/architecture.md の「モジュール構成」で決め、ルートの build.gradle.kts に足してください。")
-        val violations = declaredDependencies.get().filterKeys { it !in allowed }
+        val violations = declaredDependencies.get()
+            .filterKeys { it !in allowed }
+            .mapValues { (dependency, configurations) ->
+                if (dependency in allowedOnlyInTests.get()) configurations.filterNot { "Test" in it || it.startsWith("test") } else configurations
+            }
+            .filterValues { it.isNotEmpty() }
         if (violations.isNotEmpty()) {
             throw GradleException(
                 violations.entries.joinToString(
@@ -71,6 +82,7 @@ subprojects {
         description = "モジュールの依存が、決めた向きに合っているかを確かめる"
         module = modulePath
         allowedDependencies = allowedModuleDependencies[modulePath]
+        allowedOnlyInTests = modulesOnlyForTests
         declaredDependencies = provider {
             // Kotlin のプラグインは、内部で使う configuration に間接の依存も書き足し、属性では見分けられないため、
             // すべての configuration は調べない。
