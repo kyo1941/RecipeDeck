@@ -46,7 +46,7 @@ class AddRecipesInBulkViewModel(
     getRecipeList: GetRecipeListUseCase,
     private val getRecipe: GetRecipeUseCase,
     private val addRecipesToShoppingSession: AddRecipesToShoppingSessionUseCase,
-    private val getPlannedShoppingList: GetPlannedShoppingListUseCase,
+    getPlannedShoppingList: GetPlannedShoppingListUseCase,
     itemCandidateSearcher: ItemCandidateSearcher,
     private val undoableRecipeAdditions: UndoableRecipeAdditions,
 ) : ViewModel() {
