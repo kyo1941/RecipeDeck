@@ -28,6 +28,8 @@ style:
     forbiddenImports:
       - value: 'androidx.navigation3.*'
         reason: '画面は遷移の仕組みを受け取らず、コールバック関数を受け取る'
+      - value: 'androidx.lifecycle.viewmodel.navigation3.*'
+        reason: '画面は遷移の仕組みを受け取らず、コールバック関数を受け取る'
       - value: 'com.example.recipedeck.ui.navigation.RecipeDeckNavigation'
         reason: '画面は遷移の仕組みを受け取らず、コールバック関数を受け取る'
   UnusedImport:
