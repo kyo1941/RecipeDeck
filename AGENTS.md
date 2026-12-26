@@ -17,7 +17,7 @@ PR を作るときは、[docs/pull-requests.md](docs/pull-requests.md) の目安
 
 ## 名前を変えるとき
 
-- 古い名前を、Kotlin のコードのほか、`iosApp` の Swift と `docs/` でも grep で探して直す。Kotlin の参照の漏れはコンパイルで見つかるが、Swift から呼ぶ名前は iOS アプリのビルドまで流さないと見つからず、docs の記述はどこでも見つからないため
+- 古い名前を、Kotlin のコードのほか、`iosApp` の Swift と `docs/`、`config/detekt/` でも grep で探して直す。Kotlin の参照の漏れはコンパイルで見つかるが、Swift から呼ぶ名前は iOS アプリのビルドまで流さないと見つからず、docs の記述と、detekt の規則が指す名前はどこでも見つからないため。detekt の規則は、指す名前がなくなると、何も指摘しなくなる
 
 ## テストケースの一覧
 

@@ -3,11 +3,34 @@ coroutines:
     active: true
 
 potential-bugs:
+  # 種類が増えたときに、コンパイルエラーで気づくため
   ElseCaseInsteadOfExhaustiveWhen:
     active: true
     ignoredSubjectTypes:
       - 'kotlin.Boolean'
+  UnsafeCallOnNullableType:
+    active: true
 
 style:
+  ForbiddenImport/coroutinesInDomain:
+    active: true
+    includes: ['**/shared/domain/src/**']
+    forbiddenImports:
+      - value: 'kotlinx.coroutines.*'
+        reason: 'domain で使うコルーチンは、Repository の interface の型（Flow）だけにする'
+    allowedImports:
+      - 'kotlinx.coroutines.flow.Flow'
+  ForbiddenImport/navigationInScreen:
+    active: true
+    excludes:
+      - '**/ui/navigation/**'
+      - '**/ui/RecipeDeckApp.kt'
+    forbiddenImports:
+      - value: 'androidx.navigation3.*'
+        reason: '画面は遷移の仕組みを受け取らず、コールバック関数を受け取る'
+      - value: 'androidx.lifecycle.viewmodel.navigation3.*'
+        reason: '画面は遷移の仕組みを受け取らず、コールバック関数を受け取る'
+      - value: 'com.example.recipedeck.ui.navigation.RecipeDeckNavigation'
+        reason: '画面は遷移の仕組みを受け取らず、コールバック関数を受け取る'
   UnusedImport:
     active: true
