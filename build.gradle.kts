@@ -57,9 +57,12 @@ abstract class CheckModuleDependencies : DefaultTask() {
         val allowed = allowedDependencies.orNull
             ?: throw GradleException("${module.get()} の依存の向きが決まっていません。docs/architecture.md の「モジュール構成」で決め、ルートの build.gradle.kts に足してください。")
         val violations = declaredDependencies.get()
-            .filterKeys { it !in allowed }
             .mapValues { (dependency, configurations) ->
-                if (dependency in allowedOnlyInTests.get()) configurations.filterNot { "Test" in it || it.startsWith("test") } else configurations
+                when (dependency) {
+                    in allowedOnlyInTests.get() -> configurations.filterNot { "Test" in it || it.startsWith("test") }
+                    in allowed -> emptyList()
+                    else -> configurations
+                }
             }
             .filterValues { it.isNotEmpty() }
         if (violations.isNotEmpty()) {
