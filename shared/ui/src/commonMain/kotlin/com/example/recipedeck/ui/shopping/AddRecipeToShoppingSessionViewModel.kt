@@ -8,7 +8,6 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.recipe.RecipeId
-import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.ItemCandidateSearcher
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.usecase.recipe.GetRecipeResult

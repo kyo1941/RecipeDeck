@@ -1,0 +1,13 @@
+coroutines:
+  SuspendFunSwallowedCancellation:
+    active: true
+
+potential-bugs:
+  ElseCaseInsteadOfExhaustiveWhen:
+    active: true
+    ignoredSubjectTypes:
+      - 'kotlin.Boolean'
+
+style:
+  UnusedImport:
+    active: true

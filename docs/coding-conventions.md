@@ -69,8 +69,8 @@
 - 有無だけを表すものは nullable、それ以上の意味を持つ状態は `enum` か `sealed interface` にする（ケースごとに持つ値が異なる場合は `sealed interface` にする。どのケースも値を持たないなら、どちらでもよい）（[ドメイン層の方針](architecture.md#ドメイン層の方針)）
   - null は、その値が「ない」ことだけを表す。その値を持つ段階にいないこと（読み込み中など）を null に畳んで、変数・引数・関数の戻り値として持ち回らない。持ち回ると、読む側が「値がない」と取り違えるため。段階で分けるときは、`sealed interface` の `when` で分ける。1つの式の中で畳んで、その場で決着させるのはよい（`?: return` で抜ける、メソッドチェーンの中でまとめて扱う、など）
   - 条件を満たさず次の状態へ移れないときに、「始める次の状態がない」ことを null で返す遷移の関数（保存中に重ねて保存が呼ばれたときなど）は、有無を表すものとしてよい。移れない理由ごとに呼び出し側の振る舞いを分けるなら、`sealed interface` にする
-- 失敗の型を変換する `when`（および `sealed` / `enum` の分岐）では、`else` を使わない。種類が増えたときにコンパイルエラーで気づくため（[UseCase の方針](architecture.md#usecase-の方針)）
-- コルーチンの `CancellationException` は、どの層でも失敗型に変換したり握りつぶしたりせず、そのまま再送出する（[UseCase の方針](architecture.md#usecase-の方針)・[データ層の方針](architecture.md#データ層の方針)）
+- 失敗の型を変換する `when`（および `sealed` / `enum` の分岐）では、`else` を使わない。種類が増えたときにコンパイルエラーで気づくため。`sealed` / `enum` の分岐は detekt でも確かめる（[UseCase の方針](architecture.md#usecase-の方針)）
+- コルーチンの `CancellationException` は、どの層でも失敗型に変換したり握りつぶしたりせず、そのまま再送出する。detekt で見つけられるのは、suspend 関数を直接呼ぶ `runCatching` と `try` / `catch` での握りつぶしだけなので、`outcomeOf` のように受け取った処理を呼ぶ形と、Flow の `catch` は、レビューで見る（[UseCase の方針](architecture.md#usecase-の方針)・[データ層の方針](architecture.md#データ層の方針)）
 
 ## テスト
 

@@ -38,6 +38,12 @@ node .github/scripts/test-cases.js
 ./gradlew :androidApp:assembleDebug
 ```
 
+規約のうち、用意された規則で見分けられるものは detekt で確かめる。
+
+```sh
+./gradlew detekt
+```
+
 Kotlin のコードと Gradle の設定の書式は ktlint で確かめる。崩れは `./gradlew ktlintFormat` で直す。
 
 ```sh
