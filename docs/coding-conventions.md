@@ -4,6 +4,7 @@
 背景と経緯は [architecture.md](architecture.md) を正本とし、各節・各項から対応する箇所を指す。
 書き方の細かい決めごとで、architecture.md に元の記述がなく、規約だけに置く項もある。
 既存コードをまねれば同じ形になるもの（UseCase の受け取り方、`ScreenHolder` と `Screen` の分け方、Fake の作り方など）は、ここには書かない。
+detekt で確かめられる決まりも、`config/detekt/detekt.yml` を正本とし、ここには書かない。文章にも書くと、片方だけが古くなるためである。
 規約にないコードの組み立て方は、[Guide to app architecture](https://developer.android.com/topic/architecture) の推奨に合わせる。規約や architecture.md と食い違うときは、規約と architecture.md を優先する。
 
 ## 命名
@@ -58,7 +59,6 @@
   - UiState やその中の状態の型が関数を持っていても、Composable はプロパティを読むだけにし、関数は読むだけのものも呼ばない。読むだけの関数か状態を変える関数かは型から見分けられず、呼んでよい関数を書き手に選ばせると、操作の入口が ViewModel と状態の型の2つに分かれるため。Preview で見せる状態を組み立てるときは呼んでよい
   - 1件ごとに操作できるかのように、引数を取って読む値は、UiState のプロパティに展開して渡す
 - Composable の中で使う値は、それを使う部品を並べるスコープ（関数の本体、`items` のラムダの中など）の頭でまとめて定義し、部品を組み立てる途中で定義しない。どの値から画面を組み立てるかを、組み立ての前に読めるようにするため
-- 各画面はナビゲーションの仕組み（`RecipeDeckNavigation` など）を直接受け取らず、`onRecipeClick` のようなコールバック関数を受け取る。遷移のライブラリと `RecipeDeckNavigation` を画面で import していないかを、detekt で確かめる
 - 画面の操作は、`onRetry` のようなラムダで受け取る。操作を並べた interface（`〜Actions`）にするのは、同じ Composable を複数の ViewModel が使い、その操作を共有するときだけにする。そのときも、片方の画面にしかない操作は interface に足さず、ラムダで受け取る（[UI の方針](architecture.md#ui-の方針)）
 - 画面遷移で渡すのは対象の ID（と必要なら開き方を示す最小のフラグ）だけにし、エンティティの中身は渡さない。中身は遷移先の画面が自分で読む（渡した中身が古くなって食い違うのを防ぐため）
 - 画面に出す文言は `strings.xml` に置き、Composable に直書きしない（`@Preview` のダミーデータを除く）。文言にはコードの用語ではなく利用者の語（「レシピ」など）を使う。色と文字の大きさは直書きせず、テーマの値を使う
@@ -69,8 +69,6 @@
 - 有無だけを表すものは nullable、それ以上の意味を持つ状態は `enum` か `sealed interface` にする（ケースごとに持つ値が異なる場合は `sealed interface` にする。どのケースも値を持たないなら、どちらでもよい）（[ドメイン層の方針](architecture.md#ドメイン層の方針)）
   - null は、その値が「ない」ことだけを表す。その値を持つ段階にいないこと（読み込み中など）を null に畳んで、変数・引数・関数の戻り値として持ち回らない。持ち回ると、読む側が「値がない」と取り違えるため。段階で分けるときは、`sealed interface` の `when` で分ける。1つの式の中で畳んで、その場で決着させるのはよい（`?: return` で抜ける、メソッドチェーンの中でまとめて扱う、など）
   - 条件を満たさず次の状態へ移れないときに、「始める次の状態がない」ことを null で返す遷移の関数（保存中に重ねて保存が呼ばれたときなど）は、有無を表すものとしてよい。移れない理由ごとに呼び出し側の振る舞いを分けるなら、`sealed interface` にする
-- 失敗の型を変換する `when`（および `sealed` / `enum` の分岐）では、`else` を使わない。種類が増えたときにコンパイルエラーで気づくため。`sealed` / `enum` の分岐は detekt でも確かめる（[UseCase の方針](architecture.md#usecase-の方針)）
-- 製品のコードでは `!!` を使わない。null のときに、型で返さず例外で落ちるため。null のときにどうするかを、`?:` や `when` で書く。detekt で確かめる
 - コルーチンの `CancellationException` は、どの層でも失敗型に変換したり握りつぶしたりせず、そのまま再送出する。detekt で見つけられるのは、suspend 関数を直接呼ぶ `runCatching` と `try` / `catch` での握りつぶしだけなので、`outcomeOf` のように受け取った処理を呼ぶ形と、Flow の `catch` は、レビューで見る（[UseCase の方針](architecture.md#usecase-の方針)・[データ層の方針](architecture.md#データ層の方針)）
 
 ## テスト

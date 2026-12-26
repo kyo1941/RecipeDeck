@@ -3,6 +3,7 @@ coroutines:
     active: true
 
 potential-bugs:
+  # 種類が増えたときに、コンパイルエラーで気づくため
   ElseCaseInsteadOfExhaustiveWhen:
     active: true
     ignoredSubjectTypes:
@@ -21,7 +22,6 @@ style:
       - 'kotlinx.coroutines.flow.Flow'
   ForbiddenImport/navigationInScreen:
     active: true
-    includes: ['**/shared/ui/src/**']
     excludes:
       - '**/ui/navigation/**'
       - '**/ui/RecipeDeckApp.kt'
