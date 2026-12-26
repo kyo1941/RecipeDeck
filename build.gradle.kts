@@ -29,12 +29,13 @@ allprojects {
     configure<DetektExtension> {
         buildUponDefaultConfig = false
         config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+        // 既定のタスクは型を調べられず、型の要る規則を黙って飛ばすため、何も調べさせずに、型を調べるタスクを流す入口にする。
+        source.setFrom()
     }
     tasks.withType<Detekt>().configureEach {
         exclude { it.file.startsWith(generatedOutput) }
     }
     tasks.named("detekt") {
-        // 型を調べないと違反を見つけられない規則があり、このタスクは型を調べないため、型を調べるタスクも流す。
         dependsOn(tasks.matching { it.name in setOf("detektDebug", "detektMainJvm", "detektMainAndroid") })
     }
 }
