@@ -256,7 +256,7 @@ erDiagram
 - Repository 起因の失敗は、Repository ごとに定義した sealed interface（例: `RecipeRepositoryFailure`）で表現する。これは技術的要因に基づく分類であり、UI 層の関心事とは完全に分離されている。受け取る側の扱いは「UseCase の方針」に従う。今は Repository ごとに1つの型とし、メソッドによって発生しうる失敗の種類がずれてきたら、メソッドごとに型を分ける
 - データ層の実装では、利用する外部ライブラリから送出される例外を捕捉し、このドメイン失敗型にマッピングして返却する。これにより、UseCase 層が特定のライブラリに依存することを防ぐ
 - データ層の実装では、コルーチンの `CancellationException` を失敗型でラップせず、そのまま再送出（throw）する。失敗型にラップしてしまうと、全 UseCase 側でキャンセルの有無を個別に識別しなければならなくなるためである
-- この2つ（外部のライブラリの例外を失敗型にする、`CancellationException` を投げ直す）は、`:shared:data` の中の `outcomeOf` の1か所にまとめ、Repository と `TransactionRunner` の具象はそれを通す。ほかの場所で `Exception` をまとめて捕まえていないかを、detekt で確かめる。domain に置かないのは、例外を捕まえて失敗型にするのがデータ層の仕事で、domain に依存する UseCase から使えないようにするためである
+- この2つ（外部のライブラリの例外を失敗型にする、`CancellationException` を投げ直す）は、`:shared:data` の中の `outcomeOf` の1か所にまとめ、Repository と `TransactionRunner` の具象はそれを通す。domain に置かないのは、例外を捕まえて失敗型にするのがデータ層の仕事で、domain に依存する UseCase から使えないようにするためである
 - 表示し続ける読み出しのために、Repository に監視の口（`observeAll` など）を置き、`Flow<Outcome<…>>` を返す。1回だけ読む `suspend` の口（`findById`・`findAll` など）は、保存の前に読む UseCase と、開いたときに1回だけ読む画面のための `Get〜` の UseCase が使う
   - `:shared:domain` は kotlinx-coroutines-core に依存するが、使うのは Repository の interface の型（`Flow`）だけにする。dispatcher の切り替えなどは data の具象に閉じる
   - 読み出しの失敗では、監視を閉じない。表の変更を受けて読むたびに `outcomeOf` で包み、失敗も値として流す
