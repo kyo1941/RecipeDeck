@@ -73,6 +73,17 @@ abstract class CheckModuleDependencies : DefaultTask() {
     }
 }
 
+tasks.register("checkModuleDependencies") {
+    group = "verification"
+    description = "依存の向きの一覧に、今はないモジュールが書かれていないかを確かめる"
+    val missingModules = allowedModuleDependencies.keys + allowedModuleDependencies.values.flatten() + modulesOnlyForTests - subprojects.map { it.path }.toSet()
+    doLast {
+        if (missingModules.isNotEmpty()) {
+            throw GradleException("依存の向きの一覧にあるモジュールが見つかりません。ルートの build.gradle.kts を直してください。\n${missingModules.joinToString("\n")}")
+        }
+    }
+}
+
 subprojects {
     if (!buildFile.exists()) return@subprojects
     val modulePath = path

@@ -52,6 +52,7 @@ DI の組み立てを `:shared:ui` ではなく `:shared:app` に置くのは、
 - OS ごとやテストのソースセットに足した依存も、同じ向きで調べる。`:shared:testing` への依存だけは、テストのソースセットなら、どのモジュールからでもよい
 - 調べるのは、依存を書く configuration（`api`・`implementation`・`compileOnly`・`runtimeOnly` と、ソースセットごとの同名のもの）だけにする。Kotlin のプラグインが内部の configuration に間接の依存を書き足し、それまで調べると正しい構成でも失敗するためである。そのため、KSP のプロセッサとして足した依存は調べない
 - 一覧にないモジュールは失敗にする。モジュールを足したときに、向きを決め忘れないようにするためである
+- 今はないモジュールが一覧に書かれているときも失敗にする。名前を変えた後の古い名前や書き間違いが、気づかれずに残らないようにするためである
 
 `:shared:data` は Room を `api` で公開する。`:shared:app` の DI の組み立てが、データベース（`RecipeDeckDatabase`。Room の `RoomDatabase` を継ぐ）とその作り方（`RoomDatabase.Builder`）を扱うためである。`:shared:ui` は `:shared:data` に依存しないので、画面のコードから Room は見えない。表の形（Entity）と DAO は `:shared:data` の `internal` にして、外に出さない。
 `:shared:app` は `:shared:ui` を `api` で公開する。`AppGraph` が `:shared:ui` の `ScreenViewModels` を継ぐので、`AppGraph` を持つ `:androidApp` にも親の型が見える必要があるためである。
