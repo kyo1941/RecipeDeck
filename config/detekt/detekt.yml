@@ -1,14 +1,77 @@
 coroutines:
+  RedundantSuspendModifier:
+    active: true
+  SleepInsteadOfDelay:
+    active: true
+  SuspendFunInFinallySection:
+    active: true
   SuspendFunSwallowedCancellation:
     active: true
 
+empty-blocks:
+  EmptyCatchBlock:
+    active: true
+
+exceptions:
+  ErrorUsageWithThrowable:
+    active: true
+  NotImplementedDeclaration:
+    active: true
+  ObjectExtendsThrowable:
+    active: true
+  PrintStackTrace:
+    active: true
+  RethrowCaughtException:
+    active: true
+  ReturnFromFinally:
+    active: true
+  ThrowingExceptionFromFinally:
+    active: true
+  ThrowingNewInstanceOfSameException:
+    active: true
+  TooGenericExceptionCaught:
+    active: true
+    excludes: ['**/data/OutcomeOf.kt']
+
 potential-bugs:
+  AvoidReferentialEquality:
+    active: true
   # 種類が増えたときに、コンパイルエラーで気づくため
   ElseCaseInsteadOfExhaustiveWhen:
     active: true
     ignoredSubjectTypes:
       - 'kotlin.Boolean'
+  EqualsAlwaysReturnsTrueOrFalse:
+    active: true
+  EqualsWithHashCodeExist:
+    active: true
+  EqualsWithHashCodeUseSameFields:
+    active: true
+  ExplicitGarbageCollectionCall:
+    active: true
+  IgnoredReturnValue:
+    active: true
+  InvalidRange:
+    active: true
+  UnconditionalJumpStatementInLoop:
+    active: true
+  UnreachableCatchBlock:
+    active: true
+  UnreachableCode:
+    active: true
   UnsafeCallOnNullableType:
+    active: true
+  WrongEqualsTypeParameter:
+    active: true
+
+standard-library:
+  CharArrayToStringCall:
+    active: true
+  DontDowncastCollectionTypes:
+    active: true
+  IteratorHasNextCallsNextMethod:
+    active: true
+  IteratorNotThrowingNoSuchElementException:
     active: true
 
 style:
@@ -33,4 +96,15 @@ style:
       - value: 'com.example.recipedeck.ui.navigation.RecipeDeckNavigation'
         reason: '画面は遷移の仕組みを受け取らず、コールバック関数を受け取る'
   UnusedImport:
+    active: true
+  UnusedParameter:
+    active: true
+  UnusedPrivateClass:
+    active: true
+  UnusedPrivateFunction:
+    active: true
+    ignoreAnnotated: ['Preview']
+  UnusedPrivateProperty:
+    active: true
+  UnusedVariable:
     active: true

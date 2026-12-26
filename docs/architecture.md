@@ -26,7 +26,8 @@
 - 残った編集（「UI の方針」）は、型付きの DataStore（`datastore-core-okio`）に JSON で書く。版は 1.2.1
 - ログは Kermit を使う。共通のコードから Android の Logcat と iOS の OSLog の両方へ出せるためである（「UI の方針」）
 - 規約の一部は detekt で確かめ、CI でも流す。既定の規則は使わず、`config/detekt/detekt.yml` に書いた規則だけを使う。既定の規則には、規約で決めていない上限（1行の長さ、関数の数など）や、Composable の名前と Preview を誤って指摘するものが多いためである
-  - 規則を足すのは、規約やこのファイルで決めたことを、その規則で見分けられるときにする。決めていないことで CI を落とさないためで、使いたい規則があるときは、先に守ることを決めて、規則と同じ PR で書く
+  - 入れるのは、規約やこのファイルで決めたことを見分けられる規則と、破るとほぼ必ず誤りか消し忘れで、指摘されたら直すだけで済む規則にする。違反は必ず CI で落とす
+  - 正しい場面もある規則や、好みの範囲の規則は、警告としても入れない。指摘が当たっているかを毎回考えることになり、警告は見られなくなるためである
   - 版は 2.0.0-alpha.7 にする。安定版（1.23.8）は Kotlin 2.0 向けで、今の Kotlin に合わないためである。版ごとに対応する Kotlin が決まっているので、Kotlin を上げるときは detekt の版も合わせる
   - 調べるのは製品のコードだけにする。そのうち `iosMain` は調べられない。使う規則には型の情報が要るものがあり、detekt が型を調べられるのは JVM と Android のターゲットだけのためである
 - 画面遷移は Navigation 3（JetBrains の `navigation3-ui`）を使う。積み重ね（戻る操作で戻れる画面の並び）は、ライブラリではなくアプリが持つリストである
@@ -255,7 +256,7 @@ erDiagram
 - Repository 起因の失敗は、Repository ごとに定義した sealed interface（例: `RecipeRepositoryFailure`）で表現する。これは技術的要因に基づく分類であり、UI 層の関心事とは完全に分離されている。受け取る側の扱いは「UseCase の方針」に従う。今は Repository ごとに1つの型とし、メソッドによって発生しうる失敗の種類がずれてきたら、メソッドごとに型を分ける
 - データ層の実装では、利用する外部ライブラリから送出される例外を捕捉し、このドメイン失敗型にマッピングして返却する。これにより、UseCase 層が特定のライブラリに依存することを防ぐ
 - データ層の実装では、コルーチンの `CancellationException` を失敗型でラップせず、そのまま再送出（throw）する。失敗型にラップしてしまうと、全 UseCase 側でキャンセルの有無を個別に識別しなければならなくなるためである
-- この2つ（外部のライブラリの例外を失敗型にする、`CancellationException` を投げ直す）は、`:shared:data` の中の `outcomeOf` の1か所にまとめ、Repository と `TransactionRunner` の具象はそれを通す。domain に置かないのは、例外を捕まえて失敗型にするのがデータ層の仕事で、domain に依存する UseCase から使えないようにするためである
+- この2つ（外部のライブラリの例外を失敗型にする、`CancellationException` を投げ直す）は、`:shared:data` の中の `outcomeOf` の1か所にまとめ、Repository と `TransactionRunner` の具象はそれを通す。ほかの場所で `Exception` をまとめて捕まえていないかを、detekt で確かめる。domain に置かないのは、例外を捕まえて失敗型にするのがデータ層の仕事で、domain に依存する UseCase から使えないようにするためである
 - 表示し続ける読み出しのために、Repository に監視の口（`observeAll` など）を置き、`Flow<Outcome<…>>` を返す。1回だけ読む `suspend` の口（`findById`・`findAll` など）は、保存の前に読む UseCase と、開いたときに1回だけ読む画面のための `Get〜` の UseCase が使う
   - `:shared:domain` は kotlinx-coroutines-core に依存するが、使うのは Repository の interface の型（`Flow`）だけにする。dispatcher の切り替えなどは data の具象に閉じる
   - 読み出しの失敗では、監視を閉じない。表の変更を受けて読むたびに `outcomeOf` で包み、失敗も値として流す
