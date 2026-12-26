@@ -1,6 +1,4 @@
 coroutines:
-  RedundantSuspendModifier:
-    active: true
   SleepInsteadOfDelay:
     active: true
   SuspendFunInFinallySection:
@@ -31,6 +29,7 @@ exceptions:
     active: true
   TooGenericExceptionCaught:
     active: true
+    allowedExceptionNameRegex: '^$'
     excludes: ['**/data/OutcomeOf.kt']
 
 potential-bugs:
