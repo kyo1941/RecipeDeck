@@ -30,6 +30,8 @@
   - 正しい場面もある規則や、好みの範囲の規則は、警告としても入れない。指摘が当たっているかを毎回考えることになり、警告は見られなくなるためである
   - 版は 2.0.0-alpha.7 にする。安定版（1.23.8）は Kotlin 2.0 向けで、今の Kotlin に合わないためである。版ごとに対応する Kotlin が決まっているので、Kotlin を上げるときは detekt の版も合わせる
   - テストのソースセットは調べない。`iosMain` は調べられない。使う規則には型の情報が要るものがあり、detekt が型を調べられるのは JVM と Android のターゲットだけのためである
+- Kotlin のコンパイラの警告は、テストも含めてエラーにする。警告のままでは CI が通り、見られないまま増えるためである
+  - ライブラリや Kotlin を上げて警告が増えたら、同じ PR で直す
 - 画面遷移は Navigation 3（JetBrains の `navigation3-ui`）を使う。積み重ね（戻る操作で戻れる画面の並び）は、ライブラリではなくアプリが持つリストである
   - 版は Material 3 と同じく、Compose Multiplatform の対応表にあるもの（今は `1.2.0-rc01`）にする。JetBrains 版の `1.2.0` は Compose Multiplatform 1.13.0 の対応表の版なので、Compose Multiplatform を上げるときに一緒に上げる。対応表の3列目（「Navigation3 1.2.0」）は、元にした Google 版の版で、書く版ではない
   - 経路は1つの sealed にする。画面の書き漏れをコンパイルで見つけられ、積み重ねを保存するときに、iOS でも経路の多相の登録（`SerializersModule`）が要らないためである。登録が要るのは、`rememberNavBackStack` で `NavKey` のまま保存するときである
