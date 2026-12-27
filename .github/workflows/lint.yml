@@ -39,6 +39,10 @@ jobs:
           workflow-file: .github/workflows/lint.yml
       - name: Run ktlint and detekt
         run: ./gradlew ktlintCheck detekt --continue
+      - name: Count downloads
+        if: always()
+        run: |
+          echo "RESULT files=$(find ~/.gradle/caches/modules-2/files-2.1 -type f -newer "$RUNNER_TEMP/marker" | wc -l) all=$(find ~/.gradle/caches/modules-2/files-2.1 -type f | wc -l)"
       - uses: ./.github/actions/record-success
         with:
           key: ${{ needs.find-previous-success.outputs.lint-key }}

@@ -44,6 +44,10 @@ jobs:
           workflow-file: .github/workflows/architecture.yml
       - name: Check module dependencies
         run: ./gradlew checkModuleDependencies --continue
+      - name: Count downloads
+        if: always()
+        run: |
+          echo "RESULT files=$(find ~/.gradle/caches/modules-2/files-2.1 -type f -newer "$RUNNER_TEMP/marker" | wc -l) all=$(find ~/.gradle/caches/modules-2/files-2.1 -type f | wc -l)"
       - uses: ./.github/actions/record-success
         with:
           key: ${{ needs.find-previous-success.outputs.module-dependencies-key }}

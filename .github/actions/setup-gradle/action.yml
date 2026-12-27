@@ -25,7 +25,7 @@ runs:
         echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
         echo "hash=$HASH" >> "$GITHUB_OUTPUT"
     # 古いキャッシュに足して保存すると、使わなくなったファイルがたまり続けるため、main では一致するものだけを戻す。
-    - if: github.ref == 'refs/heads/main'
+    - if: true
       uses: actions/cache@v6
       with:
         path: |
@@ -33,7 +33,7 @@ runs:
           ~/.gradle/wrapper
         key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.hash }}
     # PR ごとに保存すると、キャッシュの上限を超え、main のキャッシュが追い出されるため、戻すだけにする。
-    - if: github.ref != 'refs/heads/main'
+    - if: false
       uses: actions/cache/restore@v6
       with:
         path: |
@@ -41,3 +41,5 @@ runs:
           ~/.gradle/wrapper
         key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.hash }}
         restore-keys: ${{ steps.key.outputs.prefix }}
+    - shell: bash
+      run: sleep 1; touch "$RUNNER_TEMP/marker"
