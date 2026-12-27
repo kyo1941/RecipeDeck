@@ -34,20 +34,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup-gradle
         with:
-          distribution: temurin
-          java-version: 25
-          cache: gradle
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-          # 既定のキーはジョブを区別せず、先に保存した別のジョブの、要るものが足りないキャッシュを使い続けるため、
-          # 既定の対象に、実行するタスクを書いたこのファイルを足す。
-          cache-dependency-path: |
-            **/*.gradle*
-            **/gradle.properties
-            **/gradle-wrapper.properties
-            gradle/*.versions.toml
-            .github/workflows/lint.yml
+          workflow-file: .github/workflows/lint.yml
       - name: Run ktlint and detekt
         run: ./gradlew ktlintCheck detekt --continue
       - uses: ./.github/actions/record-success
