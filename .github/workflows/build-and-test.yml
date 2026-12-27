@@ -102,12 +102,15 @@ jobs:
             **/gradle-wrapper.properties
             gradle/*.versions.toml
             .github/workflows/build-and-test.yml
+      - name: Find the Xcode version
+        id: xcode
+        run: echo "build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
       - name: Restore the Kotlin/Native compiler caches
         id: konan
         uses: actions/cache/restore@v6
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle.kts', 'gradle/*.versions.toml', '.github/workflows/build-and-test.yml') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('**/*.gradle.kts', 'gradle/*.versions.toml', '.github/workflows/build-and-test.yml') }}
       - name: Run iOS simulator tests and compile for iOS devices
         run: >-
           ./gradlew --continue
@@ -120,6 +123,11 @@ jobs:
         with:
           path: ~/.konan
           key: ${{ steps.konan.outputs.cache-primary-key }}
+      - name: Show how to discard the Kotlin/Native compiler caches
+        if: failure() && steps.konan.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.konan.outputs.cache-primary-key }}
+        run: echo "::notice title=コードに心当たりがない失敗のとき::Kotlin/Native のキャッシュが壊れている可能性があります。次のコマンドで消してから、このジョブを流し直してください： gh cache delete $KEY --repo $GITHUB_REPOSITORY"
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
