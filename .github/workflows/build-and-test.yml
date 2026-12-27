@@ -102,11 +102,24 @@ jobs:
             **/gradle-wrapper.properties
             gradle/*.versions.toml
             .github/workflows/build-and-test.yml
+      - name: Restore the Kotlin/Native compiler caches
+        id: konan
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle.kts', 'gradle/*.versions.toml') }}
       - name: Run iOS simulator tests and compile for iOS devices
         run: >-
           ./gradlew --continue
           iosSimulatorArm64Test
           compileKotlinIosArm64
+      # PR ごとに保存すると、キャッシュの上限を超え、ほかのキャッシュが追い出されるため、main でだけ保存する。
+      - name: Save the Kotlin/Native compiler caches
+        if: github.ref == 'refs/heads/main' && steps.konan.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan.outputs.cache-primary-key }}
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
