@@ -14,7 +14,7 @@ ksp = "2.3.12"
 room = "3.0.3"
 sqlite = "2.7.1"
 androidxTest = "1.7.0"
-kermit = "2.2.0"
+kermit = "2.2.1"
 datastore = "1.2.1"
 ktlint = "2.0.0"
 ktlintGradle = "15.0.1"
@@ -37,7 +37,7 @@ androidx-room-compiler = { group = "androidx.room3", name = "room3-compiler", ve
 androidx-sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqlite" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTest" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTest" }
-kermit = { group = "co.touchlab", name = "kermit", version.ref = "kermit" }
+kermit = "2.2.1"
 androidx-datastore-core-okio = { group = "androidx.datastore", name = "datastore-core-okio", version.ref = "datastore" }
 
 compose-runtime = { group = "org.jetbrains.compose.runtime", name = "runtime", version.ref = "composeMultiplatform" }
