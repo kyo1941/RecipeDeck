@@ -104,7 +104,10 @@ jobs:
             .github/workflows/build-and-test.yml
       - name: Find the Xcode version
         id: xcode
-        run: echo "build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
+        run: |
+          build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')
+          test -n "$build"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
       - name: Restore the Kotlin/Native compiler caches
         id: konan
         uses: actions/cache/restore@v6
@@ -127,7 +130,7 @@ jobs:
         if: failure() && steps.konan.outputs.cache-hit == 'true'
         env:
           KEY: ${{ steps.konan.outputs.cache-primary-key }}
-        run: echo "::notice title=コードに心当たりがない失敗のとき::Kotlin/Native のキャッシュが壊れている可能性があります。次のコマンドで消してから、このジョブを流し直してください： gh cache delete $KEY --repo $GITHUB_REPOSITORY"
+        run: echo "::notice title=コードに心当たりがない失敗のとき::Kotlin/Native のキャッシュが壊れている可能性があります。次のコマンドで消してから、このジョブを流し直してください（キャッシュは、次に main で iOS のジョブが流れたときに作り直されます）： gh cache delete $KEY --repo $GITHUB_REPOSITORY"
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
