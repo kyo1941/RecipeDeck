@@ -1,0 +1,53 @@
+name: iOS Check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [no-cache, cache, cache-broken-code]
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle.properties
+            **/gradle-wrapper.properties
+            gradle/*.versions.toml
+            .github/workflows/build-and-test.yml
+      - if: matrix.case != 'no-cache'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: konan-bench-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          fail-on-cache-miss: true
+      - if: matrix.case == 'cache-broken-code'
+        run: |
+          sed -i '' 's/raw.trim()/raw/' shared/domain/src/commonMain/kotlin/com/example/recipedeck/domain/NotBlankString.kt
+          sed -i '' 's/assertEquals("1\/4", /assertEquals("broken", /' shared/ui/src/commonTest/kotlin/com/example/recipedeck/ui/amount/MultiplierTextTest.kt
+          git diff --stat
+      - id: gradle
+        continue-on-error: ${{ matrix.case == 'cache-broken-code' }}
+        run: ./gradlew --continue iosSimulatorArm64Test compileKotlinIosArm64
+      - name: Count
+        if: always()
+        run: |
+          echo "RESULT ${{ matrix.case }} gradle=${{ steps.gradle.outcome }}"
+          python3 - <<'P'
+          import glob, xml.etree.ElementTree as E
+          for m in ("domain", "usecase", "data", "ui"):
+              r = [E.parse(f).getroot() for f in glob.glob(f"shared/{m}/build/test-results/iosSimulatorArm64Test/*.xml")]
+              print("RESULT", m, "tests", sum(int(x.get("tests")) for x in r), "failures", sum(int(x.get("failures")) for x in r), "skipped", sum(int(x.get("skipped")) for x in r))
+          P
