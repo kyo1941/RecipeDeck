@@ -37,6 +37,7 @@ runs:
           .github/workflows/**
       run: |
         set -euo pipefail
+        exit 1
         excludes=()
         while IFS= read -r pattern; do
           if [[ -n "$pattern" ]]; then
