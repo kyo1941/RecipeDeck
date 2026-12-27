@@ -8,3 +8,5 @@ value class NotBlankString private constructor(val value: String) {
         fun of(raw: String): NotBlankString? = raw.trim().takeIf { it.isNotEmpty() }?.let(::NotBlankString)
     }
 }
+
+// 検証用
