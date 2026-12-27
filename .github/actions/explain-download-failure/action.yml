@@ -1,0 +1,9 @@
+name: Explain download failure
+description: Gradle がダウンロードに失敗していたら、配布元と理由を出す
+
+runs:
+  using: composite
+  steps:
+    # 失敗したステップのログだけを読んでも理由が見えるように、このステップも失敗させる。
+    - shell: bash
+      run: node .github/scripts/download-failures.js "$RUNNER_TEMP/gradle-operations-log.txt"

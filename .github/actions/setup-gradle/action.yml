@@ -44,5 +44,6 @@ runs:
         key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.hash }}
         restore-keys: ${{ steps.key.outputs.prefix }}
     # 既定では、429・5xx・切断のときのやり直しを約3秒で諦め、一時的な失敗でもジョブが落ちるため、約1分まで待たせる。
+    # 操作の記録は、ダウンロードの失敗でジョブが落ちたときに、理由を読むために残す。
     - shell: bash
-      run: echo "GRADLE_OPTS=-Dorg.gradle.internal.repository.max.tentatives=7" >> "$GITHUB_ENV"
+      run: echo "GRADLE_OPTS=-Dorg.gradle.internal.repository.max.tentatives=7 -Dorg.gradle.internal.operations.trace=$RUNNER_TEMP/gradle-operations" >> "$GITHUB_ENV"
