@@ -1,0 +1,45 @@
+name: Set up Gradle
+description: JDK を入れ、Gradle がダウンロードしたファイルをキャッシュから戻す
+
+inputs:
+  workflow-file:
+    description: 流すタスクを書いたワークフローのファイル。タスクを変えたら、キャッシュを作り直す
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 25
+        cache-jdk: true
+        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+    - id: key
+      shell: bash
+      env:
+        WORKFLOW_FILE: ${{ inputs.workflow-file }}
+        PREFIX: gradle-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+        HASH: ${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', inputs.workflow-file) }}
+      run: |
+        test -f "$WORKFLOW_FILE"
+        test -n "$HASH"
+        echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
+        echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+    # 古いキャッシュに足して保存すると、使わなくなったファイルがたまり続けるため、main では一致するものだけを戻す。
+    - if: github.ref == 'refs/heads/main'
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.hash }}
+    # PR ごとに保存すると、キャッシュの上限を超え、main のキャッシュが追い出されるため、戻すだけにする。
+    - if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.hash }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
