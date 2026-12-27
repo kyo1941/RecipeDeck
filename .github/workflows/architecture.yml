@@ -44,6 +44,7 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           # 既定のキーはジョブを区別せず、先に保存した別のジョブの、要るものが足りないキャッシュを使い続けるため、
           # 既定の対象に、実行するタスクを書いたこのファイルを足す。
           cache-dependency-path: |
