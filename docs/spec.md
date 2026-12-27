@@ -467,3 +467,5 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
 - [オンデバイス材料正規化 PoC](https://app.notion.com/p/3ec36b11d5ed81bc9e8afb2220965324)
 - [Item 同一性判定 PoC](https://app.notion.com/p/3ec36b11d5ed8103880cc354f4217c14)
 - [Safety-first Item 重複判定 PoC](https://app.notion.com/p/3ec36b11d5ed810c9934e5edceee4e21)
+
+<!-- verify 210 -->
