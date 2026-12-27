@@ -118,9 +118,15 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --continue iosSimulatorArm64Test compileKotlinIosArm64 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+      - name: Break the caches on purpose
+        if: steps.konan.outputs.cache-hit != 'true'
+        run: |
+          f=$(find ~/.konan -path '*gSTATIC-user-pl*' -name '*compose.ui:ui-cache.a' | head -1)
+          test -n "$f"
+          : > "$f"
       # PR ごとに保存すると、キャッシュの上限を超え、ほかのキャッシュが追い出されるため、main でだけ保存する。
       - name: Save the Kotlin/Native compiler caches
-        if: github.ref == 'refs/heads/main' && steps.konan.outputs.cache-hit != 'true'
+        if: steps.konan.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.konan
