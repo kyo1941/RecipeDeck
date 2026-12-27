@@ -43,6 +43,6 @@ runs:
           ~/.gradle/wrapper
         key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.hash }}
         restore-keys: ${{ steps.key.outputs.prefix }}
-    # 既定では、サーバーに拒否されると約3秒で諦め、一時的な拒否でもジョブが落ちるため、約1分まで待たせる。
+    # 既定では、429・5xx・切断のときのやり直しを約3秒で諦め、一時的な失敗でもジョブが落ちるため、約1分まで待たせる。
     - shell: bash
       run: echo "GRADLE_OPTS=-Dorg.gradle.internal.repository.max.tentatives=7" >> "$GITHUB_ENV"
