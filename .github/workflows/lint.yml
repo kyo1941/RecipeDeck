@@ -13,7 +13,23 @@ permissions:
   contents: read
 
 jobs:
+  find-previous-success:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lint-key: ${{ steps.lint.outputs.key }}
+      lint-found: ${{ steps.lint.outputs.found }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: lint
+        uses: ./.github/actions/find-previous-success
+        with:
+          job: lint
+
   lint:
+    needs: find-previous-success
+    # 調べるジョブが失敗したときも流す。何も書かないと、飛ばされて成功の扱いになるため。
+    if: ${{ !cancelled() && needs.find-previous-success.outputs.lint-found != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,3 +49,6 @@ jobs:
             .github/workflows/lint.yml
       - name: Run ktlint and detekt
         run: ./gradlew ktlintCheck detekt --continue
+      - uses: ./.github/actions/record-success
+        with:
+          key: ${{ needs.find-previous-success.outputs.lint-key }}

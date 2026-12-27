@@ -13,7 +13,28 @@ permissions:
   contents: read
 
 jobs:
+  find-previous-success:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      module-dependencies-key: ${{ steps.module-dependencies.outputs.key }}
+      module-dependencies-found: ${{ steps.module-dependencies.outputs.found }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: module-dependencies
+        uses: ./.github/actions/find-previous-success
+        with:
+          job: module-dependencies
+          unaffected-by: |
+            androidApp/src/**
+            shared/*/src/**
+            config/detekt/**
+            .editorconfig
+
   module-dependencies:
+    needs: find-previous-success
+    # 調べるジョブが失敗したときも流す。何も書かないと、飛ばされて成功の扱いになるため。
+    if: ${{ !cancelled() && needs.find-previous-success.outputs.module-dependencies-found != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,3 +54,6 @@ jobs:
             .github/workflows/architecture.yml
       - name: Check module dependencies
         run: ./gradlew checkModuleDependencies --continue
+      - uses: ./.github/actions/record-success
+        with:
+          key: ${{ needs.find-previous-success.outputs.module-dependencies-key }}

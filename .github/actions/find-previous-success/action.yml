@@ -1,0 +1,57 @@
+name: Find previous success
+description: 結果に影響するファイルの中身が、ジョブが前に成功したときと同じかを調べる
+
+inputs:
+  job:
+    description: 調べるジョブの ID
+    required: true
+  unaffected-by:
+    description: どのジョブにも影響しないファイルに加えて、このジョブの結果に影響しないファイル（1行に1つの glob）
+    default: ''
+
+outputs:
+  key:
+    description: 結果に影響するファイルの中身を表すキー
+    value: ${{ steps.key.outputs.key }}
+  found:
+    description: 同じ中身で成功したことがあれば true
+    value: ${{ steps.lookup.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env:
+        JOB: ${{ inputs.job }}
+        UNAFFECTED_BY: ${{ inputs.unaffected-by }}
+        # 影響するファイルを並べると、モジュールを足したときに漏れても気づけないため、影響しないものを除く。
+        UNAFFECTED_BY_ANY: |
+          docs/**
+          *.md
+          .agents/**
+          .claude/**
+          iosApp/**
+          .github/*.md
+          .github/scripts/**
+          .github/workflows/**
+      run: |
+        set -euo pipefail
+        excludes=()
+        while IFS= read -r pattern; do
+          if [[ -n "$pattern" ]]; then
+            excludes+=(":(top,glob,exclude)$pattern")
+          fi
+        done <<< "$UNAFFECTED_BY_ANY"$'\n'"$UNAFFECTED_BY"
+        workflow="${GITHUB_WORKFLOW_REF%%@*}"
+        workflow="${workflow#"$GITHUB_REPOSITORY"/}"
+        files="$(git ls-files --stage -- ':(top)' "${excludes[@]}")"
+        own_workflow="$(git ls-files --stage --error-unmatch -- "$workflow")"
+        hash="$(printf '%s\n%s\n' "$files" "$own_workflow" | git hash-object --stdin)"
+        echo "key=success-$JOB-$hash" >> "$GITHUB_OUTPUT"
+    - id: lookup
+      uses: actions/cache/restore@v6
+      with:
+        path: .previous-success
+        key: ${{ steps.key.outputs.key }}
+        lookup-only: true
