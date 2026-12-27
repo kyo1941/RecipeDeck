@@ -10,7 +10,7 @@ class NotBlankStringTest {
     @Test
     @TestCase(Situation.NORMAL)
     fun 前後の空白を除いた文字列になる() {
-        assertEquals("麻婆豆腐", NotBlankString.of("　麻婆豆腐 \n")?.value)
+        assertEquals("検証用の失敗", NotBlankString.of("　麻婆豆腐 \n")?.value)
     }
 
     @Test
