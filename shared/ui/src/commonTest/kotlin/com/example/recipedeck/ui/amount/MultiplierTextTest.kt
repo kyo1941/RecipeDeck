@@ -14,7 +14,7 @@ class MultiplierTextTest {
     @Test
     @TestCase(Situation.NORMAL)
     fun 倍率の表示にも読むだけの分量と同じ上限の決まりを使う() {
-        assertEquals("1/4", multiplierText(1, 4))
+        assertEquals("broken", multiplierText(1, 4))
         assertEquals("2", multiplierText(2, 1))
         assertEquals("9999/4", multiplierText(9_999, 4))
         assertEquals("2500.25", multiplierText(10_001, 4))
