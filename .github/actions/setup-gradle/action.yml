@@ -18,9 +18,11 @@ runs:
     - id: key
       shell: bash
       env:
+        WORKFLOW_FILE: ${{ inputs.workflow-file }}
         PREFIX: gradle-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
         HASH: ${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', inputs.workflow-file) }}
       run: |
+        test -f "$WORKFLOW_FILE"
         test -n "$HASH"
         echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
         echo "hash=$HASH" >> "$GITHUB_OUTPUT"
