@@ -102,17 +102,22 @@ jobs:
             **/gradle-wrapper.properties
             gradle/*.versions.toml
             .github/workflows/build-and-test.yml
+      - name: Find the Xcode version
+        id: xcode
+        run: |
+          build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')
+          test -n "$build"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
       - name: Restore the Kotlin/Native compiler caches
         id: konan
         uses: actions/cache/restore@v6
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle.kts', 'gradle/*.versions.toml', '.github/workflows/build-and-test.yml') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.build }}-${{ hashFiles('**/*.gradle.kts', 'gradle/*.versions.toml', '.github/workflows/build-and-test.yml') }}
       - name: Run iOS simulator tests and compile for iOS devices
-        run: >-
-          ./gradlew --continue
-          iosSimulatorArm64Test
-          compileKotlinIosArm64
+        run: |
+          set -o pipefail
+          ./gradlew --continue iosSimulatorArm64Test compileKotlinIosArm64 2>&1 | tee "$RUNNER_TEMP/gradle.log"
       # PR ごとに保存すると、キャッシュの上限を超え、ほかのキャッシュが追い出されるため、main でだけ保存する。
       - name: Save the Kotlin/Native compiler caches
         if: github.ref == 'refs/heads/main' && steps.konan.outputs.cache-hit != 'true'
@@ -120,6 +125,15 @@ jobs:
         with:
           path: ~/.konan
           key: ${{ steps.konan.outputs.cache-primary-key }}
+      # 失敗したステップのログだけを読んでも案内が見えるように、このステップも失敗させる。
+      - name: Show how to recover from broken Kotlin/Native compiler caches
+        if: failure() && steps.konan.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.konan.outputs.cache-primary-key }}
+        run: |
+          grep -qE '^> Task :.*:link[A-Za-z0-9]+ FAILED' "$RUNNER_TEMP/gradle.log" || exit 0
+          echo "::error title=Kotlin/Native のキャッシュが壊れている可能性があります::キャッシュを使った実行で、リンクに失敗しました。設定でキャッシュを無効にせず、次のコマンドでキャッシュを消して流し直してください。%0Agh cache delete $KEY --repo $GITHUB_REPOSITORY && gh run rerun $GITHUB_RUN_ID --failed --repo $GITHUB_REPOSITORY%0A流し直しても落ちるなら、原因はキャッシュではありません。"
+          exit 1
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
