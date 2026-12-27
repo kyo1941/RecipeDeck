@@ -13,8 +13,40 @@ permissions:
   contents: read
 
 jobs:
+  find-previous-success:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jvm-and-android-key: ${{ steps.jvm-and-android.outputs.key }}
+      jvm-and-android-found: ${{ steps.jvm-and-android.outputs.found }}
+      ios-key: ${{ steps.ios.outputs.key }}
+      ios-found: ${{ steps.ios.outputs.found }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: jvm-and-android
+        uses: ./.github/actions/find-previous-success
+        with:
+          job: jvm-and-android
+          unaffected-by: |
+            shared/*/src/ios*/**
+            shared/*/src/androidDeviceTest/**
+            config/detekt/**
+            .editorconfig
+      - id: ios
+        uses: ./.github/actions/find-previous-success
+        with:
+          job: ios
+          unaffected-by: |
+            androidApp/src/**
+            shared/*/src/android*/**
+            config/detekt/**
+            .editorconfig
+
   jvm-and-android:
     name: JVM / Android
+    needs: find-previous-success
+    # 調べるジョブが失敗したときも流す。何も書かないと、飛ばされて成功の扱いになるため。
+    if: ${{ !cancelled() && needs.find-previous-success.outputs.jvm-and-android-found != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -44,9 +76,15 @@ jobs:
           name: jvm-test-reports
           path: shared/*/build/reports/tests
           if-no-files-found: ignore
+      - uses: ./.github/actions/record-success
+        with:
+          key: ${{ needs.find-previous-success.outputs.jvm-and-android-key }}
 
   ios:
     name: iOS
+    needs: find-previous-success
+    # 調べるジョブが失敗したときも流す。何も書かないと、飛ばされて成功の扱いになるため。
+    if: ${{ !cancelled() && needs.find-previous-success.outputs.ios-found != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -76,3 +114,6 @@ jobs:
           name: ios-test-reports
           path: shared/*/build/reports/tests
           if-no-files-found: ignore
+      - uses: ./.github/actions/record-success
+        with:
+          key: ${{ needs.find-previous-success.outputs.ios-key }}

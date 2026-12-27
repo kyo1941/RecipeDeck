@@ -1,0 +1,19 @@
+name: Record success
+description: 同じ中身のときに飛ばせるよう、ジョブが成功したことを残す
+
+inputs:
+  key:
+    description: find-previous-success が出したキー
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.key != ''
+      shell: bash
+      run: echo "$GITHUB_SHA" > .previous-success
+    - if: inputs.key != ''
+      uses: actions/cache/save@v6
+      with:
+        path: .previous-success
+        key: ${{ inputs.key }}
