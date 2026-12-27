@@ -38,7 +38,12 @@ jobs:
         with:
           workflow-file: .github/workflows/lint.yml
       - name: Run ktlint and detekt
-        run: ./gradlew ktlintCheck detekt --continue
+        env:
+          REFUSE: 1
+        run: |
+          python3 .github/refuse.py 18999 429 &
+          sleep 1
+          ./gradlew ktlintCheck detekt --continue
       - if: failure()
         uses: ./.github/actions/explain-download-failure
       - uses: ./.github/actions/record-success

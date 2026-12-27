@@ -30,4 +30,9 @@ class NotBlankStringTest {
     fun 前後の空白だけが違う文字列は同じになる() {
         assertEquals(NotBlankString.of("麻婆豆腐"), NotBlankString.of(" 麻婆豆腐"))
     }
+
+    @Test
+    fun 検証用に落とす() {
+        kotlin.test.assertTrue(false)
+    }
 }

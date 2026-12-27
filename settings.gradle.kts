@@ -1,5 +1,11 @@
 pluginManagement {
     repositories {
+        if (System.getenv("REFUSE") != null) {
+            maven {
+                url = uri("http://127.0.0.1:18999/m2")
+                isAllowInsecureProtocol = true
+            }
+        }
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -12,7 +18,7 @@ pluginManagement {
     }
 }
 plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+    id("org.gradle.toolchains.foojay-resolver-convention") version (if (System.getenv("REFUSE") != null) "9.9.9" else "1.0.0")
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
