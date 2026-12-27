@@ -24,6 +24,18 @@ describe('findUnrecoveredDownloads', () => {
     assert.deepEqual(findUnrecoveredDownloads(log), [{ location: PLUGIN, reason: '429', attempts: 2 }]);
   });
 
+  it('やり直すたびに理由が変わったとき、理由ごとに数える', () => {
+    const log = [
+      download(1, PLUGIN, refusal(503)),
+      download(2, PLUGIN, refusal(429)),
+      download(3, PLUGIN, refusal(503)),
+    ].join('\n');
+    assert.deepEqual(findUnrecoveredDownloads(log), [
+      { location: PLUGIN, reason: '503', attempts: 2 },
+      { location: PLUGIN, reason: '429', attempts: 1 },
+    ]);
+  });
+
   it('やり直して成功したファイルは含めない', () => {
     const log = [download(1, PLUGIN, refusal(429)), download(2, PLUGIN)].join('\n');
     assert.deepEqual(findUnrecoveredDownloads(log), []);

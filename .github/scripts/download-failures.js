@@ -29,14 +29,17 @@ function findUnrecoveredDownloads(operationsLog) {
     }
     if (operation.failure) {
       const reason = operation.failure.match(/Received status code (\d+)/)?.[1] ?? null;
-      const attempts = (failuresByLocation.get(location)?.attempts ?? 0) + 1;
-      failuresByLocation.set(location, { location, reason, attempts });
+      const attemptsByReason = failuresByLocation.get(location) ?? new Map();
+      attemptsByReason.set(reason, (attemptsByReason.get(reason) ?? 0) + 1);
+      failuresByLocation.set(location, attemptsByReason);
     } else {
       failuresByLocation.delete(location);
     }
   }
 
-  return [...failuresByLocation.values()];
+  return [...failuresByLocation].flatMap(([location, attemptsByReason]) =>
+    [...attemptsByReason].map(([reason, attempts]) => ({ location, reason, attempts })),
+  );
 }
 
 function describeDownloadFailures(failures) {
