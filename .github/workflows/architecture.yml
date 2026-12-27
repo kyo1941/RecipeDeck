@@ -44,6 +44,8 @@ jobs:
           workflow-file: .github/workflows/architecture.yml
       - name: Check module dependencies
         run: ./gradlew checkModuleDependencies --continue
+      - if: failure()
+        uses: ./.github/actions/explain-download-failure
       - uses: ./.github/actions/record-success
         with:
           key: ${{ needs.find-previous-success.outputs.module-dependencies-key }}
