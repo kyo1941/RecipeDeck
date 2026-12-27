@@ -107,7 +107,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle.kts', 'gradle/*.versions.toml') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle.kts', 'gradle/*.versions.toml', '.github/workflows/build-and-test.yml') }}
       - name: Run iOS simulator tests and compile for iOS devices
         run: >-
           ./gradlew --continue
