@@ -132,7 +132,7 @@ jobs:
           KEY: ${{ steps.konan.outputs.cache-primary-key }}
         run: |
           grep -qE '^> Task :.*:link[A-Za-z0-9]+ FAILED' "$RUNNER_TEMP/gradle.log" || exit 0
-          echo "::error title=Kotlin/Native のキャッシュが壊れている可能性があります::キャッシュを使った実行で、リンクに失敗しました。設定でキャッシュを無効にせず、次のコマンドでキャッシュを消して流し直してください。%0Agh cache delete $KEY --repo $GITHUB_REPOSITORY && gh run rerun $GITHUB_RUN_ID --failed --repo $GITHUB_REPOSITORY%0A流し直しても落ちるなら、原因はキャッシュではなくコードです。消したキャッシュは、次に main で iOS のジョブが流れたときに作り直されます。"
+          echo "::error title=Kotlin/Native のキャッシュが壊れている可能性があります::キャッシュを使った実行で、リンクに失敗しました。設定でキャッシュを無効にせず、次のコマンドでキャッシュを消して流し直してください。%0Agh cache delete $KEY --repo $GITHUB_REPOSITORY && gh run rerun $GITHUB_RUN_ID --failed --repo $GITHUB_REPOSITORY%0A流し直しても落ちるなら、原因はキャッシュではありません。"
           exit 1
       - name: Upload test reports
         if: failure()
