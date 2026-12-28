@@ -10,7 +10,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.recipedeck"
+        applicationId = "com.kyo1941.recipedeck"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

@@ -42,7 +42,7 @@ PR が対象にする画面の大きさ（タブレットなど）がほかに�
 
 ```sh
 export PATH="$PATH:$HOME/Library/Android/sdk/cmdline-tools/latest/bin:$HOME/Library/Android/sdk/platform-tools:$HOME/Library/Android/sdk/emulator"
-P=com.example.recipedeck                          # Android の applicationId と iOS の bundle ID
+P=com.kyo1941.recipedeck                          # Android の applicationId と iOS の bundle ID
 AVD=${AVD:-Pixel_9_Pro}
 SIM=${SIM:-"iPhone 18 Pro"}
 U=$(xcrun simctl list devices | grep -F "$SIM (" | head -1 | grep -oE '[0-9A-F-]{36}')
@@ -56,7 +56,7 @@ OUT=<撮ったものを置くディレクトリ>                     # repo の�
 android emulator start --headless $AVD     # 起動しきるまで待って返る
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 .agents/skills/capture-screens/scripts/app-data.sh android backup $OUT
-adb shell am start -n $P/.MainActivity
+adb shell am start -n $P/com.example.recipedeck.MainActivity
 ```
 
 - 止めるときは `android emulator stop $AVD`。データは次の起動に残る
@@ -188,7 +188,7 @@ xcrun simctl launch $U $P
 ### 最初の読み込みの失敗
 
 ```sh
-.agents/skills/capture-screens/scripts/app-data.sh android break-db; adb shell am start -n $P/.MainActivity
+.agents/skills/capture-screens/scripts/app-data.sh android break-db; adb shell am start -n $P/com.example.recipedeck.MainActivity
 .agents/skills/capture-screens/scripts/app-data.sh android repair-db
 
 .agents/skills/capture-screens/scripts/app-data.sh ios break-db; xcrun simctl launch $U $P

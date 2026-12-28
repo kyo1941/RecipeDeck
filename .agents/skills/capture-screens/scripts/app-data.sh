@@ -4,7 +4,7 @@
 #        app-data.sh ios <mount-small|unmount-small>
 set -euo pipefail
 
-P=com.example.recipedeck
+P=com.kyo1941.recipedeck
 OS=${1:?android か ios を指定する}
 CMD=${2:?コマンドを指定する}
 DIR=${3:-}
