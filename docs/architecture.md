@@ -73,9 +73,6 @@ iOS の最小の版（deployment target）は 18.5 にしている。Compose Mul
 上げるのは、使うライブラリの最低の版が上がったときか、18.5 にない iOS の API が要るようになったときとする。画面は Compose Multiplatform で作り、Swift のコードは入口だけなので、新しい iOS の API が要ることは少ない。
 Android の minSdk は 24 で、Compose Multiplatform の最低（API 21）を満たしている。
 
-アプリ ID（Android の `applicationId` と iOS の bundle ID）は、両 OS とも `com.kyo1941.recipedeck` にする。変えると別のアプリとして扱われ、端末のデータが引き継がれないので、変えない。
-Kotlin のパッケージ名と `namespace` は `com.example.recipedeck` で、アプリ ID とは一致しない。ストアにも端末のデータにも関わらないので、アプリ ID にそろえていない。
-
 ## ドメイン層の方針
 
 - ドメイン層の型は、データ構造と不変条件（invariant）の保持に専念する。操作（メソッド）は UseCase 実装時に必要な分だけ追加する。先行して定義したドメイン型が UseCase の実装に伴い変化することは健全であるとみなす
