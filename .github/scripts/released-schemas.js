@@ -11,7 +11,7 @@ function git(directory, ...args) {
 }
 
 function findRewrittenSchemas(directory) {
-  return git(directory, 'tag', '--list', 'v*').flatMap((release) =>
+  return git(directory, 'tag', '--list', 'v*', '--merged', 'HEAD').flatMap((release) =>
     git(directory, 'diff', '--name-only', '--no-renames', '--diff-filter=a', release, '--', SCHEMAS).map((schema) => ({
       release,
       schema,

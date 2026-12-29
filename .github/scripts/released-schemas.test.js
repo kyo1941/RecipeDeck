@@ -53,4 +53,12 @@ describe('findRewrittenSchemas', () => {
     commit(VERSION_2, 'new');
     assert.deepEqual(findRewrittenSchemas(directory), []);
   });
+
+  it('今のブランチに入っていない版とは比べない', () => {
+    git('switch', '-qc', 'release');
+    commit(VERSION_2, 'new');
+    git('tag', 'v0.2.0');
+    git('switch', '-q', '-');
+    assert.deepEqual(findRewrittenSchemas(directory), []);
+  });
 });
