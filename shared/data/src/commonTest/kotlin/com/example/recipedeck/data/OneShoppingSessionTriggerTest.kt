@@ -7,6 +7,7 @@ import com.example.recipedeck.testing.Situation
 import com.example.recipedeck.testing.TestCase
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 class OneShoppingSessionTriggerTest {
@@ -43,7 +44,9 @@ class OneShoppingSessionTriggerTest {
         }
 
         buildRecipeDeckDatabase(builder).use { database ->
-            assertTrue(database.insertSession("session-2").isFailure)
+            val rejection = database.insertSession("session-2").exceptionOrNull()
+
+            assertContains(rejection?.message.orEmpty(), "進行中の Session はすでにある")
         }
     }
 

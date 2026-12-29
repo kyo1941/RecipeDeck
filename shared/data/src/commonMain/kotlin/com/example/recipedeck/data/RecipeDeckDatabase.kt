@@ -55,19 +55,16 @@ fun buildRecipeDeckDatabase(builder: RoomDatabase.Builder<RecipeDeckDatabase>): 
 /**
  * 進行中の Session を最大1件に保つ。
  * Room には行の数を縛る手段がないため、Room が検証しないトリガーで守る。
- * 表を作り直す移行ではトリガーも消え、Room はそれに気づかないので、作るときだけでなく、開くたびに作り直す。
+ * 表を作り直す移行ではトリガーも消え、Room はそれに気づかないので、作るときだけでなく、開くたびに、なければ作る。
  */
 private object OneShoppingSessionTrigger : RoomDatabase.Callback() {
     override suspend fun onOpen(connection: SQLiteConnection) {
-        connection.execSQL("BEGIN IMMEDIATE TRANSACTION")
-        connection.execSQL("DROP TRIGGER IF EXISTS one_shopping_session_before_insert")
         connection.execSQL(
             """
-            CREATE TRIGGER one_shopping_session_before_insert BEFORE INSERT ON shopping_session
+            CREATE TRIGGER IF NOT EXISTS one_shopping_session_before_insert BEFORE INSERT ON shopping_session
             WHEN EXISTS (SELECT 1 FROM shopping_session WHERE id <> NEW.id)
             BEGIN SELECT RAISE(ABORT, '進行中の Session はすでにある'); END
             """,
         )
-        connection.execSQL("END TRANSACTION")
     }
 }
