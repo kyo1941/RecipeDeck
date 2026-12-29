@@ -295,7 +295,12 @@ erDiagram
   - 購入の記録から Session への外部キーは `CASCADE` にする。履歴を持たず、購入の記録の寿命が Session と同じためである。Session を消す操作（買い物を終える、追加を元に戻して空になる）は、購入の記録を別に消さなくてよい
   - 購入の記録から内訳への外部キーは張らない。内訳は Session 内の材料と手動追加の2つの表に分かれ、Session の保存で中の行を入れ直すためである
   - Recipe の状態・分量の入力形式・単位は、Kotlin の enum の名前ではなく、data で決めた固定の文字列（`draft`・`fraction`・`gram` など）で持つ。Room の既定（enum の名前をそのまま書く）では、enum の名前を変えただけで保存済みの値が読めなくなるためである。書く側の変換は `when` で書き、enum に値が増えたらコンパイルで分かるようにする
-  - データベースは今は版 1 で、スキーマの書き出し（`exportSchema`）はしていない。リリースまでは、表を変えても版 1 のまま変えてよい（開発中の端末では、アプリを入れ直して作り直す）
+  - データベースは今は版 1 で、版ごとのスキーマを `shared/data/schemas` に JSON で書き出し（`exportSchema`）、コミットする。JSON はビルドで書き出される
+    - v0.1.0 を配布するまでは、表を変えても版 1 のまま変えてよい（開発中の端末では、アプリを入れ直して作り直す）。v0.1.0 からは、使い始めたデータを後の版へ残すので、配布した版の表は変えず、版を上げて移行を書く
+    - 版を上げずに表を変えると、使っている端末でデータベースを開けなくなるが、新しいデータベースで流すテストでは気づけない。そのため、`v` で始まるタグの時点にあった JSON が変わっていないかを CI で確かめる。JSON のコミット漏れも CI で確かめる
+    - 移行は、JSON の差分から Room が作る自動の移行（`@AutoMigration`）を基本にする。列や表の削除と改名は、spec の注釈で示す。値の変換や表の分割のように、差分から決まらないときだけ、SQL を手で書く（`Migration`）
+    - 移行の経路がないときにデータを消して作り直す設定（`fallbackToDestructiveMigration`）は使わない。移行の書き漏れで、使い始めたデータが黙って消えるためである
+    - 移行は、版を上げる PR で、Room の `MigrationTestHelper`（`room3-testing`）を使ってテストする。古い版のデータベースを JSON から作って行を入れ、移行した後に、表の形と、入れた行が残っていることの両方を確かめる。行を写し忘れた移行は、表の形だけでは見つからないためである。`MigrationTestHelper` は `buildRecipeDeckDatabase` の callback を呼ばないので、トリガーは別のテスト（`OneShoppingSessionTriggerTest`）で確かめる
 - Recipe の保存は、Recipe の行を上書きし、その Recipe の材料の行をすべて消して並び順を振り直して入れる。3つの書き込みは Repository の中で1つのトランザクション（`withWriteTransaction`）にまとめる。読み出しも、Recipe の行と材料の行を1つの読み出しのトランザクション（`withReadTransaction`）で読み、違う時点の行が混ざらないようにする。`TransactionRunner` の中から呼ばれたときは、Room が外側の接続を使い回し、中のトランザクションを `SAVEPOINT` にするので、外側で取り消せば一緒に取り消される（room3-runtime 3.0.3 の `ConnectionPoolImpl`。`RoomRecipeRepositoryTransactionTest` で確かめている）
 - Recipe の削除（`delete`）は、Recipe の行だけを消す。材料の行は外部キーの `CASCADE` で一緒に消え、Item は残る。もうない Recipe の削除も成功とする。消したい Recipe がない状態になっていることに変わりはないためである
 - Session の保存も Recipe と同じく、Session の行を上書きし、その Session の中の行をすべて消して入れ直す。1つの書き込みのトランザクションにまとめ、読み出しも1つの読み出しのトランザクションで読む。購入の記録は Session の行だけを指し、Session の中の行は指さないので、中の行を入れ直しても購入の記録は消えない。消す順は Session 内の Recipe（材料も `CASCADE` で消える）が先、品目が後（材料から指されているため）。Session の削除（`delete`）も同じく1つの書き込みのトランザクションで、Session 内の Recipe・品目・Session の行の順に消す

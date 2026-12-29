@@ -32,7 +32,7 @@ import com.example.recipedeck.data.shopping.ShoppingSessionEntity
         PurchaseRecordEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 @ConstructedBy(RecipeDeckDatabaseConstructor::class)
 abstract class RecipeDeckDatabase : RoomDatabase() {
