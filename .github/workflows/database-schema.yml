@@ -1,0 +1,28 @@
+name: Database Schema
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: database-schema-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  released-schemas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # 配布した版のタグと比べるため、タグと、その時点のファイルも取る。
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check that released schemas are unchanged
+        run: node .github/scripts/released-schemas.js

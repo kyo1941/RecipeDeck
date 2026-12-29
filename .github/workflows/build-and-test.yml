@@ -59,6 +59,13 @@ jobs:
           ./gradlew --continue
           jvmTest
           :androidApp:assembleDebug
+      - name: Check that the exported database schemas are committed
+        run: |
+          changes="$(git status --porcelain -- shared/data/schemas)"
+          test -z "$changes" && exit 0
+          echo "$changes"
+          echo "::error title=データベースのスキーマがコミットされていません::表の定義と shared/data/schemas の JSON が食い違っています。手元でビルドして書き出された JSON を、コミットしてください。"
+          exit 1
       - if: failure()
         uses: ./.github/actions/explain-download-failure
       - name: Upload test reports

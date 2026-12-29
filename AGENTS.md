@@ -66,6 +66,12 @@ node .github/scripts/test-cases.js check
 ./gradlew checkModuleDependencies
 ```
 
+配布した版のデータベースのスキーマが変わっていないかを確かめる。守ることは [docs/architecture.md](docs/architecture.md#データ層の方針) に沿う。
+
+```sh
+node .github/scripts/released-schemas.js
+```
+
 iOS アプリのビルドは時間がかかるので、PR の前と、ビルドの設定（Gradle・Xcode のプロジェクト・モジュールの構成）を変えたときに流す。
 
 ```sh
