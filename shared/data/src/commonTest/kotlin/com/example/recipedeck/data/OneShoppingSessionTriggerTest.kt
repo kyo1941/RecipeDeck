@@ -4,6 +4,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import com.example.recipedeck.testing.Situation
 import com.example.recipedeck.testing.TestCase
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -29,5 +30,27 @@ class OneShoppingSessionTriggerTest {
         database.write("DELETE FROM shopping_session WHERE id = 'session-1'").getOrThrow()
 
         assertTrue(database.insertSession("session-2").isSuccess)
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun トリガーが消えたデータベースでも開き直すと別のSessionは入れられない() = runTest {
+        val builder = recipeDeckFileTestDatabaseBuilder()
+        buildRecipeDeckDatabase(builder).use { database ->
+            database.insertSession("session-1").getOrThrow()
+            database.write("DROP TRIGGER one_shopping_session_before_insert").getOrThrow()
+        }
+
+        buildRecipeDeckDatabase(builder).use { database ->
+            assertTrue(database.insertSession("session-2").isFailure)
+        }
+    }
+
+    private inline fun RecipeDeckDatabase.use(block: (RecipeDeckDatabase) -> Unit) {
+        try {
+            block(this)
+        } finally {
+            close()
+        }
     }
 }
