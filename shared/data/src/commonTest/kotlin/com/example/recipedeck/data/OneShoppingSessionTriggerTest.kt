@@ -1,5 +1,6 @@
 package com.example.recipedeck.data
 
+import androidx.room3.RoomDatabase
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import com.example.recipedeck.testing.Situation
@@ -9,10 +10,10 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class OneShoppingSessionTriggerTest {
-    private suspend fun RecipeDeckDatabase.write(sql: String): Result<Unit> =
+    private suspend fun RoomDatabase.write(sql: String): Result<Unit> =
         runCatching { useWriterConnection { it.executeSQL(sql) } }
 
-    private suspend fun RecipeDeckDatabase.insertSession(id: String): Result<Unit> =
+    private suspend fun RoomDatabase.insertSession(id: String): Result<Unit> =
         write("INSERT INTO shopping_session (id, created_at_epoch_millis) VALUES ('$id', 0)")
 
     @Test
@@ -46,7 +47,7 @@ class OneShoppingSessionTriggerTest {
         }
     }
 
-    private inline fun RecipeDeckDatabase.use(block: (RecipeDeckDatabase) -> Unit) {
+    private inline fun RoomDatabase.use(block: (RoomDatabase) -> Unit) {
         try {
             block(this)
         } finally {
