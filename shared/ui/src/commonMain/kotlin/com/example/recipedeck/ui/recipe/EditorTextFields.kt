@@ -21,6 +21,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
@@ -34,7 +35,7 @@ internal fun UnframedTextField(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     textStyle: TextStyle = MaterialTheme.typography.titleMedium,
-    isError: Boolean = false,
+    errorMessage: String? = null,
     singleLine: Boolean = true,
     minLines: Int = 1,
     placeholder: String = label,
@@ -43,7 +44,7 @@ internal fun UnframedTextField(
     val colors = OutlinedTextFieldDefaults.colors()
     val placeholderColor = when {
         !enabled -> colors.disabledPlaceholderColor
-        isError -> MaterialTheme.colorScheme.error
+        errorMessage != null -> MaterialTheme.colorScheme.error
         else -> colors.unfocusedPlaceholderColor
     }
 
@@ -56,7 +57,10 @@ internal fun UnframedTextField(
         keyboardOptions = keyboardOptions,
         textStyle = textStyle.copy(color = if (enabled) colors.unfocusedTextColor else colors.disabledTextColor),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        modifier = modifier.semantics { contentDescription = label },
+        modifier = modifier.semantics {
+            contentDescription = label
+            if (errorMessage != null) error(errorMessage)
+        },
         decorationBox = { innerTextField ->
             Box(
                 Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp),

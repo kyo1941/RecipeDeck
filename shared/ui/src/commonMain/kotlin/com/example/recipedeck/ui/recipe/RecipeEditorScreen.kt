@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -84,6 +85,7 @@ import com.example.recipedeck.ui.resources.recipe_editor_save_failed
 import com.example.recipedeck.ui.resources.recipe_editor_title_create
 import com.example.recipedeck.ui.resources.recipe_editor_title_edit
 import com.example.recipedeck.ui.resources.recipe_editor_unit_none
+import com.example.recipedeck.ui.resources.recipe_editor_unit_selector
 import com.example.recipedeck.ui.resources.recipe_load_failed
 import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import com.example.recipedeck.ui.resources.storage_shortage_hint
@@ -273,7 +275,8 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
 @Composable
 private fun NameField(name: String, isRequired: Boolean, isEditable: Boolean, onNameChange: (String) -> Unit) {
     val label = stringResource(Res.string.recipe_editor_name)
-    val labelColor = if (isRequired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val errorMessage = if (isRequired) stringResource(Res.string.recipe_editor_name_required) else null
+    val labelColor = if (errorMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
 
     Column {
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 4.dp)) {
@@ -284,11 +287,11 @@ private fun NameField(name: String, isRequired: Boolean, isEditable: Boolean, on
                 label = label,
                 enabled = isEditable,
                 textStyle = MaterialTheme.typography.headlineSmall,
-                isError = isRequired,
+                errorMessage = errorMessage,
                 placeholder = "",
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (isRequired) RequiredMessage(stringResource(Res.string.recipe_editor_name_required))
+            if (errorMessage != null) RequiredMessage(errorMessage)
         }
         HorizontalDivider(Modifier.padding(start = 20.dp))
     }
@@ -362,6 +365,8 @@ internal fun IngredientRow(
     foundItems: ImmutableList<Item> = persistentListOf(),
     onItemSelect: (Item) -> Unit = {},
 ) {
+    val nameErrorMessage = if (isNameRequired) stringResource(Res.string.recipe_editor_ingredient_name_required) else null
+
     Column {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -370,7 +375,7 @@ internal fun IngredientRow(
                     onValueChange = onNameChange,
                     label = stringResource(Res.string.recipe_editor_ingredient_name),
                     enabled = isEditable,
-                    isError = isNameRequired,
+                    errorMessage = nameErrorMessage,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
                 )
@@ -380,8 +385,8 @@ internal fun IngredientRow(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                 ) { Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium) }
             }
-            if (isNameRequired) {
-                RequiredMessage(stringResource(Res.string.recipe_editor_ingredient_name_required))
+            if (nameErrorMessage != null) {
+                RequiredMessage(nameErrorMessage)
                 Spacer(Modifier.height(6.dp))
             }
             if (foundItems.isNotEmpty()) FoundItems(foundItems, onItemSelect)
@@ -431,7 +436,7 @@ internal fun IngredientAmountFields(
 }
 
 @Composable
-private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit, spokenText: String = text) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -444,7 +449,13 @@ private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit) {
         },
         contentPadding = PaddingValues(horizontal = 14.dp),
         modifier = Modifier.height(44.dp),
-    ) { Text(text, style = MaterialTheme.typography.bodyLarge) }
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = spokenText },
+        )
+    }
 }
 
 @Composable
@@ -463,8 +474,15 @@ private fun FoundItems(foundItems: ImmutableList<Item>, onItemSelect: (Item) -> 
 @Composable
 private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (AmountUnit?) -> Unit) {
     var isExpanded by remember { mutableStateOf(false) }
+    val unitLabel = unitLabel(unit)
+
     Box {
-        FramedButton("${unitLabel(unit)} ▾", enabled = enabled, onClick = { isExpanded = true })
+        FramedButton(
+            stringResource(Res.string.recipe_editor_unit_selector, unitLabel),
+            enabled = enabled,
+            onClick = { isExpanded = true },
+            spokenText = unitLabel,
+        )
         DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
             (listOf(null) + AmountUnit.entries).forEach { option ->
                 DropdownMenuItem(
