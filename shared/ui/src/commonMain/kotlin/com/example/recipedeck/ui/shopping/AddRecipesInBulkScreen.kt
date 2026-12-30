@@ -16,6 +16,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -35,6 +36,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,6 +87,7 @@ import com.example.recipedeck.ui.resources.recipe_cart_edit
 import com.example.recipedeck.ui.resources.recipe_cart_empty
 import com.example.recipedeck.ui.resources.recipe_cart_includes_current_list
 import com.example.recipedeck.ui.resources.recipe_cart_ingredient
+import com.example.recipedeck.ui.resources.recipe_cart_item_added_from_cart
 import com.example.recipedeck.ui.resources.recipe_cart_item_purchased
 import com.example.recipedeck.ui.resources.recipe_cart_place
 import com.example.recipedeck.ui.resources.recipe_cart_preview_failed
@@ -499,18 +503,23 @@ private fun ItemInCartContent(item: RecipeCartPreview.ItemInCart) {
 
 @Composable
 private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAfterShoppingListAddition) {
-    val purchased = stringResource(Res.string.recipe_cart_item_purchased)
+    val addedFromCartStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+    val purchasedNameStyle = TextStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
+    val (nameStyle, amountStyle) = when (item.status) {
+        RecipeCartPreview.ItemStatus.ADDED_FROM_CART -> addedFromCartStyle to addedFromCartStyle
+        RecipeCartPreview.ItemStatus.UNPURCHASED -> TextStyle.Default to TextStyle.Default
+        RecipeCartPreview.ItemStatus.PURCHASED -> purchasedNameStyle to TextStyle.Default
+    }
+    val spokenStatus = when (item.status) {
+        RecipeCartPreview.ItemStatus.ADDED_FROM_CART -> stringResource(Res.string.recipe_cart_item_added_from_cart)
+        RecipeCartPreview.ItemStatus.UNPURCHASED -> null
+        RecipeCartPreview.ItemStatus.PURCHASED -> stringResource(Res.string.recipe_cart_item_purchased)
+    }
 
     ListItem(
-        modifier = Modifier.semantics { if (item.isPurchased) stateDescription = purchased },
-        headlineContent = {
-            Text(
-                item.displayName,
-                color = if (item.isPurchased) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null,
-            )
-        },
-        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+        modifier = Modifier.semantics { if (spokenStatus != null) stateDescription = spokenStatus },
+        headlineContent = { Text(item.displayName, style = LocalTextStyle.current.merge(nameStyle)) },
+        trailingContent = { Text(combinedAmountText(item.combinedAmount), style = LocalTextStyle.current.merge(amountStyle)) },
     )
 }
 
@@ -604,19 +613,20 @@ private fun CartPageItemsPreview() {
 @Preview
 @Composable
 private fun CartPageItemsAfterShoppingListAdditionPreview() {
-    val unspecified = CombinedAmount.of(listOf(ShoppingListItemSource.Manual(ShoppingListItemSourceId("salt"), amount = null, isPurchased = true)))
-    val grams = CombinedAmount.of(
-        previewRecipeFound().ingredients.takeLast(1).map { ShoppingListItemSource.Manual(ShoppingListItemSourceId("pork"), it.amount, isPurchased = false) },
-    )
+    val (tofu, pork) = previewRecipeFound().ingredients
+    fun combined(vararg amounts: Amount?) =
+        CombinedAmount.of(amounts.map { ShoppingListItemSource.Manual(ShoppingListItemSourceId("preview"), it, isPurchased = false) })
     CartPagePreview(
         state = previewState.cartOpened().copy(view = RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION),
         preview = RecipeCartPreview.Shown(
             itemsInCart = persistentListOf(),
             itemsAfterShoppingListAddition = persistentListOf(
-                RecipeCartPreview.ItemAfterShoppingListAddition("豚ひき肉", grams, isPurchased = false),
-                RecipeCartPreview.ItemAfterShoppingListAddition("豚バラ肉（薄切り・しゃぶしゃぶ用・国産）", grams, isPurchased = false),
-                RecipeCartPreview.ItemAfterShoppingListAddition("塩", unspecified, isPurchased = true),
-                RecipeCartPreview.ItemAfterShoppingListAddition("有機栽培のカットトマト缶（食塩不使用・4個パック）", grams, isPurchased = true),
+                RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined(tofu.amount), RecipeCartPreview.ItemStatus.UNPURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚ひき肉", combined(pork.amount), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined(tofu.amount, tofu.amount), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚バラ肉（薄切り・しゃぶしゃぶ用・国産）", combined(pork.amount), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("塩", combined(null), RecipeCartPreview.ItemStatus.PURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition("有機栽培のカットトマト缶（食塩不使用・4個パック）", combined(pork.amount), RecipeCartPreview.ItemStatus.PURCHASED),
             ),
         ),
     )
