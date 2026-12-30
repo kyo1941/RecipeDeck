@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,8 @@ import com.example.recipedeck.ui.resources.recipe_list_load_failed
 import com.example.recipedeck.ui.resources.recipe_list_no_recipes
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
+
+private val SpaceForCreateButton = 88.dp
 
 @Composable
 fun RecipeListScreenHolder(
@@ -90,7 +93,7 @@ private fun RecipeListContent(
     when (val state = uiState) {
         RecipeListUiState.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
         RecipeListUiState.NoRecipes -> CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_list_no_recipes)) }
-        is RecipeListUiState.Shown -> LazyColumn(contentModifier.fillMaxSize()) {
+        is RecipeListUiState.Shown -> LazyColumn(contentModifier.fillMaxSize(), contentPadding = PaddingValues(bottom = SpaceForCreateButton)) {
             items(state.items, key = { it.id.value }) { item ->
                 RecipeListItemContent(item, onClick = { onRecipeClick(item.id) })
             }
