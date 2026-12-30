@@ -32,10 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -502,8 +502,10 @@ private fun ItemInCartContent(item: RecipeCartPreview.ItemInCart) {
 @Composable
 private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAfterShoppingListAddition) {
     val isPurchased = item.purchaseStatus == RecipeCartPreview.PurchaseStatus.PURCHASED
+    val purchased = stringResource(Res.string.recipe_cart_item_purchased)
 
     ListItem(
+        modifier = Modifier.semantics { if (isPurchased) stateDescription = purchased },
         headlineContent = {
             Column {
                 Text(
@@ -511,18 +513,8 @@ private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAft
                     color = if (isPurchased) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     textDecoration = if (isPurchased) TextDecoration.LineThrough else null,
                 )
-                when (item.purchaseStatus) {
-                    RecipeCartPreview.PurchaseStatus.UNPURCHASED -> Unit
-                    RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED -> PurchaseStatusLabel(
-                        text = stringResource(Res.string.recipe_cart_item_back_to_unpurchased),
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    )
-                    RecipeCartPreview.PurchaseStatus.PURCHASED -> PurchaseStatusLabel(
-                        text = stringResource(Res.string.recipe_cart_item_purchased),
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
+                if (item.purchaseStatus == RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED) {
+                    BackToUnpurchasedLabel()
                 }
             }
         },
@@ -531,14 +523,14 @@ private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAft
 }
 
 @Composable
-private fun PurchaseStatusLabel(text: String, contentColor: Color, containerColor: Color) {
+private fun BackToUnpurchasedLabel() {
     Text(
-        text,
-        color = contentColor,
+        stringResource(Res.string.recipe_cart_item_back_to_unpurchased),
+        color = MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier
             .padding(top = 4.dp)
-            .background(containerColor, MaterialTheme.shapes.extraSmall)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall)
             .padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }
