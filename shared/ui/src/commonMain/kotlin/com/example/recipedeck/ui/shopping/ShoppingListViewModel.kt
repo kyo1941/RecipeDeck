@@ -276,7 +276,8 @@ sealed interface ShoppingListUiState {
         val items: ImmutableList<ShoppingListItemUiModel>,
         val finishStatus: FinishShoppingStatus,
     ) : ShoppingListUiState {
-        val unpurchasedItemCount: Int get() = items.count { !it.isPurchased }
+        val purchasedItemCount: Int = items.count { it.isPurchased }
+        val unpurchasedItemCount: Int = items.size - purchasedItemCount
         val hasUnpurchasedItems: Boolean get() = unpurchasedItemCount > 0
     }
 

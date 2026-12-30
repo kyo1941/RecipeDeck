@@ -304,16 +304,16 @@ private fun ShoppingListItemContent(
 
 @Composable
 private fun ShoppingListTopBar(uiState: ShoppingListUiState, onAddRecipeClick: () -> Unit) {
-    val listed = (uiState as? ShoppingListUiState.Shown)?.takeIf { it.items.isNotEmpty() }
+    val hasItems = uiState is ShoppingListUiState.Shown && uiState.items.isNotEmpty()
 
     Column {
         TopAppBar(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.navigation_shopping_list))
-                    if (listed != null) {
+                    if (hasItems) {
                         Text(
-                            stringResource(Res.string.shopping_list_unpurchased_item_count, listed.unpurchasedItemCount),
+                            stringResource(Res.string.shopping_list_unpurchased_item_count, uiState.unpurchasedItemCount),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(start = 12.dp),
@@ -323,8 +323,8 @@ private fun ShoppingListTopBar(uiState: ShoppingListUiState, onAddRecipeClick: (
             },
             actions = { TextButton(onClick = onAddRecipeClick) { Text(stringResource(Res.string.shopping_list_add_recipe)) } },
         )
-        if (listed != null) {
-            PurchaseProgress(purchasedCount = listed.items.size - listed.unpurchasedItemCount, itemCount = listed.items.size)
+        if (hasItems) {
+            PurchaseProgress(purchasedCount = uiState.purchasedItemCount, itemCount = uiState.items.size)
         } else {
             HorizontalDivider()
         }
