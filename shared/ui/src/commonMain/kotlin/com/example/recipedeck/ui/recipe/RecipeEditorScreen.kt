@@ -459,7 +459,7 @@ private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit, sp
 }
 
 @Composable
-private fun FoundItems(foundItems: ImmutableList<Item>, onItemSelect: (Item) -> Unit, modifier: Modifier = Modifier) {
+internal fun FoundItems(foundItems: ImmutableList<Item>, onItemSelect: (Item) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth().height(FOUND_ITEMS_BAND_HEIGHT).horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
