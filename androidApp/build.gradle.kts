@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val releaseKeystore = providers.gradleProperty("recipedeck.release.keystore")
+
 android {
     namespace = "com.example.recipedeck"
     compileSdk {
@@ -14,14 +16,25 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        if (releaseKeystore.isPresent) {
+            create("release") {
+                storeFile = file(releaseKeystore.get())
+                storePassword = providers.gradleProperty("recipedeck.release.keystorePassword").get()
+                keyAlias = providers.gradleProperty("recipedeck.release.keyAlias").get()
+                keyPassword = providers.gradleProperty("recipedeck.release.keyPassword").get()
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
