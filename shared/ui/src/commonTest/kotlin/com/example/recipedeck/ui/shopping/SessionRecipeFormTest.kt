@@ -404,6 +404,25 @@ class SessionRecipeFormTest {
 
     @Test
     @TestCase(Situation.NORMAL)
+    fun 要る分量は欄に打った分量になる() {
+        val row = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM)).recipeIngredients.single()
+
+        assertEquals(
+            Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM),
+            row.withQuantity(TextFieldValue("1/2")).neededAmount,
+        )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 今回は不要にした材料には要る分量がない() {
+        val row = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM)).recipeIngredients.single()
+
+        assertNull(row.withExcluded(true).neededAmount)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 分量のない材料は倍率を掛けても分量なしのままにする() {
         val form = formWith(amount = null)
 

@@ -99,6 +99,8 @@ data class RecipeIngredientForm private constructor(
     val quantity: TextFieldValue get() = amount.quantity
     val unit: AmountUnit? get() = amount.unit
 
+    val neededAmount: Amount? get() = if (isExcluded) null else confirmedAmount()
+
     fun withQuantity(quantity: TextFieldValue): RecipeIngredientForm = copy(amount = amount.withQuantity(quantity))
 
     fun withFractionSlash(): RecipeIngredientForm = copy(amount = amount.withFractionSlash())
