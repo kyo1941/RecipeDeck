@@ -26,7 +26,7 @@ function main() {
   }
   const message = [
     ...rewritten.map(({ release, schema }) => `${schema}（${release} で配布済み）`),
-    '配布した版の表を変えると、使っている端末でデータベースを開けなくなります。JSON を元に戻し、データベースの版を上げて、移行を書いてください。',
+    '配布した版のテーブルを変えると、使っている端末でデータベースを開けなくなります。JSON を元に戻し、データベースの版を上げて、マイグレーションを書いてください。',
   ].join('%0A');
   console.log(`::error title=配布した版のスキーマが変わっています::${message}`);
   process.exitCode = 1;
