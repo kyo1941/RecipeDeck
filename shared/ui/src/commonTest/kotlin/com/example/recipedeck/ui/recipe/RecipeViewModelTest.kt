@@ -388,16 +388,16 @@ class RecipeViewModelTest {
     }
 
     @Test
-    @TestCase(Situation.REJECTED)
-    fun 閉じた後は追加を元に戻さない() = runTest {
+    @TestCase(Situation.NORMAL)
+    fun 削除して閉じる間も追加を元に戻せる() = runTest {
         val results = MutableStateFlow<ObserveRecipeResult>(found())
         val undoableRecipeAdditions = UndoableRecipeAdditions()
-        var undoCount = 0
+        var undone: List<SessionRecipeId>? = null
         val viewModel = recipeViewModel(
             observeRecipe = { results },
             deleteRecipe = { awaitCancellation() },
             undoAddingRecipes = {
-                undoCount++
+                undone = it
                 UndoAddingRecipesToShoppingSessionResult.Undone
             },
             undoableRecipeAdditions = undoableRecipeAdditions,
@@ -410,7 +410,7 @@ class RecipeViewModelTest {
 
         viewModel.undoAddition()
 
-        assertEquals(0, undoCount)
+        assertEquals(listOf(SessionRecipeId("session-recipe-1")), undone)
     }
 
     @Test

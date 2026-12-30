@@ -330,7 +330,7 @@ erDiagram
   - 1回だけ起こす処理（保存、読み込み、閉じるときの残った編集の確定）は、ViewModel の関数が data class の関数の結果を見て直接起こす。今の状態に追いかけて合わせたいもの（編集中の残った編集の書き込み、Item の候補の検索）だけを `StateFlow` の監視で動かす。`StateFlow` は今の状態を持つものなので、1回だけの出来事を運ぶと、続けて変わった値がまとめられて落ちる（保存できない入力の直後に同じ入力で保存を押すと、保存が始まらなかった）
   - 画面を抜けることは、UiState の `Closed` で表し、画面がそれを見て遷移の関数を呼ぶ。ViewModel から画面への1回だけの出来事は、通知ではなく状態で渡す（[UI events](https://developer.android.com/topic/architecture/ui-layer/events)）。通知では、画面が受け取れない間の出来事が失われうるためである
     - `Closed` になってから閉じる動きが終わるまでは、最後に見せていた状態を描き続ける（`rememberShownUiState`）。覚えるのは画面の側で、`〜ScreenHolder` が `〜Screen` に渡す前に、すべての画面で同じ関数を通す。`Closed` に中身を持たせないのは、閉じる間に何を描くかはデータにも操作の規則にも効かず、持たせると、閉じる処理のある ViewModel ごとに最後の中身を渡す処理が要るためである
-    - ViewModel の状態は `Closed` なので、描き続けている中身から操作しても、ViewModel は受け付けない。ViewModel を通らずに遷移を呼ぶ操作（Recipe の画面の戻る操作）は、`〜ScreenHolder` が `Closed` の間は呼ばない
+    - ViewModel の状態は `Closed` なので、描き続けている中身から保存や入力の操作をしても、ViewModel は受け付けない。Recipe の画面で追加を元に戻す操作だけは、閉じる間も受け付ける。Session に追加した Recipe は元の Recipe を削除しても残るので、元に戻す意味が変わらず、押せる見た目のまま無視すると、戻せたと取り違えるためである。ViewModel を通らずに遷移を呼ぶ操作（Recipe の画面の戻る操作）は、`〜ScreenHolder` が `Closed` の間は呼ばない
 - UseCase は `invoke` を1つだけ持つ fun interface とし、同じファイルに、同じ名前の組み立てる関数を置いて、中身はその関数の中に書く。ViewModel はこの型で受け取るので、同じ型の引数（`name` と `memo` など）を引数の名前で呼び分けられ、同じ UseCase を受け取る ViewModel ごとに引数の並びを書き直さずに型の名前で受け取れる。`:shared:app` は組み立てた UseCase をそのまま渡し、テストは結果を返すラムダを渡す
   - Recipe の ID のように画面を開くときに決まる値は、ViewModel が受け取って UseCase に渡す。`:shared:app` で UseCase に束ねると、ViewModel のテストでは渡す値を確かめられないため
 - 画面が ViewModel を受け取る口は、`:shared:ui` の `ScreenViewModels` に置き、`AppGraph` が継ぐ。`:shared:ui` からグラフは見えないためである（「モジュール構成」）。画面は `viewModel { viewModels.… }` で受けるので、ViewModel を作るのはストアに無いときだけになる。Android の画面の回転でも作り直されない
