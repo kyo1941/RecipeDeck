@@ -3,11 +3,9 @@ package com.example.recipedeck.ui.item
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -186,7 +184,7 @@ private fun ItemEditorContent(
             TextButton(onClick = actions::save, enabled = !isSaving) { Text(stringResource(Res.string.recipe_editor_save)) }
         },
     ) { contentModifier ->
-        Column(contentModifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
+        Column(contentModifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             if (editor.phase == ItemEditorPhase.SaveFailed) SaveFailedMessage()
             DisplayNameField(editor.displayName, errorMessage, isEditable = !isSaving, onDisplayNameChange = actions::changeDisplayName)
             if (note != null) {
@@ -264,7 +262,7 @@ private fun ItemEditorFrame(
                 HorizontalDivider()
             }
         },
-    ) { innerPadding -> content(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) }
+    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
 private object PreviewItemEditorActions : ItemEditorActions {
