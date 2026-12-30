@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,7 +14,7 @@ import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 @Composable
 internal fun ScreenPreview(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides rememberNavigationEventDispatcherOwner(parent = null)) {
-        MaterialTheme {
+        RecipeDeckTheme {
             Surface(content = content)
         }
     }
