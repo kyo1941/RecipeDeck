@@ -55,6 +55,7 @@ data class RecipeListItem(
     val id: RecipeId,
     val name: String,
     val isDraft: Boolean,
+    val ingredientCount: Int,
 )
 
 private fun ObserveRecipeListResult.toUiState(): RecipeListUiState = when (this) {
@@ -64,7 +65,14 @@ private fun ObserveRecipeListResult.toUiState(): RecipeListUiState = when (this)
         RecipeListUiState.Shown(
             recipes
                 .sortedWith(compareBy({ it.name.value }, { it.id.value }))
-                .map { RecipeListItem(id = it.id, name = it.name.value, isDraft = it.status == RecipeStatus.DRAFT) }
+                .map {
+                    RecipeListItem(
+                        id = it.id,
+                        name = it.name.value,
+                        isDraft = it.status == RecipeStatus.DRAFT,
+                        ingredientCount = it.ingredients.size,
+                    )
+                }
                 .toImmutableList(),
         )
     }

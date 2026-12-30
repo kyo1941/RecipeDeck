@@ -1,17 +1,26 @@
 package com.example.recipedeck.ui.recipe
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.AndroidUiModes
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.CenteredContent
@@ -21,6 +30,7 @@ import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.leftover_new_recipe
 import com.example.recipedeck.ui.resources.leftover_resume
 import com.example.recipedeck.ui.resources.recipe_list_draft
+import com.example.recipedeck.ui.resources.recipe_list_ingredient_count
 import com.example.recipedeck.ui.resources.recipe_list_load_failed
 import com.example.recipedeck.ui.resources.recipe_list_no_recipes
 import kotlinx.collections.immutable.persistentListOf
@@ -82,30 +92,59 @@ private fun RecipeListContent(
         RecipeListUiState.NoRecipes -> CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_list_no_recipes)) }
         is RecipeListUiState.Shown -> LazyColumn(contentModifier.fillMaxSize()) {
             items(state.items, key = { it.id.value }) { item ->
-                ListItem(
-                    headlineContent = { Text(item.name) },
-                    modifier = Modifier.clickable { onRecipeClick(item.id) },
-                    trailingContent = if (item.isDraft) {
-                        { Text(stringResource(Res.string.recipe_list_draft)) }
-                    } else {
-                        null
-                    },
-                )
+                RecipeListItemContent(item, onClick = { onRecipeClick(item.id) })
             }
         }
         RecipeListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_list_load_failed), onRetry, contentModifier)
     }
 }
 
+@Composable
+private fun RecipeListItemContent(item: RecipeListItem, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClick = onClick)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(item.name, style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (item.isDraft) DraftLabel()
+                Text(
+                    stringResource(Res.string.recipe_list_ingredient_count, item.ingredientCount),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 16.dp))
+    }
+}
+
+@Composable
+private fun DraftLabel() {
+    Text(
+        stringResource(Res.string.recipe_list_draft),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    )
+}
+
 @Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
 @Composable
 private fun RecipeListScreenShownPreview() {
     ScreenPreview {
         RecipeListScreenPreview(
             uiState = RecipeListUiState.Shown(
                 persistentListOf(
-                    RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = false),
-                    RecipeListItem(RecipeId("recipe-2"), "麻婆豆腐", isDraft = true),
+                    RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = false, ingredientCount = 5),
+                    RecipeListItem(RecipeId("recipe-2"), "麻婆豆腐", isDraft = true, ingredientCount = 3),
+                    RecipeListItem(RecipeId("recipe-3"), "鶏むね肉とたっぷり野菜の甘酢あんかけ（作り置き・お弁当用）", isDraft = false, ingredientCount = 12),
+                    RecipeListItem(RecipeId("recipe-4"), "おばあちゃんに教わった、里芋とイカのほっくり煮物", isDraft = true, ingredientCount = 0),
+                    RecipeListItem(RecipeId("recipe-5"), "カレー", isDraft = false, ingredientCount = 8),
                 ),
             ),
         )
