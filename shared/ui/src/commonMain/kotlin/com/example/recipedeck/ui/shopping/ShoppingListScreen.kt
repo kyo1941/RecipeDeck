@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -184,10 +186,17 @@ fun ShoppingListScreen(
         },
         bottomBar = {
             if (uiState is ShoppingListUiState.Shown) {
+                val canFinish = uiState.finishStatus != FinishShoppingStatus.FINISHING
                 OutlinedButton(
                     onClick = onFinishRequest,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    enabled = uiState.finishStatus != FinishShoppingStatus.FINISHING,
+                    enabled = canFinish,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = if (canFinish) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        ButtonDefaults.outlinedButtonBorder(enabled = false)
+                    },
                 ) { Text(stringResource(Res.string.shopping_list_finish)) }
             }
         },
@@ -435,6 +444,31 @@ private fun ShoppingListScreenConfirmingFinishPreview() {
     ScreenPreview {
         ShoppingListScreen(
             uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.CONFIRMING),
+            showsPurchaseSaveFailure = false,
+            showsRemovalFailure = false,
+            undoTarget = null,
+            onRetry = {},
+            onAddRecipeClick = {},
+            onPurchasedToggle = {},
+            onPurchaseSaveFailureNoticeFinished = {},
+            onUndo = {},
+            onUndoTargetDiscardIfStill = {},
+            onFinishRequest = {},
+            onFinishCancel = {},
+            onFinishConfirm = {},
+            onRemove = { _, _ -> },
+            onFinishFailureNoticeFinished = {},
+            onRemovalFailureNoticeFinished = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun ShoppingListScreenFinishingPreview() {
+    ScreenPreview {
+        ShoppingListScreen(
+            uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.FINISHING),
             showsPurchaseSaveFailure = false,
             showsRemovalFailure = false,
             undoTarget = null,

@@ -1,14 +1,18 @@
 package com.example.recipedeck.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
@@ -36,7 +40,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun RecipeDeckApp(viewModels: ScreenViewModels) {
-    MaterialTheme {
+    RecipeDeckTheme {
         val navigation = rememberRecipeDeckNavigation()
         Scaffold(bottomBar = { TopLevelNavigationBar(navigation) }) { innerPadding ->
             NavDisplay(
@@ -117,14 +121,21 @@ private val FullScreenModalProperties = DialogProperties(
 
 @Composable
 private fun TopLevelNavigationBar(navigation: RecipeDeckNavigation) {
-    NavigationBar {
-        TopLevelDestination.entries.forEach { destination ->
-            NavigationBarItem(
-                selected = navigation.currentDestination == destination,
-                onClick = { navigation.select(destination) },
-                icon = {},
-                label = { Text(stringResource(destination.label)) },
-            )
+    Column {
+        HorizontalDivider()
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            TopLevelDestination.entries.forEach { destination ->
+                NavigationBarItem(
+                    selected = navigation.currentDestination == destination,
+                    onClick = { navigation.select(destination) },
+                    icon = {},
+                    label = { Text(stringResource(destination.label)) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = Color.Transparent,
+                    ),
+                )
+            }
         }
     }
 }
