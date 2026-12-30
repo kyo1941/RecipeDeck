@@ -1,7 +1,9 @@
 package com.example.recipedeck.ui.recipe
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -197,10 +198,12 @@ private fun RecipeEditorFrame(
     ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorActions, modifier: Modifier) {
     var focusedQuantityKey by remember { mutableStateOf<Long?>(null) }
     var focusedNameKey by remember { mutableStateOf<Long?>(null) }
+    val fieldBringIntoViewSpec = LocalBringIntoViewSpec.current
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val ingredientKeysRequiringName = editor.ingredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
@@ -210,26 +213,32 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
         persistentListOf()
     }
 
-    Column(modifier.fillMaxSize()) {
-        LazyColumn(Modifier.weight(1f)) {
-            if (editor.offeredLeftover != null) {
-                item {
-                    LeftoverEditBanner(
-                        message = stringResource(Res.string.leftover_edit),
-                        useLabel = stringResource(Res.string.leftover_reflect),
-                        onUse = actions::reflectLeftover,
-                        onDiscard = actions::discardLeftover,
-                        enabled = isEditable,
-                    )
-                }
+    ListWithFoundItemsBand(
+        foundItems = foundItems,
+        isIngredientNameFocused = { focusedNameKey != null },
+        onItemSelect = { item -> focusedNameKey?.let { actions.selectItem(it, item) } },
+        modifier = modifier,
+    ) {
+        if (editor.offeredLeftover != null) {
+            item {
+                LeftoverEditBanner(
+                    message = stringResource(Res.string.leftover_edit),
+                    useLabel = stringResource(Res.string.leftover_reflect),
+                    onUse = actions::reflectLeftover,
+                    onDiscard = actions::discardLeftover,
+                    enabled = isEditable,
+                )
             }
-            if (editor.saveStatus == SaveStatus.Failed) {
-                item { SaveFailedMessage() }
-            }
-            item { NameField(editor.form.name, editor.isNameRequired, isEditable, onNameChange = { actions.changeName(it) }) }
-            item { DraftSwitch(editor.form.isDraft, isEditable, onDraftChange = { actions.changeDraft(it) }) }
-            item { IngredientsTitle() }
-            items(editor.form.ingredients.rows, key = { it.key }) { row ->
+        }
+        if (editor.saveStatus == SaveStatus.Failed) {
+            item { SaveFailedMessage() }
+        }
+        item { NameField(editor.form.name, editor.isNameRequired, isEditable, onNameChange = { actions.changeName(it) }) }
+        item { DraftSwitch(editor.form.isDraft, isEditable, onDraftChange = { actions.changeDraft(it) }) }
+        item { IngredientsTitle() }
+        items(editor.form.ingredients.rows, key = { it.key }) { row ->
+            // 一覧に効かせた帯の分の余白が、材料名の欄の中の横の送りにまで効かないようにする。
+            CompositionLocalProvider(LocalBringIntoViewSpec provides fieldBringIntoViewSpec) {
                 IngredientRow(
                     ingredient = row.ingredient,
                     isNameRequired = row.key in ingredientKeysRequiringName,
@@ -248,25 +257,21 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
                     onRemove = { actions.removeIngredient(row.key) },
                 )
             }
-            item {
-                TextButton(onClick = { actions.addIngredient() }, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    Text(stringResource(Res.string.recipe_editor_add_ingredient))
-                }
-                HorizontalDivider()
-            }
-            item {
-                MemoField(
-                    memo = editor.form.memo,
-                    onMemoChange = { actions.changeMemo(it) },
-                    label = stringResource(Res.string.recipe_editor_memo),
-                    enabled = isEditable,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-            }
         }
-        if (foundItems.isNotEmpty()) {
+        item {
+            TextButton(onClick = { actions.addIngredient() }, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(stringResource(Res.string.recipe_editor_add_ingredient))
+            }
             HorizontalDivider()
-            FoundItems(foundItems, onItemSelect = { item -> focusedNameKey?.let { actions.selectItem(it, item) } }, Modifier.padding(horizontal = 20.dp))
+        }
+        item {
+            MemoField(
+                memo = editor.form.memo,
+                onMemoChange = { actions.changeMemo(it) },
+                label = stringResource(Res.string.recipe_editor_memo),
+                enabled = isEditable,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            )
         }
     }
 }
@@ -460,9 +465,9 @@ private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit, sp
 }
 
 @Composable
-private fun FoundItems(foundItems: ImmutableList<Item>, onItemSelect: (Item) -> Unit, modifier: Modifier = Modifier) {
+internal fun FoundItems(foundItems: ImmutableList<Item>, onItemSelect: (Item) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth().height(FOUND_ITEMS_BAND_HEIGHT).horizontalScroll(rememberScrollState()),
+        modifier = modifier.fillMaxWidth().height(FOUND_ITEMS_HEIGHT).horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -502,7 +507,6 @@ private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (Amo
 private fun unitLabel(unit: AmountUnit?): String = unit?.let { unitText(it) } ?: stringResource(Res.string.recipe_editor_unit_none)
 
 private const val MAX_SHOWN_FOUND_ITEMS = 5
-private val FOUND_ITEMS_BAND_HEIGHT = 48.dp
 private val FRAMED_BUTTON_MIN_HEIGHT = 44.dp
 
 @Preview
