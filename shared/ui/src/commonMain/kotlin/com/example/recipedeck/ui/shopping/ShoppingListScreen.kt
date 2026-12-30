@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -259,7 +261,7 @@ private fun ShoppingListContent(
 
 @Composable
 private fun NoItemsContent(modifier: Modifier) {
-    CenteredContent(modifier.padding(horizontal = 32.dp)) {
+    CenteredContent(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp)) {
         Text(
             stringResource(Res.string.shopping_list_no_items),
             style = MaterialTheme.typography.titleMedium,
