@@ -1,16 +1,24 @@
 package com.example.recipedeck.ui.shopping
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -18,7 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -38,7 +45,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,6 +89,7 @@ import com.example.recipedeck.ui.resources.shopping_list_remove_item_confirm
 import com.example.recipedeck.ui.resources.shopping_list_remove_item_failed
 import com.example.recipedeck.ui.resources.shopping_list_removed_item
 import com.example.recipedeck.ui.resources.shopping_list_removed_part_of_item
+import com.example.recipedeck.ui.resources.shopping_list_unpurchased_item_count
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
@@ -178,26 +189,10 @@ fun ShoppingListScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.navigation_shopping_list)) },
-                actions = { TextButton(onClick = onAddRecipeClick) { Text(stringResource(Res.string.shopping_list_add_recipe)) } },
-            )
-        },
+        topBar = { ShoppingListTopBar(uiState, onAddRecipeClick) },
         bottomBar = {
             if (uiState is ShoppingListUiState.Shown) {
-                val canFinish = uiState.finishStatus != FinishShoppingStatus.FINISHING
-                OutlinedButton(
-                    onClick = onFinishRequest,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    enabled = canFinish,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = if (canFinish) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                    } else {
-                        ButtonDefaults.outlinedButtonBorder(enabled = false)
-                    },
-                ) { Text(stringResource(Res.string.shopping_list_finish)) }
+                FinishShoppingButton(canFinish = uiState.finishStatus != FinishShoppingStatus.FINISHING, onClick = onFinishRequest)
             }
         },
     ) { innerPadding ->
@@ -265,25 +260,133 @@ private fun ShoppingListItemContent(
     onPurchasedToggle: () -> Unit,
     onRemove: (Set<RecipeId>) -> Unit,
 ) {
-    ListItem(
-        modifier = Modifier.toggleable(
-            value = item.isPurchased,
-            role = Role.Checkbox,
-            onValueChange = { onPurchasedToggle() },
-        ),
-        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null) },
-        headlineContent = { Text(item.displayName) },
-        supportingContent = {
-            Column {
-                item.sources.forEach { source -> Text(sourceText(source)) }
+    val textColor = if (item.isPurchased) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = item.isPurchased, role = Role.Checkbox, onValueChange = { onPurchasedToggle() })
+                .padding(start = 16.dp, top = 12.dp),
+        ) {
+            PurchaseMark(item.isPurchased)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        item.displayName,
+                        color = textColor,
+                        style = MaterialTheme.typography.titleMedium,
+                        textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null,
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
+                    Text(combinedAmountText(item.combinedAmount), color = textColor, style = MaterialTheme.typography.titleMedium)
+                }
+                Row(Modifier.padding(end = 4.dp)) {
+                    FlowRow(
+                        modifier = Modifier.weight(1f).padding(top = 6.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        item.sources.forEach { source -> SourceLabel(sourceText(source)) }
+                    }
+                    RemoveItemButton(item.recipeSources, onRemove)
+                }
             }
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(combinedAmountText(item.combinedAmount))
-                RemoveItemButton(item.recipeSources, onRemove)
-            }
-        },
+        }
+        HorizontalDivider(Modifier.padding(start = 56.dp))
+    }
+}
+
+@Composable
+private fun ShoppingListTopBar(uiState: ShoppingListUiState, onAddRecipeClick: () -> Unit) {
+    val listed = (uiState as? ShoppingListUiState.Shown)?.takeIf { it.items.isNotEmpty() }
+
+    Column {
+        TopAppBar(
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(Res.string.navigation_shopping_list))
+                    if (listed != null) {
+                        Text(
+                            stringResource(Res.string.shopping_list_unpurchased_item_count, listed.unpurchasedItemCount),
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+            },
+            actions = { TextButton(onClick = onAddRecipeClick) { Text(stringResource(Res.string.shopping_list_add_recipe)) } },
+        )
+        if (listed != null) {
+            PurchaseProgress(purchasedCount = listed.items.size - listed.unpurchasedItemCount, itemCount = listed.items.size)
+        } else {
+            HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+private fun FinishShoppingButton(canFinish: Boolean, onClick: () -> Unit) {
+    Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+        HorizontalDivider()
+        OutlinedButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 48.dp),
+            enabled = canFinish,
+            shape = MaterialTheme.shapes.medium,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            border = if (canFinish) {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                ButtonDefaults.outlinedButtonBorder(enabled = false)
+            },
+        ) { Text(stringResource(Res.string.shopping_list_finish)) }
+    }
+}
+
+@Composable
+private fun PurchaseProgress(purchasedCount: Int, itemCount: Int) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(itemCount) { index ->
+            val color = if (index < purchasedCount) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            Box(Modifier.weight(1f).height(3.dp).background(color))
+        }
+    }
+}
+
+@Composable
+private fun PurchaseMark(isPurchased: Boolean) {
+    val markColor = MaterialTheme.colorScheme.onPrimary
+    val shape = if (isPurchased) {
+        Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
+    } else {
+        Modifier.border(1.75.dp, MaterialTheme.colorScheme.outline, CircleShape)
+    }
+
+    Canvas(Modifier.size(26.dp).then(shape)) {
+        if (isPurchased) {
+            val bend = Offset(size.width * .44f, size.height * .68f)
+            drawLine(markColor, Offset(size.width * .28f, size.height * .52f), bend, 2.25.dp.toPx(), StrokeCap.Round)
+            drawLine(markColor, bend, Offset(size.width * .73f, size.height * .35f), 2.25.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun SourceLabel(text: String) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }
 
@@ -385,6 +488,13 @@ private val previewMapoTofuNegiSources = listOf(
 
 private val previewMisoSoupNegiSources = listOf(previewRecipeSource("negi-3", "味噌汁", previewAmount(1, 3, AmountUnit.PIECE)))
 
+private val previewPorkSources = listOf(
+    previewRecipeSource("pork-1", "豚バラと白菜の重ね蒸し", previewAmount(300, 1, AmountUnit.GRAM)),
+    previewRecipeSource("pork-2", "豚バラと白菜の重ね蒸し", previewAmount(2, 1, AmountUnit.PIECE)),
+)
+
+private val previewUnspecifiedPorkSources = listOf(previewRecipeSource("pork-3", "冷しゃぶサラダのごまだれがけ", amount = null))
+
 private fun previewRecipeSourceUiModel(sources: List<ShoppingListItemSource.FromRecipe>) =
     ShoppingListItemSourceUiModel.FromRecipe(
         recipeId = sources.last().sourceRecipeId,
@@ -401,6 +511,16 @@ private val previewItems = persistentListOf(
         sources = persistentListOf(
             previewRecipeSourceUiModel(previewMapoTofuNegiSources),
             previewRecipeSourceUiModel(previewMisoSoupNegiSources),
+        ),
+        isPurchased = false,
+    ),
+    ShoppingListItemUiModel(
+        sessionItemId = SessionItemId("pork"),
+        displayName = "豚バラ肉（薄切り・しゃぶしゃぶ用）",
+        combinedAmount = CombinedAmount.of(previewPorkSources + previewUnspecifiedPorkSources),
+        sources = persistentListOf(
+            previewRecipeSourceUiModel(previewPorkSources),
+            previewRecipeSourceUiModel(previewUnspecifiedPorkSources),
         ),
         isPurchased = false,
     ),

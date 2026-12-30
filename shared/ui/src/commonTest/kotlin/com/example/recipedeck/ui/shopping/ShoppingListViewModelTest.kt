@@ -980,6 +980,18 @@ class ShoppingListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
+    fun 購入済みの品目を除いた残りの数を状態にする() = runTest {
+        val viewModel = shownViewModel(
+            negi(isPurchased = false),
+            shoppingListItem("豆腐", recipeSource("tofu-1", amount = null, isPurchased = true)),
+            shoppingListItem("豚肉", recipeSource("pork-1", amount = null, isPurchased = false)),
+        )
+
+        assertEquals(2, viewModel.shown.unpurchasedItemCount)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 未購入の品目が1つでもあればそのことを状態にする() = runTest {
         val viewModel = shownViewModel(negi(isPurchased = false), shoppingListItem("豆腐", recipeSource("tofu-1", amount = null, isPurchased = true)))
 
