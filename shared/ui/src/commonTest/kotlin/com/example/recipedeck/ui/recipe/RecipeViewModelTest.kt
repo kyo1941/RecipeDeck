@@ -295,6 +295,31 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.NORMAL)
+    fun 元に戻す途中で画面が閉じても最後まで元に戻す() = runTest {
+        val undoableRecipeAdditions = UndoableRecipeAdditions()
+        val finishUndo = CompletableDeferred<Unit>()
+        var undone: List<SessionRecipeId>? = null
+        val viewModel = recipeViewModel(
+            observeRecipe = { flowOf(found()) },
+            undoAddingRecipes = {
+                finishUndo.await()
+                undone = it
+                UndoAddingRecipesToShoppingSessionResult.Undone
+            },
+            undoableRecipeAdditions = undoableRecipeAdditions,
+        )
+        subscribe(viewModel)
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+        viewModel.undoAddition()
+
+        viewModel.viewModelScope.cancel()
+        finishUndo.complete(Unit)
+
+        assertEquals(listOf(SessionRecipeId("session-recipe-1")), undone)
+    }
+
+    @Test
     @TestCase(Situation.UNEXPECTED_FAILURE)
     fun 元に戻すのに失敗しても画面の状態はそのままにする() = runTest {
         val undoableRecipeAdditions = UndoableRecipeAdditions()

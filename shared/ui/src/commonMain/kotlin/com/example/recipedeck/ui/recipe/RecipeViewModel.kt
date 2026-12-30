@@ -73,7 +73,7 @@ class RecipeViewModel(
 
     fun undoAddition() {
         val sessionRecipeId = undoTarget.getAndUpdate { null } ?: return
-        viewModelScope.launch {
+        applicationScope.launch {
             when (val result = undoAddingRecipes(listOf(sessionRecipeId))) {
                 UndoAddingRecipesToShoppingSessionResult.Undone,
                 UndoAddingRecipesToShoppingSessionResult.NoActiveSession,
