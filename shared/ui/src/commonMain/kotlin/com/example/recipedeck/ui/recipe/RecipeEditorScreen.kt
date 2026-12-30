@@ -255,14 +255,11 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
                 HorizontalDivider()
             }
             item {
-                UnframedTextField(
-                    value = editor.form.memo,
-                    onValueChange = { actions.changeMemo(it) },
+                MemoField(
+                    memo = editor.form.memo,
+                    onMemoChange = { actions.changeMemo(it) },
                     label = stringResource(Res.string.recipe_editor_memo),
                     enabled = isEditable,
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    singleLine = false,
-                    minLines = 3,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
