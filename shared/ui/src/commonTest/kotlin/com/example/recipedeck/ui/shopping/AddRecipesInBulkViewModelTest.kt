@@ -597,63 +597,13 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 今のリストと合わせた見え方は購入済みの品目にカートの分を足すと未購入に戻ることを示す() = runTest {
+    fun 今のリストと合わせた見え方は足した後の品目の購入状態を持ちカートの分を足した品目は未購入になる() = runTest {
         val viewModel = viewModel()
 
         viewModel.place(mapoTofu.recipe.id)
 
         val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
-        assertEquals(
-            listOf("豆腐" to RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED, "長ネギ" to RecipeCartPreview.PurchaseStatus.PURCHASED),
-            preview.itemsAfterShoppingListAddition.map { it.displayName to it.purchaseStatus },
-        )
-    }
-
-    @Test
-    @TestCase(Situation.NORMAL)
-    fun 今のリストと合わせた見え方は足す前から購入済みでない品目を未購入に戻るとは示さない() = runTest {
-        val inList = SessionRecipeId("session-recipe-in-list")
-        val planned = GetPlannedShoppingListResult.Listed(
-            items = persistentListOf(
-                previewItem("カートだけの品目", tofuInCart),
-                previewItem("リストで未購入の品目", recipeSource("unpurchased", inList, pieces = 1), tofuInCart),
-                previewItem(
-                    "一部だけ購入済みの品目",
-                    recipeSource("purchased-part", inList, pieces = 1, isPurchased = true),
-                    recipeSource("unpurchased-part", inList, pieces = 1),
-                    tofuInCart,
-                ),
-                previewItem("リストではすべて除外した品目", recipeSource("excluded", inList, pieces = 1, isPurchased = true).copy(isExcluded = true), tofuInCart),
-            ),
-            sessionRecipeIds = persistentListOf(sessionRecipeInCart),
-        )
-        val viewModel = viewModel(previewResult = { planned })
-
-        viewModel.place(mapoTofu.recipe.id)
-
-        val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
-        assertEquals(List(4) { RecipeCartPreview.PurchaseStatus.UNPURCHASED }, preview.itemsAfterShoppingListAddition.map { it.purchaseStatus })
-    }
-
-    @Test
-    @TestCase(Situation.NORMAL)
-    fun 今のリストと合わせた見え方は足す材料を除外した品目を購入済みのまま示す() = runTest {
-        val planned = GetPlannedShoppingListResult.Listed(
-            items = persistentListOf(
-                previewItem(
-                    "豆腐",
-                    recipeSource("tofu-in-list", SessionRecipeId("session-recipe-in-list"), pieces = 3, isPurchased = true),
-                    tofuInCart.copy(isExcluded = true),
-                ),
-            ),
-            sessionRecipeIds = persistentListOf(sessionRecipeInCart),
-        )
-        val viewModel = viewModel(previewResult = { planned })
-
-        viewModel.place(mapoTofu.recipe.id)
-
-        val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
-        assertEquals(RecipeCartPreview.PurchaseStatus.PURCHASED, preview.itemsAfterShoppingListAddition.single().purchaseStatus)
+        assertEquals(listOf("豆腐" to false, "長ネギ" to true), preview.itemsAfterShoppingListAddition.map { it.displayName to it.isPurchased })
     }
 
     @Test

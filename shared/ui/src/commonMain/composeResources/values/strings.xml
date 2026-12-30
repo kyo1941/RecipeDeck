@@ -107,7 +107,6 @@
     <string name="recipe_cart_ingredient">%1$s %2$s</string>
     <string name="recipe_cart_includes_current_list">今の買い物リストと合わせる</string>
     <string name="recipe_cart_item_purchased">購入済み</string>
-    <string name="recipe_cart_item_back_to_unpurchased">追加すると未購入に戻ります</string>
     <string name="recipe_cart_preview_failed">買い物リストでの見え方を出せませんでした</string>
     <string name="recipe_cart_edit">編集</string>
     <string name="recipe_cart_remove">外す</string>

@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui.shopping
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,7 +84,6 @@ import com.example.recipedeck.ui.resources.recipe_cart_edit
 import com.example.recipedeck.ui.resources.recipe_cart_empty
 import com.example.recipedeck.ui.resources.recipe_cart_includes_current_list
 import com.example.recipedeck.ui.resources.recipe_cart_ingredient
-import com.example.recipedeck.ui.resources.recipe_cart_item_back_to_unpurchased
 import com.example.recipedeck.ui.resources.recipe_cart_item_purchased
 import com.example.recipedeck.ui.resources.recipe_cart_place
 import com.example.recipedeck.ui.resources.recipe_cart_preview_failed
@@ -501,37 +499,18 @@ private fun ItemInCartContent(item: RecipeCartPreview.ItemInCart) {
 
 @Composable
 private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAfterShoppingListAddition) {
-    val isPurchased = item.purchaseStatus == RecipeCartPreview.PurchaseStatus.PURCHASED
     val purchased = stringResource(Res.string.recipe_cart_item_purchased)
 
     ListItem(
-        modifier = Modifier.semantics { if (isPurchased) stateDescription = purchased },
+        modifier = Modifier.semantics { if (item.isPurchased) stateDescription = purchased },
         headlineContent = {
-            Column {
-                Text(
-                    item.displayName,
-                    color = if (isPurchased) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    textDecoration = if (isPurchased) TextDecoration.LineThrough else null,
-                )
-                if (item.purchaseStatus == RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED) {
-                    BackToUnpurchasedLabel()
-                }
-            }
+            Text(
+                item.displayName,
+                color = if (item.isPurchased) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null,
+            )
         },
         trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
-    )
-}
-
-@Composable
-private fun BackToUnpurchasedLabel() {
-    Text(
-        stringResource(Res.string.recipe_cart_item_back_to_unpurchased),
-        color = MaterialTheme.colorScheme.onSurface,
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier
-            .padding(top = 4.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall)
-            .padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }
 
@@ -634,19 +613,10 @@ private fun CartPageItemsAfterShoppingListAdditionPreview() {
         preview = RecipeCartPreview.Shown(
             itemsInCart = persistentListOf(),
             itemsAfterShoppingListAddition = persistentListOf(
-                RecipeCartPreview.ItemAfterShoppingListAddition("豚ひき肉", grams, RecipeCartPreview.PurchaseStatus.UNPURCHASED),
-                RecipeCartPreview.ItemAfterShoppingListAddition("鶏もも肉", grams, RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED),
-                RecipeCartPreview.ItemAfterShoppingListAddition(
-                    "豚バラ肉（薄切り・しゃぶしゃぶ用・国産）",
-                    grams,
-                    RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED,
-                ),
-                RecipeCartPreview.ItemAfterShoppingListAddition("塩", unspecified, RecipeCartPreview.PurchaseStatus.PURCHASED),
-                RecipeCartPreview.ItemAfterShoppingListAddition(
-                    "有機栽培のカットトマト缶（食塩不使用）",
-                    grams,
-                    RecipeCartPreview.PurchaseStatus.PURCHASED,
-                ),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚ひき肉", grams, isPurchased = false),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚バラ肉（薄切り・しゃぶしゃぶ用・国産）", grams, isPurchased = false),
+                RecipeCartPreview.ItemAfterShoppingListAddition("塩", unspecified, isPurchased = true),
+                RecipeCartPreview.ItemAfterShoppingListAddition("有機栽培のカットトマト缶（食塩不使用・4個パック）", grams, isPurchased = true),
             ),
         ),
     )
