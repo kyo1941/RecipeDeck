@@ -29,6 +29,7 @@ import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
+import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.item_create_title
 import com.example.recipedeck.ui.resources.item_editor_already_registered
@@ -56,7 +57,7 @@ fun CreateItemScreenHolder(viewModel: CreateItemViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == CreateItemUiState.Closed) onClosed()
     }
-    CreateItemScreen(uiState, actions = viewModel, modifier = modifier)
+    CreateItemScreen(rememberShownUiState(uiState, closed = CreateItemUiState.Closed), actions = viewModel, modifier = modifier)
 }
 
 @Composable
@@ -73,7 +74,7 @@ fun CreateItemScreen(uiState: CreateItemUiState, actions: ItemEditorActions, mod
             actions = actions,
             modifier = modifier,
         )
-        CreateItemUiState.Closed -> ItemEditorFrame(title, actions, modifier) {}
+        CreateItemUiState.Closed -> Unit
     }
 }
 
@@ -85,7 +86,7 @@ fun RenameItemScreenHolder(viewModel: RenameItemViewModel, onClosed: () -> Unit,
         if (uiState == RenameItemUiState.Closed) onClosed()
     }
     RenameItemScreen(
-        uiState = uiState,
+        uiState = rememberShownUiState(uiState, closed = RenameItemUiState.Closed),
         actions = viewModel,
         onRetry = viewModel::retry,
         onMerge = viewModel::merge,
@@ -106,7 +107,8 @@ fun RenameItemScreen(
     val title = stringResource(Res.string.item_rename_title)
 
     when (uiState) {
-        RenameItemUiState.Loading, RenameItemUiState.Closed -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
+        RenameItemUiState.Closed -> Unit
+        RenameItemUiState.Loading -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         RenameItemUiState.LoadFailed -> ItemEditorFrame(title, actions, modifier) { contentModifier ->

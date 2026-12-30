@@ -56,6 +56,7 @@ import com.example.recipedeck.ui.recipe.IngredientAmountFields
 import com.example.recipedeck.ui.recipe.IngredientRow
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
+import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.recipe_editor_add_ingredient
 import com.example.recipedeck.ui.resources.recipe_editor_discard
@@ -92,7 +93,7 @@ fun AddRecipeToShoppingSessionScreenHolder(
         if (uiState == AddRecipeToShoppingSessionUiState.Closed) onClosed()
     }
     AddRecipeToShoppingSessionScreen(
-        uiState = uiState,
+        uiState = rememberShownUiState(uiState, closed = AddRecipeToShoppingSessionUiState.Closed),
         actions = viewModel,
         onSelectMultiplier = viewModel::selectMultiplier,
         onRetry = viewModel::retry,
@@ -109,7 +110,8 @@ fun AddRecipeToShoppingSessionScreen(
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
-        AddRecipeToShoppingSessionUiState.Loading, AddRecipeToShoppingSessionUiState.Closed ->
+        AddRecipeToShoppingSessionUiState.Closed -> Unit
+        AddRecipeToShoppingSessionUiState.Loading ->
             AddRecipeToShoppingSessionFrame(actions, modifier) { contentModifier ->
                 CenteredContent(contentModifier) { CircularProgressIndicator() }
             }

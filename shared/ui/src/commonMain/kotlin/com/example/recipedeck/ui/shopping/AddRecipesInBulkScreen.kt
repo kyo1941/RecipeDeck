@@ -59,6 +59,7 @@ import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
+import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_adjust
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease
@@ -107,8 +108,9 @@ fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed:
     LaunchedEffect(uiState) {
         if (uiState == AddRecipesInBulkUiState.Closed) onClosed()
     }
-    when (val current = uiState) {
-        AddRecipesInBulkUiState.Loading, AddRecipesInBulkUiState.Closed -> LoadingPage(onCloseRequest = viewModel::requestClose, modifier = modifier)
+    when (val current = rememberShownUiState(uiState, closed = AddRecipesInBulkUiState.Closed)) {
+        AddRecipesInBulkUiState.Closed -> Unit
+        AddRecipesInBulkUiState.Loading -> LoadingPage(onCloseRequest = viewModel::requestClose, modifier = modifier)
         AddRecipesInBulkUiState.LoadFailed -> LoadFailedPage(
             onRetry = viewModel::retry,
             onCloseRequest = viewModel::requestClose,

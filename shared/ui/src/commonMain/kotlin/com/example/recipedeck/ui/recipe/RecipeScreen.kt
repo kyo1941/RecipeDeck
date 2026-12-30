@@ -34,6 +34,7 @@ import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
+import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
 import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
@@ -75,7 +76,7 @@ fun RecipeScreenHolder(
         if (uiState == RecipeUiState.Closed) onBack()
     }
     RecipeScreen(
-        uiState,
+        rememberShownUiState(uiState, closed = RecipeUiState.Closed),
         onBack = onBack,
         onEditClick = onEditClick,
         onAddToShoppingListClick = onAddToShoppingListClick,
@@ -106,7 +107,8 @@ fun RecipeScreen(
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
-        RecipeUiState.Loading, RecipeUiState.Closed -> RecipeFrame(onBack, modifier) { contentModifier ->
+        RecipeUiState.Closed -> Unit
+        RecipeUiState.Loading -> RecipeFrame(onBack, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         RecipeUiState.NoLongerExists -> RecipeFrame(onBack, modifier) { contentModifier ->
