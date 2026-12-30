@@ -1,6 +1,7 @@
 package com.example.recipedeck.ui.recipe
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -328,9 +329,19 @@ private fun RequiredMessage(message: String) {
 
 @Composable
 internal fun SaveFailedMessage(message: String = stringResource(Res.string.recipe_editor_save_failed)) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(message, color = MaterialTheme.colorScheme.error)
-        Text(stringResource(Res.string.storage_shortage_hint), color = MaterialTheme.colorScheme.error)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(message, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelLarge)
+        Text(
+            stringResource(Res.string.storage_shortage_hint),
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
