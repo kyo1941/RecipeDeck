@@ -32,5 +32,6 @@ recipedeck.release.keyPassword=
 3. `androidApp/build/outputs/apk/release/androidApp-release.apk` を実機に入れ、動作を確かめる
    - 前の版が入っている端末に上書きで入れ、データが残っていることも確かめる
    - デバッグ版は署名が違うので、上書きできない。先に消すと、その端末のデータも消える
-4. そのコミットに `v` で始まるタグを付け、3 で確かめた APK を付けて Pre-release を作る。説明に、開発中の版だと書く
+4. そのコミットに `v` で始まるタグを付け、3 で確かめた APK と、同じビルドの `androidApp/build/outputs/mapping/release/mapping.txt` を付けて Pre-release を作る。説明に、開発中の版だと書く
+   - 配布した版のクラッシュの記録は、クラスや関数の名前が短く置き換わっていて、その版の `mapping.txt` がないと読み解けない。ビルドのたびに上書きされるので、2 の後に APK を作り直したら、3 からやり直す
    - 配布した版のスキーマの確認（[architecture.md](architecture.md#データ層の方針)）は、`v` で始まるタグを見る
