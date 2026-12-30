@@ -335,7 +335,7 @@ erDiagram
   - 引数が要る ViewModel（Recipe の ID を受け取る Recipe の画面など）は、`:shared:ui` に置いた factory の interface で受け、`:shared:app` で作る
 - 画面は、ViewModel を受け取って状態を集める `〜ScreenHolder` と、状態と操作だけを受け取る `〜Screen` に分ける。`〜Screen` に Preview を付けるためである。ViewModel の状態を見て遷移を呼ぶ処理（`Closed` を見て閉じるなど）は `〜ScreenHolder` に置く。操作はラムダで受け取る。同じ Composable を複数の ViewModel が使うとき（Recipe の作成と編集など）だけ、共有する操作を interface（`RecipeEditorActions` など）にまとめて ViewModel（操作の名前がぶつかるときは、ViewModel の中のオブジェクト）が実装し、Preview では何もしない実装を渡す。共有しない操作まで interface にすると、画面ごとに interface と何もしない実装が増え、部品がどの操作を使うかも引数から読めなくなるためである
   - 1つの画面の中でページが切り替わる画面（まとめて追加）は、ページを選ぶ分岐も `〜ScreenHolder` に置き、操作をページへ直接渡す。`〜Screen` は置かず、Preview はページごとに付ける。間に `〜Screen` を挟むと、自分では使わない全ページ分の操作を受け取って渡すだけになるためである
-  - Preview は、`〜Screen` の状態ごとと、見た目の状態を持つ部品に付け、同じファイルに private で置く。移り変わりの規則を data class に持つ状態（作成・編集の画面）は、その関数で作る。規則を外れた状態を Preview に描かないためである。アプリと同じ見た目にするため、`MaterialTheme` と `Surface` で包む（`ScreenPreview`）。戻る操作で閉じる画面（`CloseBackHandler` を使う全画面のダイアログ）も描けるよう、`ScreenPreview` は戻る操作の受け口を自分で持つ。アプリでは画面の土台が受け口を渡すが、Preview を画像にする描画では渡されないためである。`androidx.compose.ui:ui-tooling` 1.13.0 からはツールが受け口を渡すので、Compose Multiplatform を上げたら外す（「技術構成」）
+  - Preview は、`〜Screen` の状態ごとと、見た目の状態を持つ部品に付け、同じファイルに private で置く。移り変わりの規則を data class に持つ状態（作成・編集の画面）は、その関数で作る。規則を外れた状態を Preview に描かないためである。アプリと同じ見た目にするため、`RecipeDeckTheme` と `Surface` で包む（`ScreenPreview`）。戻る操作で閉じる画面（`CloseBackHandler` を使う全画面のダイアログ）も描けるよう、`ScreenPreview` は戻る操作の受け口を自分で持つ。アプリでは画面の土台が受け口を渡すが、Preview を画像にする描画では渡されないためである。`androidx.compose.ui:ui-tooling` 1.13.0 からはツールが受け口を渡すので、Compose Multiplatform を上げたら外す（「技術構成」）
 - 残った編集（[spec.md](spec.md#画面の構成)）は、型付きの DataStore に、Recipe の ID ごとに入れる。新しく作っている途中の分は、別のキーにする。入力が変わるたびにデバウンスして書き、保存したとき、入力を捨てて閉じたとき、Recipe を削除したときに消す。デバウンスの間に終わらされた分は失われてよい
   - `SavedStateHandle` を使わないのは、iOS ではアプリが終わると中身が消えるためである。Compose Multiplatform 1.12.2 の iOS は、保存した状態を `ComposeContainer` の中の変数に置くだけで、ファイルにも UIKit の state restoration にもつながらず、外から保存した状態を渡す口もない（`ComposeContainer.ios.kt`）
   - 購入の記録で DataStore を採らなかった理由（Session と同じトランザクションに入れられない。「データ層の方針」）は、残った編集には当たらない。Recipe の保存と同じトランザクションに入れる必要がないためである
@@ -368,7 +368,11 @@ erDiagram
 - ViewModel のテストでは、どの結果を返すかをテストケースが選び、UiState を確かめる。本物の UseCase は動かさない。UseCase の規則は UseCase のテストで確かめ、ViewModel の責務と混ぜないためである。`:shared:ui` に JVM のターゲットはなく、共通のコードで OS の違いもないので、iOS シミュレータで流す
 - 画面は UiState を描くだけにして、守る約束は ViewModel に置く。画面の見た目と操作は、[AGENTS.md](../AGENTS.md#確認コマンド) に沿って、PR に貼るスクリーンショットと動画で確かめる（スクリーンショットテストと動作テストは今は作っていない）
   - データや保存の規則に関わる状態（閉じるときの確認ダイアログなど）は ViewModel に置き、フォーカスのように UI の仕組みが持っていてデータに効かない状態（入力欄のフォーカスに応じたボタンや候補の表示位置など）は画面側に置く。ViewModel に持つと、キーボードを閉じたときなどの変化を知らせ漏らして実際のフォーカスとずれるためである
-- 各段では情報と操作の有無、状態の区別までを作り、色・文字の階層・余白は 17-8 でまとめて決める。色と文字の大きさは画面に直書きせず、テーマの値を使う
+- 各段では情報と操作の有無、状態の区別までを作り、画面ごとの見せ方は 17-8 で決める
+- 色・文字の階層・角丸は `RecipeDeckTheme` にまとめ、Material 3 の `ColorScheme`・`Typography`・`Shapes` に値を入れる。画面には直書きせず、`MaterialTheme` から読む。独自のテーマの型は作らない。Material 3 の部品はこの3つから色や形を読むので、値を入れるだけで全画面の部品がそろうためである
+  - 文字の色は、ライトとダークのどちらでも、地の色とのコントラスト比を 4.5 以上にする。色を足すときと変えるときに確かめる
+  - 面の色の段（`surfaceContainer` など）は、ライトではほぼ白にそろえる。Material 3 の既定では、面ごとに色味が付き、Material らしさが前に出るためである
+  - Android の起動直後の画面の色は Compose のテーマの外で決まるので、`androidApp` の `themes.xml` をライトとダークで分ける
 - 画面の細部（1行に何を出すか、並び、見せ方）は仮で作り、画面を見ながら繰り返し変える。前もってすり合わせるのは、データの持ち方や層の責務などの大枠にする。UI がないうちに細部を決めるのは難しいためである
 
 ## 実装の進め方
