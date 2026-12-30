@@ -2,6 +2,7 @@ package com.example.recipedeck.ui.shopping
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -32,11 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
@@ -354,6 +357,7 @@ private fun RecipeIngredientRow(
 ) {
     val multiplierChangingAmount = multiplier?.takeIf { it.changesAmount }
     val multipliedAmount = multiplierChangingAmount?.let { row.neededAmount?.times(it) }
+    val multipliedAmountHeight = with(LocalDensity.current) { MULTIPLIED_AMOUNT_HEIGHT.toDp() }
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(
@@ -382,14 +386,18 @@ private fun RecipeIngredientRow(
             onFractionSlash = { actions.insertRecipeIngredientFractionSlash(row.key) },
             onUnitChange = { actions.changeRecipeIngredientUnit(row.key, it) },
         )
-        if (multiplierChangingAmount != null) MultipliedAmount(multiplierChangingAmount, multipliedAmount)
+        if (multiplierChangingAmount != null) {
+            Box(Modifier.heightIn(min = multipliedAmountHeight), contentAlignment = Alignment.CenterStart) {
+                if (!row.isExcluded) MultipliedAmount(multiplierChangingAmount, multipliedAmount)
+            }
+        }
     }
 }
 
 @Composable
 private fun MultipliedAmount(multiplier: Multiplier, multipliedAmount: Amount?) {
     Row(
-        modifier = Modifier.heightIn(min = 32.dp).semantics(mergeDescendants = true) {},
+        modifier = Modifier.semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -410,6 +418,7 @@ private fun MultipliedAmount(multiplier: Multiplier, multipliedAmount: Amount?) 
 private val Multiplier.changesAmount: Boolean get() = numerator != denominator
 
 private const val MAX_SHOWN_FOUND_ITEMS = 5
+private val MULTIPLIED_AMOUNT_HEIGHT = 32.sp
 
 private val previewForm: SessionRecipeForm get() = previewFormOf(porkName = "豚ひき肉")
 
