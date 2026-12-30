@@ -33,7 +33,7 @@ data class SessionRecipeForm(
 
     fun toMultipliedInputs(multiplierToApply: Multiplier): List<SessionIngredientInput>? {
         val fromRecipe = recipeIngredients.map { row ->
-            val amount = row.confirmedAmount()?.let { it.times(multiplierToApply) ?: return null }
+            val amount = row.confirmedAmount?.let { it.times(multiplierToApply) ?: return null }
             SessionIngredientInput(ingredientInputOf(ItemInput.Selected(row.item.id), amount), row.isExcluded)
         }
         val extra = extraIngredients.toInputs().map { SessionIngredientInput(it, isExcluded = false) }
@@ -42,7 +42,7 @@ data class SessionRecipeForm(
 
     fun toMultipliedCartEntry(recipeId: RecipeId, multiplierToApply: Multiplier): RecipeCartEntry? {
         val fromRecipe = recipeIngredients.map { row ->
-            val amount = row.confirmedAmount()?.let { it.times(multiplierToApply) ?: return null }
+            val amount = row.confirmedAmount?.let { it.times(multiplierToApply) ?: return null }
             RecipeCartEntry.RecipeIngredient(row.item, amount, row.isExcluded)
         }.toImmutableList()
         return RecipeCartEntry(
@@ -99,7 +99,7 @@ data class RecipeIngredientForm private constructor(
     val quantity: TextFieldValue get() = amount.quantity
     val unit: AmountUnit? get() = amount.unit
 
-    val neededAmount: Amount? get() = if (isExcluded) null else confirmedAmount()
+    val confirmedAmount: Amount? get() = amount.confirmedAmount()
 
     fun withQuantity(quantity: TextFieldValue): RecipeIngredientForm = copy(amount = amount.withQuantity(quantity))
 
@@ -109,10 +109,8 @@ data class RecipeIngredientForm private constructor(
 
     fun withExcluded(isExcluded: Boolean): RecipeIngredientForm = copy(isExcluded = isExcluded)
 
-    fun confirmedAmount(): Amount? = amount.confirmedAmount()
-
     fun toCartIngredient(): RecipeCartEntry.RecipeIngredient =
-        RecipeCartEntry.RecipeIngredient(item, confirmedAmount(), isExcluded)
+        RecipeCartEntry.RecipeIngredient(item, confirmedAmount, isExcluded)
 
     fun hasSameContentAs(other: RecipeIngredientForm): Boolean =
         item == other.item && amount.hasSameContentAs(other.amount) && isExcluded == other.isExcluded

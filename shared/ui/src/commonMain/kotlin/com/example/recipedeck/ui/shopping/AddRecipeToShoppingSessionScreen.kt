@@ -33,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -78,6 +80,7 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_excluded
 import com.example.recipedeck.ui.resources.session_recipe_editor_extra_ingredients
 import com.example.recipedeck.ui.resources.session_recipe_editor_extra_ingredients_not_multiplied
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplied_amount
+import com.example.recipedeck.ui.resources.session_recipe_editor_multiplied_amount_spoken
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier_choice
 import com.example.recipedeck.ui.resources.session_recipe_editor_recipe_ingredients
@@ -356,7 +359,7 @@ private fun RecipeIngredientRow(
     actions: SessionRecipeEditorActions,
 ) {
     val multiplierChangingAmount = multiplier?.takeIf { it.changesAmount }
-    val multipliedAmount = multiplierChangingAmount?.let { row.neededAmount?.times(it) }
+    val multipliedAmount = multiplierChangingAmount?.let { row.confirmedAmount?.times(it) }
     val multipliedAmountHeight = with(LocalDensity.current) { MULTIPLIED_AMOUNT_HEIGHT.toDp() }
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -388,27 +391,38 @@ private fun RecipeIngredientRow(
         )
         if (multiplierChangingAmount != null) {
             Box(Modifier.heightIn(min = multipliedAmountHeight), contentAlignment = Alignment.CenterStart) {
-                if (!row.isExcluded) MultipliedAmount(multiplierChangingAmount, multipliedAmount)
+                MultipliedAmount(multiplierChangingAmount, multipliedAmount, isVisible = !row.isExcluded)
             }
         }
     }
 }
 
 @Composable
-private fun MultipliedAmount(multiplier: Multiplier, multipliedAmount: Amount?) {
+private fun MultipliedAmount(multiplier: Multiplier, multipliedAmount: Amount?, isVisible: Boolean) {
+    val multiplierText = multiplier.text()
+    val multipliedAmountText = multipliedAmount?.let { amountText(it) }
+    val spokenText = if (multipliedAmountText != null) {
+        stringResource(Res.string.session_recipe_editor_multiplied_amount_spoken, multiplierText, multipliedAmountText)
+    } else {
+        stringResource(Res.string.session_recipe_editor_multiplier_choice, multiplierText)
+    }
+
     Row(
-        modifier = Modifier.semantics(mergeDescendants = true) {},
+        // 見せないときに部品ごと外すと、折り返した分の高さが消えて下の行が動くので、置いたまま透明にする。
+        modifier = Modifier
+            .alpha(if (isVisible) 1f else 0f)
+            .clearAndSetSemantics { if (isVisible) contentDescription = spokenText },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            stringResource(Res.string.session_recipe_editor_times_multiplier, multiplier.text()),
+            stringResource(Res.string.session_recipe_editor_times_multiplier, multiplierText),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (multipliedAmount != null) {
+        if (multipliedAmountText != null) {
             Text(
-                stringResource(Res.string.session_recipe_editor_multiplied_amount, amountText(multipliedAmount)),
+                stringResource(Res.string.session_recipe_editor_multiplied_amount, multipliedAmountText),
                 style = MaterialTheme.typography.titleMedium,
             )
         }
