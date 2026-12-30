@@ -41,9 +41,15 @@ class RecipeListViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun recipe(id: String, name: String, status: RecipeStatus = RecipeStatus.READY, ingredients: List<RecipeIngredient> = emptyList()) = Recipe(
+    private fun recipe(
+        id: String,
+        name: String,
+        status: RecipeStatus = RecipeStatus.READY,
+        ingredients: List<RecipeIngredient> = emptyList(),
+        createdAt: Instant = Instant.parse("2026-10-04T10:00:00Z"),
+    ) = Recipe(
         id = RecipeId(id),
-        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
+        createdAt = createdAt,
         name = NotBlankString.of(name) ?: fail("名前が空白になっている"),
         status = status,
         photoRef = null,
@@ -89,19 +95,21 @@ class RecipeListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun Recipeを名前の順に並べ名前が同じならIDの順に並べる() = runTest {
+    fun Recipeを作成日時の新しい順に並べ同じならIDの順に並べる() = runTest {
+        val older = Instant.parse("2026-10-04T10:00:00Z")
+        val newer = Instant.parse("2026-10-05T10:00:00Z")
         val recipes = persistentSetOf(
-            recipe("recipe-3", "生姜焼き"),
-            recipe("recipe-2", "サラダ"),
-            recipe("recipe-1", "生姜焼き"),
+            recipe("recipe-1", "サラダ", createdAt = older),
+            recipe("recipe-3", "麻婆豆腐", createdAt = newer),
+            recipe("recipe-2", "生姜焼き", createdAt = newer),
         )
         val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(recipes)) }, leftoverEdits = FakeLeftoverRecipeEditStore())
         subscribe(viewModel)
 
         val expected = persistentListOf(
-            RecipeListItem(RecipeId("recipe-2"), "サラダ", isDraft = false, ingredientCount = 0),
-            RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = false, ingredientCount = 0),
-            RecipeListItem(RecipeId("recipe-3"), "生姜焼き", isDraft = false, ingredientCount = 0),
+            RecipeListItem(RecipeId("recipe-2"), "生姜焼き", isDraft = false, ingredientCount = 0),
+            RecipeListItem(RecipeId("recipe-3"), "麻婆豆腐", isDraft = false, ingredientCount = 0),
+            RecipeListItem(RecipeId("recipe-1"), "サラダ", isDraft = false, ingredientCount = 0),
         )
         assertEquals(RecipeListUiState.Shown(expected), viewModel.uiState.value)
     }

@@ -3,6 +3,7 @@ package com.example.recipedeck.ui.recipe
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.RetryableObservation
@@ -64,7 +65,7 @@ private fun ObserveRecipeListResult.toUiState(): RecipeListUiState = when (this)
     } else {
         RecipeListUiState.Shown(
             recipes
-                .sortedWith(compareBy({ it.name.value }, { it.id.value }))
+                .sortedWith(compareByDescending<Recipe> { it.createdAt }.thenBy { it.id.value })
                 .map {
                     RecipeListItem(
                         id = it.id,
