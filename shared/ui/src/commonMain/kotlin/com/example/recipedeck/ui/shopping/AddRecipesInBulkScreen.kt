@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui.shopping
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,10 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +53,8 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.domain.shopping.ShoppingListItemSource
+import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
@@ -80,6 +85,8 @@ import com.example.recipedeck.ui.resources.recipe_cart_edit
 import com.example.recipedeck.ui.resources.recipe_cart_empty
 import com.example.recipedeck.ui.resources.recipe_cart_includes_current_list
 import com.example.recipedeck.ui.resources.recipe_cart_ingredient
+import com.example.recipedeck.ui.resources.recipe_cart_item_back_to_unpurchased
+import com.example.recipedeck.ui.resources.recipe_cart_item_purchased
 import com.example.recipedeck.ui.resources.recipe_cart_place
 import com.example.recipedeck.ui.resources.recipe_cart_preview_failed
 import com.example.recipedeck.ui.resources.recipe_cart_remove
@@ -494,10 +501,45 @@ private fun ItemInCartContent(item: RecipeCartPreview.ItemInCart) {
 
 @Composable
 private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAfterShoppingListAddition) {
+    val isPurchased = item.purchaseStatus == RecipeCartPreview.PurchaseStatus.PURCHASED
+
     ListItem(
-        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null, enabled = false) },
-        headlineContent = { Text(item.displayName) },
+        headlineContent = {
+            Column {
+                Text(
+                    item.displayName,
+                    color = if (isPurchased) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    textDecoration = if (isPurchased) TextDecoration.LineThrough else null,
+                )
+                when (item.purchaseStatus) {
+                    RecipeCartPreview.PurchaseStatus.UNPURCHASED -> Unit
+                    RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED -> PurchaseStatusLabel(
+                        text = stringResource(Res.string.recipe_cart_item_back_to_unpurchased),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    )
+                    RecipeCartPreview.PurchaseStatus.PURCHASED -> PurchaseStatusLabel(
+                        text = stringResource(Res.string.recipe_cart_item_purchased),
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
+            }
+        },
         trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+    )
+}
+
+@Composable
+private fun PurchaseStatusLabel(text: String, contentColor: Color, containerColor: Color) {
+    Text(
+        text,
+        color = contentColor,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .background(containerColor, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }
 
@@ -591,14 +633,28 @@ private fun CartPageItemsPreview() {
 @Preview
 @Composable
 private fun CartPageItemsAfterShoppingListAdditionPreview() {
-    val combined = CombinedAmount.of(emptyList())
+    val unspecified = CombinedAmount.of(listOf(ShoppingListItemSource.Manual(ShoppingListItemSourceId("salt"), amount = null, isPurchased = true)))
+    val grams = CombinedAmount.of(
+        previewRecipeFound().ingredients.takeLast(1).map { ShoppingListItemSource.Manual(ShoppingListItemSourceId("pork"), it.amount, isPurchased = false) },
+    )
     CartPagePreview(
         state = previewState.cartOpened().copy(view = RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION),
         preview = RecipeCartPreview.Shown(
             itemsInCart = persistentListOf(),
             itemsAfterShoppingListAddition = persistentListOf(
-                RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined, isPurchased = false),
-                RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined, isPurchased = true),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚ひき肉", grams, RecipeCartPreview.PurchaseStatus.UNPURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition("鶏もも肉", grams, RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition(
+                    "豚バラ肉（薄切り・しゃぶしゃぶ用・国産）",
+                    grams,
+                    RecipeCartPreview.PurchaseStatus.BACK_TO_UNPURCHASED,
+                ),
+                RecipeCartPreview.ItemAfterShoppingListAddition("塩", unspecified, RecipeCartPreview.PurchaseStatus.PURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition(
+                    "有機栽培のカットトマト缶（食塩不使用）",
+                    grams,
+                    RecipeCartPreview.PurchaseStatus.PURCHASED,
+                ),
             ),
         ),
     )
