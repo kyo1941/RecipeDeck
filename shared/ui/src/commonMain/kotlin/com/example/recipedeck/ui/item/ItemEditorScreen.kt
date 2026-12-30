@@ -3,11 +3,15 @@ package com.example.recipedeck.ui.item
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -23,8 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.AndroidUiModes
@@ -184,7 +186,7 @@ private fun ItemEditorContent(
             TextButton(onClick = actions::save, enabled = !isSaving) { Text(stringResource(Res.string.recipe_editor_save)) }
         },
     ) { contentModifier ->
-        Column(contentModifier.fillMaxSize()) {
+        Column(contentModifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
             if (editor.phase == ItemEditorPhase.SaveFailed) SaveFailedMessage()
             DisplayNameField(editor.displayName, errorMessage, isEditable = !isSaving, onDisplayNameChange = actions::changeDisplayName)
             if (note != null) {
@@ -217,7 +219,6 @@ private fun DisplayNameField(displayName: String, errorMessage: String?, isEdita
 
     Column {
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 4.dp)) {
-            Text(label, color = labelColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clearAndSetSemantics {})
             BasicTextField(
                 value = displayName,
                 onValueChange = onDisplayNameChange,
@@ -225,12 +226,12 @@ private fun DisplayNameField(displayName: String, errorMessage: String?, isEdita
                 singleLine = true,
                 textStyle = MaterialTheme.typography.headlineSmall.copy(color = textColor),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().semantics {
-                    contentDescription = label
-                    if (errorMessage != null) error(errorMessage)
-                },
+                modifier = Modifier.fillMaxWidth().semantics { if (errorMessage != null) error(errorMessage) },
                 decorationBox = { innerTextField ->
-                    Box(Modifier.heightIn(min = 44.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) { innerTextField() }
+                    Column {
+                        Text(label, color = labelColor, style = MaterialTheme.typography.bodySmall)
+                        Box(Modifier.heightIn(min = 44.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) { innerTextField() }
+                    }
                 },
             )
             if (errorMessage != null) {
@@ -263,7 +264,7 @@ private fun ItemEditorFrame(
                 HorizontalDivider()
             }
         },
-    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
+    ) { innerPadding -> content(Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) }
 }
 
 private object PreviewItemEditorActions : ItemEditorActions {
