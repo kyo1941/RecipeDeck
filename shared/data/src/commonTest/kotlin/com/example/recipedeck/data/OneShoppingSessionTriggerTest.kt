@@ -22,7 +22,9 @@ class OneShoppingSessionTriggerTest {
     fun Sessionがほかにあると別のSessionは入れられない() = runTestWithRecipeDeckDatabase { database ->
         database.insertSession("session-1").getOrThrow()
 
-        assertTrue(database.insertSession("session-2").isFailure)
+        val rejection = database.insertSession("session-2").exceptionOrNull()
+
+        assertContains(rejection?.message.orEmpty(), "進行中の Session はすでにある")
     }
 
     @Test
