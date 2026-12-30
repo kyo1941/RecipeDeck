@@ -415,6 +415,10 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
   - iOS：[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) は、タブバーを隠してよいのはモーダルが覆うときだけとしている。[HIG の Modality](https://developer.apple.com/design/human-interface-guidelines/modality) は、込み入った作業や編集にフルスクリーンダイアログを挙げている
   - Android：Material の全画面ダイアログ（[Material Components for Android の Dialog](https://github.com/material-components/material-components-android/blob/master/docs/components/Dialog.md) の Full-screen dialog）にあたる。下層の画面でナビゲーションバーを出すか隠すかは、Android の公式のガイドでは決まっていない
   - 閲覧だけの画面を作るときは、フッターを出したまま積む（HIG の Tab bars）
+- Recipe の作成・編集では、名前・材料名・メモの入力欄に枠を付けず、分量の欄と単位を選ぶボタンだけに枠を付ける。材料の行ごとに枠が並ぶと、どこまでが1つの材料かが見分けにくいためである。行の区切りは線で示す
+- Recipe の作成・編集で材料名を打っている間に出す既存の Item の候補は、画面の下（キーボードが出ていればそのすぐ上）に横に並べる。候補が出たり消えたりしても、入力中の行と下の行が動かず、ほかの欄も覆わないためである
+  - Session への追加の画面の「今回だけ足す材料」では、材料名のすぐ下に並べる（仮の見せ方）
+- 保存や追加ができなかったことは、画面の上部に赤い帯で示す（Recipe の作成・編集、Session への追加、カート、Item の作成と rename）。入力欄の誤りの赤い文字と見分けられるようにするためである
 - Recipe の画面は、見る状態と編集の状態を持つ1つの画面にする。一覧の行を押すと、見る状態をフッターを出したまま積む。見る状態から編集の操作をすると、編集の状態をフルスクリーンダイアログで開き、保存か破棄で閉じると見る状態に戻る。Recipe の作成は、編集の状態のフルスクリーンダイアログを直接開く
 - Recipe の削除は、Recipe の画面の見る状態の、中身の最後に置いた「レシピを削除」から行う（仮の置き場所）
   - 元に戻せない操作なので、押したら確認ダイアログを出し、買い物リストに追加済みの分は残ることを書き添える。手で入力した Recipe は作り直しが重いので、消した後に短い間だけ戻せる形ではなく、消す前に確かめる
