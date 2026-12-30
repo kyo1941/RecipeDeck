@@ -299,7 +299,7 @@ erDiagram
   - データベースは今は版 1 で、版ごとのスキーマを `shared/data/schemas` に JSON で書き出し（`exportSchema`）、コミットする。JSON はビルドで書き出される
     - v0.1.0 を配布するまでは、表を変えても版 1 のまま変えてよい（開発中の端末では、アプリを入れ直して作り直す）。v0.1.0 からは、使い始めたデータを後の版へ残すので、配布した版の表は変えず、版を上げて移行を書く
     - 版を上げずに表を変えると、使っている端末でデータベースを開けなくなるが、新しいデータベースで流すテストでは気づけない。そのため、`v` で始まるタグの時点にあった JSON が変わっていないかを CI で確かめる。JSON のコミット漏れも CI で確かめる
-    - 移行は、JSON の差分から Room が作る自動の移行（`@AutoMigration`）を基本にする。列や表の削除と改名は、`AutoMigrationSpec` に付ける注釈（`@DeleteColumn`・`@RenameColumn` など）で示す。値の変換や表の分割のように、差分から決まらないときだけ、SQL を手で書く（`Migration`）
+    - 移行は、JSON の差分から Room が作る自動の移行（`@AutoMigration`）を基本にする。列や表の削除と改名は、`AutoMigrationSpec` に付けるアノテーション（`@DeleteColumn`・`@RenameColumn` など）で示す。値の変換や表の分割のように、差分から決まらないときだけ、SQL を手で書く（`Migration`）
     - 移行の経路がないときにデータを消して作り直す設定（`fallbackToDestructiveMigration`）は使わない。移行の書き漏れで、使い始めたデータが黙って消えるためである
     - 移行は、版を上げる PR で、Room の `MigrationTestHelper`（`room3-testing`）を使ってテストする。古い版のデータベースを JSON から作って行を入れ、移行した後に、表の形と、入れた行が残っていることの両方を確かめる。行を写し忘れた移行は、表の形だけでは見つからないためである。`MigrationTestHelper` は `buildRecipeDeckDatabase` の callback を呼ばないので、トリガーは別のテスト（`OneShoppingSessionTriggerTest`）で確かめる
 - Recipe の保存は、Recipe の行を上書きし、その Recipe の材料の行をすべて消して並び順を振り直して入れる。3つの書き込みは Repository の中で1つのトランザクション（`withWriteTransaction`）にまとめる。読み出しも、Recipe の行と材料の行を1つの読み出しのトランザクション（`withReadTransaction`）で読み、違う時点の行が混ざらないようにする。`TransactionRunner` の中から呼ばれたときは、Room が外側の接続を使い回し、中のトランザクションを `SAVEPOINT` にするので、外側で取り消せば一緒に取り消される（room3-runtime 3.0.3 の `ConnectionPoolImpl`。`RoomRecipeRepositoryTransactionTest` で確かめている）
