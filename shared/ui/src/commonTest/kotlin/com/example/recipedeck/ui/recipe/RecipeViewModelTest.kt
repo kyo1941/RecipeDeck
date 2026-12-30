@@ -388,6 +388,32 @@ class RecipeViewModelTest {
     }
 
     @Test
+    @TestCase(Situation.REJECTED)
+    fun 閉じた後は追加を元に戻さない() = runTest {
+        val results = MutableStateFlow<ObserveRecipeResult>(found())
+        val undoableRecipeAdditions = UndoableRecipeAdditions()
+        var undoCount = 0
+        val viewModel = recipeViewModel(
+            observeRecipe = { results },
+            deleteRecipe = { awaitCancellation() },
+            undoAddingRecipes = {
+                undoCount++
+                UndoAddingRecipesToShoppingSessionResult.Undone
+            },
+            undoableRecipeAdditions = undoableRecipeAdditions,
+        )
+        subscribe(viewModel)
+        undoableRecipeAdditions.notifyAdded(UndoableRecipeAddition.FromRecipe(RecipeId("recipe-1"), SessionRecipeId("session-recipe-1")))
+        viewModel.requestDeletion()
+        viewModel.confirmDeletion()
+        results.value = ObserveRecipeResult.RecipeNoLongerExists
+
+        viewModel.undoAddition()
+
+        assertEquals(0, undoCount)
+    }
+
+    @Test
     @TestCase(Situation.NORMAL)
     fun 削除の途中で画面が閉じてもそのRecipeの残った編集だけを消す() = runTest {
         val leftover = LeftoverRecipeEdit(name = "生姜焼き", isDraft = false, memo = "", ingredients = emptyList())

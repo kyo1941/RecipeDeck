@@ -77,7 +77,7 @@ fun RecipeScreenHolder(
     }
     RecipeScreen(
         rememberShownUiState(uiState, closed = RecipeUiState.Closed),
-        onBack = onBack,
+        onBack = { if (uiState != RecipeUiState.Closed) onBack() },
         onEditClick = onEditClick,
         onAddToShoppingListClick = onAddToShoppingListClick,
         onRetry = viewModel::retry,

@@ -72,6 +72,7 @@ class RecipeViewModel(
     }
 
     fun undoAddition() {
+        if (uiState.value == RecipeUiState.Closed) return
         val sessionRecipeId = undoTarget.getAndUpdate { null } ?: return
         viewModelScope.launch {
             when (val result = undoAddingRecipes(listOf(sessionRecipeId))) {

@@ -29,7 +29,7 @@ class ShownUiStateTest {
     @Test
     @TestCase(Situation.NORMAL)
     fun 閉じる間は最後に見せていた状態を見せ続ける() = runTest {
-        assertEquals("保存中", shownWhile("編集中", "保存中", CLOSED).last())
+        assertEquals(listOf("編集中", "保存中", "保存中"), shownWhile("編集中", "保存中", CLOSED))
     }
 
     @Test
