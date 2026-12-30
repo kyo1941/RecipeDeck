@@ -58,7 +58,10 @@ internal fun UnframedTextField(
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier.semantics { contentDescription = label },
         decorationBox = { innerTextField ->
-            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp),
+                contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+            ) {
                 if (value.isEmpty()) Text(placeholder, color = placeholderColor, style = textStyle, modifier = Modifier.clearAndSetSemantics {})
                 innerTextField()
             }
