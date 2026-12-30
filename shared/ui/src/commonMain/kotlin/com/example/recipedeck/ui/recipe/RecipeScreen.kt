@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.AndroidUiModes
 import androidx.compose.ui.tooling.preview.Preview
@@ -278,7 +279,7 @@ private fun RecipeHeading(name: String, isDraft: Boolean) {
         modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(name, style = MaterialTheme.typography.headlineSmall)
+        Text(name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         if (isDraft) DraftLabel()
     }
 }
@@ -301,7 +302,7 @@ private fun SectionTitle(text: String) {
         text,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp),
+        modifier = Modifier.semantics { heading() }.padding(start = 16.dp, top = 24.dp, end = 16.dp),
     )
 }
 
