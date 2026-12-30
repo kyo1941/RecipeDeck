@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -36,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -437,24 +440,26 @@ internal fun IngredientAmountFields(
 
 @Composable
 private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit, spokenText: String = text) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-        border = if (enabled) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        } else {
-            ButtonDefaults.outlinedButtonBorder(enabled = false)
-        },
-        contentPadding = PaddingValues(horizontal = 14.dp),
-        modifier = Modifier.height(44.dp),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.clearAndSetSemantics { contentDescription = spokenText },
-        )
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides FRAMED_BUTTON_MIN_HEIGHT) {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            shape = MaterialTheme.shapes.small,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            border = if (enabled) {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            } else {
+                ButtonDefaults.outlinedButtonBorder(enabled = false)
+            },
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            modifier = Modifier.heightIn(min = FRAMED_BUTTON_MIN_HEIGHT),
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = spokenText },
+            )
+        }
     }
 }
 
@@ -502,6 +507,7 @@ private fun unitLabel(unit: AmountUnit?): String = unit?.let { unitText(it) } ?:
 
 private const val MAX_SHOWN_FOUND_ITEMS = 5
 private val FOUND_ITEMS_BAND_HEIGHT = 48.dp
+private val FRAMED_BUTTON_MIN_HEIGHT = 44.dp
 
 @Preview
 @Composable
