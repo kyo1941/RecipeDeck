@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +36,7 @@ import com.example.recipedeck.ui.resources.recipe_list_draft
 import com.example.recipedeck.ui.resources.recipe_list_ingredient_count
 import com.example.recipedeck.ui.resources.recipe_list_load_failed
 import com.example.recipedeck.ui.resources.recipe_list_no_recipes
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 
@@ -93,12 +96,23 @@ private fun RecipeListContent(
     when (val state = uiState) {
         RecipeListUiState.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
         RecipeListUiState.NoRecipes -> CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_list_no_recipes)) }
-        is RecipeListUiState.Shown -> LazyColumn(contentModifier.fillMaxSize(), contentPadding = PaddingValues(bottom = SpaceForCreateButton)) {
-            items(state.items, key = { it.id.value }) { item ->
-                RecipeListItemContent(item, onClick = { onRecipeClick(item.id) })
-            }
-        }
+        is RecipeListUiState.Shown -> RecipeListItems(state.items, onRecipeClick, contentModifier)
         RecipeListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_list_load_failed), onRetry, contentModifier)
+    }
+}
+
+@Composable
+private fun RecipeListItems(items: ImmutableList<RecipeListItem>, onRecipeClick: (RecipeId) -> Unit, modifier: Modifier) {
+    val listState = rememberLazyListState()
+
+    // LazyColumn は、先頭に行が増えると、それまで先頭だった行を画面に留めて増えた行を隠すため、先頭を見ているときは先頭に留め直す。
+    SideEffect {
+        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
+    }
+    LazyColumn(modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = SpaceForCreateButton)) {
+        items(items, key = { it.id.value }) { item ->
+            RecipeListItemContent(item, onClick = { onRecipeClick(item.id) })
+        }
     }
 }
 
