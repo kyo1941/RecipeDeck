@@ -55,7 +55,7 @@ fun buildRecipeDeckDatabase(builder: RoomDatabase.Builder<RecipeDeckDatabase>): 
 /**
  * 進行中の Session を最大1件に保つ。
  * Room には行の数を縛る手段がないため、Room が検証しないトリガーで守る。
- * 表を作り直す移行ではトリガーも消え、Room はそれに気づかないので、作るときだけでなく、開くたびに、なければ作る。
+ * 表を作り直す移行ではトリガーも消え、Room はそれに気づかないので、データベースを作るときではなく、開くたびに確かめる。
  */
 private object OneShoppingSessionTrigger : RoomDatabase.Callback() {
     override suspend fun onOpen(connection: SQLiteConnection) {
