@@ -32,7 +32,7 @@ import com.example.recipedeck.data.shopping.ShoppingSessionEntity
         PurchaseRecordEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 @ConstructedBy(RecipeDeckDatabaseConstructor::class)
 abstract class RecipeDeckDatabase : RoomDatabase() {
@@ -55,13 +55,13 @@ fun buildRecipeDeckDatabase(builder: RoomDatabase.Builder<RecipeDeckDatabase>): 
 /**
  * 進行中の Session を最大1件に保つ。
  * Room には行の数を縛る手段がないため、Room が検証しないトリガーで守る。
- * Room はこのトリガーを作らないので、データベースを作るときに作る。表を作り直す移行では、トリガーも作り直す。
+ * テーブルを作り直すマイグレーションではトリガーも消え、Room はそれに気づかないので、データベースを作るときではなく、開くたびに確かめる。
  */
 private object OneShoppingSessionTrigger : RoomDatabase.Callback() {
-    override suspend fun onCreate(connection: SQLiteConnection) {
+    override suspend fun onOpen(connection: SQLiteConnection) {
         connection.execSQL(
             """
-            CREATE TRIGGER one_shopping_session_before_insert BEFORE INSERT ON shopping_session
+            CREATE TRIGGER IF NOT EXISTS one_shopping_session_before_insert BEFORE INSERT ON shopping_session
             WHEN EXISTS (SELECT 1 FROM shopping_session WHERE id <> NEW.id)
             BEGIN SELECT RAISE(ABORT, '進行中の Session はすでにある'); END
             """,
