@@ -250,7 +250,7 @@ private fun SessionRecipeEditorForm(
                 Text(
                     editor.form.recipeName.value,
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
             if (multiplierSelection != null) {
@@ -283,7 +283,7 @@ private fun SessionRecipeEditorForm(
                         stringResource(Res.string.session_recipe_editor_extra_ingredients_not_multiplied),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
             }
@@ -320,12 +320,12 @@ private fun SessionRecipeEditorForm(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 20.dp))
 }
 
 @Composable
 private fun MultiplierSelector(selected: Multiplier, enabled: Boolean, onSelect: (Multiplier) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Text(stringResource(Res.string.session_recipe_editor_multiplier), style = MaterialTheme.typography.titleSmall)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -355,7 +355,7 @@ private fun RecipeIngredientRow(
     val multiplierChangingAmount = multiplier?.takeIf { it.changesAmount }
     val multipliedAmount = multiplierChangingAmount?.let { row.neededAmount?.times(it) }
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
