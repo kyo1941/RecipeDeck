@@ -613,7 +613,7 @@ private fun CartPageItemsPreview() {
 @Preview
 @Composable
 private fun CartPageItemsAfterShoppingListAdditionPreview() {
-    val (tofu, pork) = previewRecipeFound().ingredients
+    val (onePiece, grams) = previewRecipeFound().ingredients.map { it.amount }
     fun combined(vararg amounts: Amount?) =
         CombinedAmount.of(amounts.map { ShoppingListItemSource.Manual(ShoppingListItemSourceId("preview"), it, isPurchased = false) })
     CartPagePreview(
@@ -621,12 +621,12 @@ private fun CartPageItemsAfterShoppingListAdditionPreview() {
         preview = RecipeCartPreview.Shown(
             itemsInCart = persistentListOf(),
             itemsAfterShoppingListAddition = persistentListOf(
-                RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined(tofu.amount), RecipeCartPreview.ItemStatus.UNPURCHASED),
-                RecipeCartPreview.ItemAfterShoppingListAddition("豚ひき肉", combined(pork.amount), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
-                RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined(tofu.amount, tofu.amount), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
-                RecipeCartPreview.ItemAfterShoppingListAddition("豚バラ肉（薄切り・しゃぶしゃぶ用・国産）", combined(pork.amount), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
-                RecipeCartPreview.ItemAfterShoppingListAddition("塩", combined(null), RecipeCartPreview.ItemStatus.PURCHASED),
-                RecipeCartPreview.ItemAfterShoppingListAddition("有機栽培のカットトマト缶（食塩不使用・4個パック）", combined(pork.amount), RecipeCartPreview.ItemStatus.PURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined(onePiece), RecipeCartPreview.ItemStatus.UNPURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚ひき肉", combined(grams), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined(onePiece, onePiece), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚バラ肉（薄切り・しゃぶしゃぶ用・国産）", combined(grams), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("しょうゆ", combined(null), RecipeCartPreview.ItemStatus.PURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition("有機栽培のカットトマト缶（食塩不使用・4個パック）", combined(grams), RecipeCartPreview.ItemStatus.PURCHASED),
             ),
         ),
     )
