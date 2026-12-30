@@ -8,7 +8,7 @@
     <string name="shopping_list_load_failed">買い物リストを読み込めませんでした</string>
     <string name="shopping_list_no_items">買うものはありません</string>
     <string name="shopping_list_no_items_reason">追加したレシピに、今回買う材料がありません。</string>
-    <string name="shopping_list_no_items_next_actions">レシピを追加するか、買い物を終えられます。</string>
+    <string name="shopping_list_no_items_next_actions">レシピを追加するか、買い物を終えてください。</string>
     <string name="shopping_list_unspecified_amount">分量の指定なし</string>
     <string name="shopping_list_amount_separator"> + </string>
     <string name="shopping_list_manual_addition">手動で追加</string>
