@@ -28,6 +28,7 @@
     <string name="recipe_list_no_recipes">レシピはまだありません</string>
     <string name="recipe_list_load_failed">レシピを読み込めませんでした</string>
     <string name="recipe_list_draft">下書き</string>
+    <string name="recipe_list_ingredient_count">材料%1$d件</string>
     <string name="navigation_back">戻る</string>
     <string name="recipe_load_failed">レシピを読み込めませんでした</string>
     <string name="recipe_no_longer_exists">このレシピは見つかりません</string>
