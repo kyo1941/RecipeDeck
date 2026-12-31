@@ -42,6 +42,7 @@ import com.example.recipedeck.ui.resources.item_editor_already_registered
 import com.example.recipedeck.ui.resources.item_load_failed
 import com.example.recipedeck.ui.resources.item_merge
 import com.example.recipedeck.ui.resources.item_merge_cancel
+import com.example.recipedeck.ui.resources.item_merge_description
 import com.example.recipedeck.ui.resources.item_merge_title
 import com.example.recipedeck.ui.resources.item_no_longer_exists
 import com.example.recipedeck.ui.resources.item_rename_affects_all_recipes
@@ -75,8 +76,8 @@ fun CreateItemScreen(uiState: CreateItemUiState, actions: ItemEditorActions, mod
         is CreateItemUiState.Editing -> ItemEditorContent(
             title = title,
             editor = uiState.editor,
-            alreadyRegisteredMessage = uiState.editor.registeredItem?.let {
-                stringResource(Res.string.item_editor_already_registered, it.displayName.value)
+            alreadyRegisteredFeedback = uiState.editor.registeredItem?.let {
+                DisplayNameFeedback.Error(stringResource(Res.string.item_editor_already_registered))
             },
             actions = actions,
             modifier = modifier,
@@ -139,8 +140,8 @@ private fun RenameItemContent(title: String, editor: ItemEditorUiState, actions:
     ItemEditorContent(
         title = title,
         editor = editor,
-        alreadyRegisteredMessage = editor.registeredItem?.let {
-            stringResource(Res.string.item_rename_already_registered, it.displayName.value)
+        alreadyRegisteredFeedback = editor.registeredItem?.let {
+            DisplayNameFeedback.Notice(stringResource(Res.string.item_rename_already_registered))
         },
         actions = actions,
         modifier = modifier,
@@ -157,23 +158,31 @@ private fun MergeConfirmation(onMerge: () -> Unit, onCancel: () -> Unit) {
         confirmMeaning = ConfirmationMeaning.NEGATIVE,
         onConfirm = onMerge,
         onCancel = onCancel,
+        message = stringResource(Res.string.item_merge_description),
     )
+}
+
+private sealed interface DisplayNameFeedback {
+    val text: String
+
+    data class Error(override val text: String) : DisplayNameFeedback
+    data class Notice(override val text: String) : DisplayNameFeedback
 }
 
 @Composable
 private fun ItemEditorContent(
     title: String,
     editor: ItemEditorUiState,
-    alreadyRegisteredMessage: String?,
+    alreadyRegisteredFeedback: DisplayNameFeedback?,
     actions: ItemEditorActions,
     modifier: Modifier,
     note: String? = null,
 ) {
     val isSaving = editor.phase == ItemEditorPhase.Saving
-    val errorMessage = if (editor.phase == ItemEditorPhase.DisplayNameRequired) {
-        stringResource(Res.string.recipe_editor_name_required)
+    val feedback = if (editor.phase == ItemEditorPhase.DisplayNameRequired) {
+        DisplayNameFeedback.Error(stringResource(Res.string.recipe_editor_name_required))
     } else {
-        alreadyRegisteredMessage
+        alreadyRegisteredFeedback
     }
 
     ItemEditorFrame(
@@ -187,7 +196,7 @@ private fun ItemEditorContent(
     ) { contentModifier ->
         Column(contentModifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             if (editor.phase == ItemEditorPhase.SaveFailed) SaveFailedMessage()
-            DisplayNameField(editor.displayName, errorMessage, isEditable = !isSaving, onDisplayNameChange = actions::changeDisplayName)
+            DisplayNameField(editor.displayName, feedback, isEditable = !isSaving, onDisplayNameChange = actions::changeDisplayName)
             if (note != null) {
                 Text(
                     note,
@@ -212,9 +221,14 @@ private fun ItemEditorContent(
 }
 
 @Composable
-private fun DisplayNameField(displayName: String, errorMessage: String?, isEditable: Boolean, onDisplayNameChange: (String) -> Unit) {
+private fun DisplayNameField(displayName: String, feedback: DisplayNameFeedback?, isEditable: Boolean, onDisplayNameChange: (String) -> Unit) {
     val label = stringResource(Res.string.recipe_editor_name)
+    val errorMessage = (feedback as? DisplayNameFeedback.Error)?.text
     val labelColor = if (errorMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val feedbackColor = when (feedback) {
+        is DisplayNameFeedback.Error -> MaterialTheme.colorScheme.error
+        is DisplayNameFeedback.Notice, null -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Column {
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 4.dp)) {
@@ -229,8 +243,8 @@ private fun DisplayNameField(displayName: String, errorMessage: String?, isEdita
                 placeholder = "",
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (errorMessage != null) {
-                Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (feedback != null) {
+                Text(feedback.text, color = feedbackColor, style = MaterialTheme.typography.bodySmall)
             }
         }
         HorizontalDivider(Modifier.padding(start = 20.dp))
