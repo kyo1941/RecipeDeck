@@ -1,0 +1,10 @@
+default_permissions = "recipedeck"
+
+[permissions.recipedeck]
+extends = ":workspace"
+
+[permissions.recipedeck.filesystem]
+"~/.gradle/gradle.properties" = "deny"
+"/**/*.jks" = "deny"
+"/**/*.keystore" = "deny"
+"/**/*.p12" = "deny"

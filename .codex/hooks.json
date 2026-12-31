@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/deny-shared-risks.js\" codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
