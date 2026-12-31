@@ -42,7 +42,6 @@ import com.example.recipedeck.ui.resources.item_editor_already_registered
 import com.example.recipedeck.ui.resources.item_load_failed
 import com.example.recipedeck.ui.resources.item_merge
 import com.example.recipedeck.ui.resources.item_merge_cancel
-import com.example.recipedeck.ui.resources.item_merge_description
 import com.example.recipedeck.ui.resources.item_merge_title
 import com.example.recipedeck.ui.resources.item_no_longer_exists
 import com.example.recipedeck.ui.resources.item_rename_affects_all_recipes
@@ -158,7 +157,6 @@ private fun MergeConfirmation(onMerge: () -> Unit, onCancel: () -> Unit) {
         confirmMeaning = ConfirmationMeaning.NEGATIVE,
         onConfirm = onMerge,
         onCancel = onCancel,
-        message = stringResource(Res.string.item_merge_description),
     )
 }
 
