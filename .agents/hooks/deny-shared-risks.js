@@ -2,9 +2,9 @@
 
 const { readFileSync } = require('node:fs');
 
-const SECRET_FILE = /(?:\/\.gradle(?:\/(?:gradle\.properties)?)?|\.(?:jks|keystore|p12))(?=["'\s;|&)]|$)/;
-const READERS = /^(?:cat|head|tail|less|more|sed|awk|grep|egrep|rg|strings|xxd|od|hexdump|base64|cp|open|python3?|node|ruby|perl)$/;
-const COMMAND_START = /(?:^|[;&|\n(`{]|\s-[a-z]*c\s+["'])\s*(?:(?:if|then|do|else|time|env|exec|nohup|command|timeout\s+\S+|xargs|\w+=\S*)\s+)*([^\s;&|"'()`]+)(?=([^;&|\n]*))/g;
+const SECRET_FILE = /(?:\/\.gradle(?:\/(?:gradle\.properties)?)?|\.(?:jks|keystore|p12))(?=["'\s;|&)<>]|$)/;
+const READERS = /^(?:cat|head|tail|less|more|sed|awk|grep|egrep|rg|strings|xxd|od|hexdump|base64|cp|diff|open|python3?|node|ruby|perl)$/;
+const COMMAND_START = /(?:^|[;&|\n(`{]|\s-[a-z]*c\s+["'])\s*(?:(?:if|then|do|else|sudo|time|env|exec|nohup|command|timeout\s+\S+|xargs|\w+=\S*)\s+)*([^\s;&|"'()`]+)(?=([^;&|\n]*))/g;
 
 function findReason(command) {
   for (const [, executable, rest] of command.matchAll(COMMAND_START)) {
