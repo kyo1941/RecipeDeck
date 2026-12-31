@@ -1,17 +1,21 @@
 #!/bin/bash
 # usage: trial-app.sh install <案の ID> <アプリ名> [実機のシリアル]
+#        trial-app.sh update <案の ID> <アプリ名> [実機のシリアル]
 #        trial-app.sh uninstall <案の ID> [実機のシリアル]
 set -euo pipefail
 
 die() { echo "STOP: $*" >&2; exit 1; }
-usage() { sed -n '2,3s/^# //p' "$0" >&2; exit 1; }
+usage() { sed -n '2,4s/^# //p' "$0" >&2; exit 1; }
 
 [ $# -ge 2 ] || usage
 CMD=$1
 TRIAL=$2
 [[ "$TRIAL" =~ ^[a-z][a-z0-9_]*$ ]] || die "案の ID は、英小文字で始め、英小文字・数字・_ だけにする: $TRIAL"
-# 普段のアプリの ID を組み立てられないように、ID そのものは受け取らない
-APP_ID=com.kyo1941.recipedeck.trial.$TRIAL
+cd "$(git rev-parse --show-toplevel)"
+USUAL_ID=$(sed -n 's/^ *applicationId = "\([^"]*\)"$/\1/p' androidApp/build.gradle.kts)
+[[ "$USUAL_ID" =~ ^[A-Za-z0-9_.]+$ ]] || die "androidApp/build.gradle.kts から、普段のアプリの ID を1つに決められない: $USUAL_ID"
+# 普段のアプリの ID を指せないように、ID そのものは受け取らない
+APP_ID=$USUAL_ID.trial.$TRIAL
 
 SDK=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 BUILD_TOOLS=$(ls "$SDK/build-tools" 2>/dev/null | sort -V | tail -1)
@@ -48,12 +52,11 @@ find_installed() {
 }
 
 case $CMD in
-  install)
+  install | update)
     [ $# -ge 3 ] && [ $# -le 4 ] || usage
     NAME=$3
     [[ -n "$NAME" && "$NAME" != [@?]* && "$NAME" != *[\<\>\&\"\'\\\$]* && "$NAME" != *$'\n'* ]] ||
       die "アプリ名に使えない文字がある: $NAME"
-    cd "$(git rev-parse --show-toplevel)"
     BUILT=androidApp/build/outputs/apk/debug/androidApp-debug.apk
     # 前のビルドの APK を、今の案と取り違えないようにする
     rm -f "$BUILT"
@@ -75,6 +78,12 @@ case $CMD in
 
     choose_phone "${4:-}"
     find_installed
+    if [ $CMD = install ] && [ $INSTALLED = yes ]; then
+      die "$PHONE に $APP_ID がもう入っている。同じ案を直したものなら update、別の案なら ID を変えて install を使う"
+    fi
+    if [ $CMD = update ] && [ $INSTALLED = no ]; then
+      die "$PHONE に $APP_ID は入っていない。新しく入れるなら install を使う"
+    fi
     if ! out=$(adb -s "$PHONE" install -r "$APK" 2>&1); then
       case $out in
         *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
@@ -82,7 +91,7 @@ case $CMD in
         *) die "入れられなかった。アプリは消さずに人に伝える"$'\n'"$out" ;;
       esac
     fi
-    if [ $INSTALLED = yes ]; then how="上書き（データは残る）"; else how="新規（データは空）"; fi
+    if [ $CMD = update ]; then how="上書き（データは残る）"; else how="新規（データは空）"; fi
     echo "入れた: $NAME ($APP_ID) → ${PHONE}、$how" ;;
   uninstall)
     [ $# -le 3 ] || usage

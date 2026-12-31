@@ -12,7 +12,7 @@ iPhone には入れられない。`iosApp/Configuration/Config.xcconfig` の `TE
 
 ## 1. 案ごとの ID と名前を決める
 
-- ID：issue の番号と案の中身から付ける（`issue119_green` など。英小文字・数字・`_`）。前の試作と同じ ID にすると、上書きして、そのデータを引き継ぐ
+- ID：issue の番号と案の中身から付ける（`issue119_green` など。英小文字・数字・`_`）
 - 名前：ホーム画面で後ろが切れても見分けられるように、案の違いを先に書く（`緑の試作` など。`RecipeDeck 試作 緑` にはしない）
 - 同じ案を直して入れ直すときは、前と同じ ID と名前を使う。データが残る
 
@@ -21,13 +21,15 @@ iPhone には入れられない。`iosApp/Configuration/Config.xcconfig` の `TE
 案の worktree で、コミットしてから、案ごとに流す。
 
 ```sh
-.agents/skills/install-trial/scripts/trial-app.sh install issue119_green "緑の試作"
+.agents/skills/install-trial/scripts/trial-app.sh install issue119_green "緑の試作"   # 新しい案
+.agents/skills/install-trial/scripts/trial-app.sh update issue119_green "緑の試作"    # 入っている同じ案を直したとき
 ```
 
 `STOP:` で止まったら、別の手段（`adb install` を直接使うなど）で通さない。
 
 - 実機がつながっていない：出力の `APK:` の場所を伝えて待つ。つながったら、同じコマンドを流し直す
 - 実機が複数ある：どれに入れるかを人に聞き、シリアルを最後の引数に足す
+- 同じ ID の試作がもう入っている：同じ案だと分かるときだけ `update` にする。別の案か、分からないなら、ID を変えて `install` する。上書きすると、前の試作は戻せない
 - 上書きできない（署名の違いなど）：アプリを消して入れ直すとデータが消えるので、消さずに伝えて待つ
 
 adb は、サンドボックスの中では端末につながらない。サンドボックスの中で動くエージェントは、外で動かす。
