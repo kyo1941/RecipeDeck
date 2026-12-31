@@ -2,7 +2,6 @@ package com.example.recipedeck.ui.recipe
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
@@ -30,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +44,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -264,14 +262,11 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
             HorizontalDivider()
         }
         item {
-            UnframedTextField(
-                value = editor.form.memo,
-                onValueChange = { actions.changeMemo(it) },
+            MemoField(
+                memo = editor.form.memo,
+                onMemoChange = { actions.changeMemo(it) },
                 label = stringResource(Res.string.recipe_editor_memo),
                 enabled = isEditable,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                singleLine = false,
-                minLines = 3,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             )
         }
@@ -372,28 +367,42 @@ internal fun IngredientRow(
     onItemSelect: (Item) -> Unit = {},
 ) {
     val nameErrorMessage = if (isNameRequired) stringResource(Res.string.recipe_editor_ingredient_name_required) else null
+    var editedName by remember { mutableStateOf(TextFieldValue(ingredient.name)) }
+    val nameValue = editedName.copy(text = ingredient.name)
 
     Column {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                UnframedTextField(
-                    value = ingredient.name,
-                    onValueChange = onNameChange,
-                    label = stringResource(Res.string.recipe_editor_ingredient_name),
-                    enabled = isEditable,
-                    errorMessage = nameErrorMessage,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
-                )
-                TextButton(onClick = onRemove, enabled = isEditable) {
-                    Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium)
+            FoundItemsAboveName(
+                foundItems = foundItems,
+                name = ingredient.name,
+                onItemSelect = { item ->
+                    val selectedName = item.displayName.value
+                    editedName = TextFieldValue(selectedName, TextRange(selectedName.length))
+                    onItemSelect(item)
+                },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    UnframedTextField(
+                        value = nameValue,
+                        onValueChange = {
+                            editedName = it
+                            if (it.text != ingredient.name) onNameChange(it.text)
+                        },
+                        label = stringResource(Res.string.recipe_editor_ingredient_name),
+                        enabled = isEditable,
+                        errorMessage = nameErrorMessage,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
+                    )
+                    TextButton(onClick = onRemove, enabled = isEditable) {
+                        Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
             if (nameErrorMessage != null) {
                 RequiredMessage(nameErrorMessage)
                 Spacer(Modifier.height(6.dp))
             }
-            if (foundItems.isNotEmpty()) FoundItems(foundItems, onItemSelect)
             IngredientAmountFields(
                 quantity = ingredient.quantity,
                 unit = ingredient.unit,
@@ -467,19 +476,6 @@ private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit, sp
 }
 
 @Composable
-private fun FoundItems(foundItems: ImmutableList<Item>, onItemSelect: (Item) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(FOUND_ITEMS_HEIGHT).horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        foundItems.forEach { item ->
-            SuggestionChip(onClick = { onItemSelect(item) }, label = { Text(item.displayName.value) })
-        }
-    }
-}
-
-@Composable
 private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (AmountUnit?) -> Unit) {
     var isExpanded by remember { mutableStateOf(false) }
     val unitLabel = unitLabel(unit)
@@ -509,7 +505,6 @@ private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (Amo
 private fun unitLabel(unit: AmountUnit?): String = unit?.let { unitText(it) } ?: stringResource(Res.string.recipe_editor_unit_none)
 
 private const val MAX_SHOWN_FOUND_ITEMS = 5
-private val FOUND_ITEMS_HEIGHT = 48.dp
 private val FRAMED_BUTTON_MIN_HEIGHT = 44.dp
 
 @Preview
@@ -620,17 +615,6 @@ private fun IngredientRowQuantityFocusedPreview() {
 @Composable
 private fun IngredientRowNotEditablePreview() {
     IngredientRowPreview(IngredientForm.empty().withName("玉ねぎ").withQuantity(TextFieldValue("1/2")).withUnit(AmountUnit.PIECE), isEditable = false)
-}
-
-@Preview
-@Composable
-private fun FoundItemsPreview() {
-    val items = listOf("豚こま肉", "豚バラ肉", "豚ひき肉").mapIndexedNotNull { index, name ->
-        NotBlankString.of(name)?.let { Item(ItemId("item-$index"), it) }
-    }
-    ScreenPreview {
-        FoundItems(items.toImmutableList(), onItemSelect = {})
-    }
 }
 
 @Composable
