@@ -108,6 +108,7 @@ class AddRecipesInBulkViewModelTest {
     private var previewedInputs: List<RecipeAdditionInput>? = null
     private val addedSessionRecipeIds = persistentListOf(SessionRecipeId("session-recipe-1"))
     private val sessionRecipeInCart = SessionRecipeId("session-recipe-in-cart")
+    private val sessionRecipeInList = SessionRecipeId("session-recipe-in-list")
     private val tofuInCart = recipeSource("tofu-in-cart", sessionRecipeInCart, pieces = 2)
 
     private val listed = GetRecipeListResult.Listed(persistentSetOf(draft.recipe, misoSoup.recipe, mapoTofu.recipe))
@@ -115,8 +116,8 @@ class AddRecipesInBulkViewModelTest {
     private val listedPreview
         get() = GetPlannedShoppingListResult.Listed(
             items = persistentListOf(
-                previewItem("豆腐", recipeSource("tofu-in-list", SessionRecipeId("session-recipe-in-list"), pieces = 3, isPurchased = true), tofuInCart),
-                previewItem("長ネギ", recipeSource("green-onion-in-list", SessionRecipeId("session-recipe-in-list"), pieces = 1, isPurchased = true)),
+                previewItem("豆腐", recipeSource("tofu-in-list", sessionRecipeInList, pieces = 3, isPurchased = true), tofuInCart),
+                previewItem("長ネギ", recipeSource("green-onion-in-list", sessionRecipeInList, pieces = 1, isPurchased = true)),
             ),
             sessionRecipeIds = persistentListOf(sessionRecipeInCart),
         )
@@ -597,13 +598,50 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 今のリストと合わせた見え方は足した後の品目の購入状態を持ちカートの分を足した品目は未購入になる() = runTest {
-        val viewModel = viewModel()
+    fun 今のリストと合わせた見え方はカートの買う分がある品目を足す前に購入済みでも追加する品目として示す() = runTest {
+        val planned = GetPlannedShoppingListResult.Listed(
+            items = persistentListOf(
+                previewItem("カートだけの品目", tofuInCart),
+                previewItem("リストで未購入の品目", recipeSource("unpurchased", sessionRecipeInList, pieces = 1), tofuInCart),
+                previewItem("リストで購入済みの品目", recipeSource("purchased", sessionRecipeInList, pieces = 1, isPurchased = true), tofuInCart),
+            ),
+            sessionRecipeIds = persistentListOf(sessionRecipeInCart),
+        )
+        val viewModel = viewModel(previewResult = { planned })
 
         viewModel.place(mapoTofu.recipe.id)
 
         val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
-        assertEquals(listOf("豆腐" to false, "長ネギ" to true), preview.itemsAfterShoppingListAddition.map { it.displayName to it.isPurchased })
+        assertEquals(List(3) { RecipeCartPreview.ItemStatus.ADDED_FROM_CART }, preview.itemsAfterShoppingListAddition.map { it.status })
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 今のリストと合わせた見え方はカートの買う分がない品目を今の購入状態のまま示す() = runTest {
+        val excludedInCart = tofuInCart.copy(isExcluded = true)
+        val planned = GetPlannedShoppingListResult.Listed(
+            items = persistentListOf(
+                previewItem("未購入の品目", recipeSource("unpurchased", sessionRecipeInList, pieces = 1)),
+                previewItem("購入済みの品目", recipeSource("purchased", sessionRecipeInList, pieces = 1, isPurchased = true)),
+                previewItem("カートで除外した未購入の品目", recipeSource("unpurchased-2", sessionRecipeInList, pieces = 1), excludedInCart),
+                previewItem("カートで除外した購入済みの品目", recipeSource("purchased-2", sessionRecipeInList, pieces = 1, isPurchased = true), excludedInCart),
+            ),
+            sessionRecipeIds = persistentListOf(sessionRecipeInCart),
+        )
+        val viewModel = viewModel(previewResult = { planned })
+
+        viewModel.place(mapoTofu.recipe.id)
+
+        val preview = assertIs<RecipeCartPreview.Shown>(viewModel.open.preview)
+        assertEquals(
+            listOf(
+                RecipeCartPreview.ItemStatus.UNPURCHASED,
+                RecipeCartPreview.ItemStatus.PURCHASED,
+                RecipeCartPreview.ItemStatus.UNPURCHASED,
+                RecipeCartPreview.ItemStatus.PURCHASED,
+            ),
+            preview.itemsAfterShoppingListAddition.map { it.status },
+        )
     }
 
     @Test
