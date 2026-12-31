@@ -57,6 +57,8 @@ case $CMD in
     NAME=$3
     [[ -n "$NAME" && "$NAME" != [@?]* && "$NAME" != *[\<\>\&\"\'\\\$]* && "$NAME" != *$'\n'* ]] ||
       die "アプリ名に使えない文字がある: $NAME"
+    [ -z "$(git status --porcelain)" ] || die "コミットしていない変更がある。実機に入れた中身をコミットで伝えられるように、コミットしてから流す"
+    COMMIT=$(git rev-parse --short HEAD)
     BUILT=androidApp/build/outputs/apk/debug/androidApp-debug.apk
     # 前のビルドの APK を、今の案と取り違えないようにする
     rm -f "$BUILT"
@@ -92,7 +94,7 @@ case $CMD in
       esac
     fi
     if [ $CMD = update ]; then how="上書き（データは残る）"; else how="新規（データは空）"; fi
-    echo "入れた: $NAME ($APP_ID) → ${PHONE}、$how" ;;
+    echo "入れた: $NAME ($APP_ID、$COMMIT) → ${PHONE}、$how" ;;
   uninstall)
     [ $# -le 3 ] || usage
     choose_phone "${3:-}"
