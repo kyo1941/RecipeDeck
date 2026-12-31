@@ -14,6 +14,7 @@ const DISPOSABLE_NAMES = new Set([
   '.kotlin',
   '.cxx',
   '.externalNativeBuild',
+  '.idea',
   '.DS_Store',
 ]);
 const ATTEMPTS = 10;

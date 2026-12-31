@@ -117,7 +117,7 @@ describe('merge-pr', () => {
     git(root, 'init', '-q', '--bare', '-b', 'main', 'remote.git');
     git(root, 'clone', '-q', 'remote.git', 'primary');
     git(primary, 'switch', '-qC', 'main');
-    write(primary, '.gitignore', 'build/\nlocal.properties\n*.jks\n');
+    write(primary, '.gitignore', 'build/\nlocal.properties\n/.idea/\n*.jks\n');
     git(primary, 'add', '.gitignore');
     commitFile(primary, 'recipe.txt', 'original');
     git(primary, 'push', '-qu', 'origin', 'main');
@@ -127,6 +127,7 @@ describe('merge-pr', () => {
     commit = commitFile(worktree, 'favorite.txt', 'favorite');
     git(worktree, 'push', '-qu', 'origin', BRANCH, 'HEAD:refs/pull/1/head');
     write(worktree, 'local.properties');
+    write(worktree, '.idea/workspace.xml');
     write(worktree, 'shared/build/output.txt');
 
     write(root, 'github.json', JSON.stringify({
