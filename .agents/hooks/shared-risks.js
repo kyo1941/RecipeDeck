@@ -14,18 +14,58 @@ const READERS = new Set([
   ...SEARCHERS, 'cat', 'head', 'tail', 'less', 'more', 'sed', 'awk', 'strings', 'xxd', 'od', 'hexdump', 'base64',
   'cp', 'diff', 'open', 'python', 'python3', 'node', 'ruby', 'perl',
 ]);
+const FLAGS_WITHOUT_VALUE = /-[^-ABCDEMTdefgjmt]*/.source;
+const PATTERN_SOURCE = new RegExp(`^(?:--(?:regexp|file)(?:=|$)|${FLAGS_WITHOUT_VALUE}[ef])`);
+const PATTERN_TEXT = new RegExp(`^(?:--regexp|${FLAGS_WITHOUT_VALUE}e)([^]*)$`);
+const READING_ACTIONS = {
+  secret: new Set(['list', 'ls']),
+  variable: new Set(['list', 'ls', 'get']),
+  ruleset: new Set(['list', 'ls', 'view', 'check']),
+  rs: new Set(['list', 'ls', 'view', 'check']),
+};
+const GUARDED_ENDPOINTS = [
+  { endpoint: /\/(?:pending_deployments|deployment_protection_rule)\b/, work: 'デプロイの承認と却下' },
+  { endpoint: /\/(?:secrets|variables)(?:\/|$)/, work: 'GitHub の秘密と変数の変更' },
+  { endpoint: /\/(?:environments\/|rulesets\b|branches\/(?:[^/]+\/){1,5}protection\b)/, work: 'Environment・ruleset・ブランチ保護の変更' },
+];
+const REPOSITORY_CONTENT = /^(?:https:\/\/api\.github\.com)?\/?repos\/[^/]+\/[^/]+\/(?:contents|git)\//;
+const HUMAN_REASON = '人が GitHub の画面で行う';
 const SECRET_REASON = '署名の秘密が入ったファイルは読まない';
 
 function isSecretFile(file, directory = '/') {
   return SECRET_FILE.test(file) || SECRET_FILE.test(resolvePath(file, directory));
 }
 
+function dropSearchPattern(args) {
+  if (!args.some((arg) => PATTERN_SOURCE.test(arg))) {
+    const pattern = args.findIndex((arg) => !arg.startsWith('-'));
+    return args.filter((_, index) => index !== pattern);
+  }
+  return args.filter((arg, index) => !PATTERN_TEXT.test(arg) && PATTERN_TEXT.exec(args[index - 1] ?? '')?.[1] !== '');
+}
+
 function readsSecret({ program, args, redirects, directory }) {
-  const pattern = SEARCHERS.has(program) ? args.findIndex((arg) => !arg.startsWith('-')) : -1;
+  const operands = SEARCHERS.has(program) ? dropSearchPattern(args) : args;
   const files = READERS.has(program)
-    ? [...args.filter((_, index) => index !== pattern), ...redirects.map(({ target }) => target)]
+    ? [...operands, ...redirects.filter(({ operator }) => operator !== '<<').map(({ target }) => target)]
     : redirects.filter(({ operator }) => ['<', '<>'].includes(operator)).map(({ target }) => target);
   return files.some((file) => isSecretFile(file, directory));
+}
+
+function findHumanWork({ program, args: [group, action], request }) {
+  if (program === 'gh' && READING_ACTIONS[group] && /^\w/.test(action ?? '') && !READING_ACTIONS[group].has(action)) {
+    return `gh ${group} での変更は、${HUMAN_REASON}`;
+  }
+  if (!request?.isChange) {
+    return undefined;
+  }
+  if (request.kind === 'graphql') {
+    return /\b(?:approve|reject)Deployments\b/.test(request.sent.text) ? `デプロイの承認と却下は、${HUMAN_REASON}` : undefined;
+  }
+  const guarded = request.kind === 'rest' && !REPOSITORY_CONTENT.test(request.endpoint)
+    ? GUARDED_ENDPOINTS.find(({ endpoint }) => endpoint.test(request.endpoint))
+    : undefined;
+  return guarded && `${guarded.work}は、${HUMAN_REASON}`;
 }
 
 function findSharedRisk(command) {
@@ -42,7 +82,7 @@ function findSharedRisk(command) {
     || (isGradle && args.includes('--stop'))) {
     return 'ほかの作業のプログラムまで止まるので使わない。自分が起動したものだけを、プロセスの番号で止める';
   }
-  return undefined;
+  return findHumanWork(command);
 }
 
 module.exports = { findSharedRisk, isSecretFile, SECRET_REASON };

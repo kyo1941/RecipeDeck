@@ -46,6 +46,50 @@ describe('拒む操作', () => {
     '../RecipeDeck/gradlew clean --stop',
     'pkill -f gradle',
     'adb -s emulator-5554 kill-server',
+    'rg --regexp=password ~/.gradle/gradle.properties',
+    'rg --regexp password ~/.gradle/gradle.properties',
+    'rg -e password ~/.gradle/gradle.properties',
+    'grep -ne password ~/.gradle/gradle.properties',
+    'grep -epassword ~/.gradle/gradle.properties',
+    'grep -f words.txt ~/.gradle/gradle.properties',
+    'gh api -X POST repos/a/b/actions/runs/1/pending_deployments --input body.json',
+    'gh api repos/a/b/actions/runs/1/pending_deployments -F "environment_ids[]=1" -f state=approved -f comment=ok',
+    'gh api --method=POST /repos/a/b/actions/runs/$RUN/pending_deployments',
+    'gh api "repos/a/b/actions/runs/$(gh run list -R a/b --jq .[0].databaseId)/pending_deployments" -f state=approved',
+    'gh api repos/a/b/actions/runs/1/deployment_protection_rule -f state=approved',
+    "gh api graphql -f query='mutation { approveDeployments(input: {}) { clientMutationId } }'",
+    "gh api graphql -F query=@- <<'EOF'\nmutation { rejectDeployments(input: {}) { clientMutationId } }\nEOF",
+    "cat > q.graphql <<'EOF'\nmutation { approveDeployments(input: {}) { clientMutationId } }\nEOF\ngh api graphql -F query=@q.graphql",
+    'gh api graphql -f query="mutation { approveDeployments(input: {environmentIds: [\\"$ID\\"]}) { clientMutationId } }"',
+    'gh secret set KEY --env release < key.txt',
+    'gh secret delete KEY',
+    'gh secret remove KEY',
+    'gh variable set NAME --body x',
+    'gh variable delete NAME',
+    'gh api -X PUT repos/a/b/actions/secrets/KEY --input body.json',
+    'gh api -X DELETE repos/a/b/environments/release/secrets/KEY',
+    'gh api repos/a/b/actions/variables -f name=x -f value=y',
+    'gh api -X PATCH repos/a/b/actions/variables/NAME -f value=y',
+    'gh api -X PUT repos/a/b/environments/release --input body.json',
+    'gh api -X DELETE "repos/$REPOSITORY/environments/release"',
+    'gh api repos/a/b/environments/release/deployment-branch-policies -f name=main',
+    'gh api repos/a/b/rulesets --input body.json',
+    'gh api -X DELETE https://api.github.com/repos/a/b/rulesets/1',
+    'gh api -X PUT repos/a/b/branches/main/protection --input body.json',
+    'gh api -X DELETE repos/a/b/branches/main/protection/required_status_checks',
+    'gh ruleset delete 1',
+    'gh secret -R o/r set KEY --body x',
+    'gh secret --repo o/r delete KEY',
+    'gh secret --repo=o/r set KEY --body x',
+    'gh secret --env release set KEY --body x',
+    'gh variable -R o/r set NAME --body y',
+    'gh variable -Ro/r delete NAME',
+    'gh api -X PUT repos/o/r/branches/fix/git/x/protection --input body.json',
+    'gh api -X DELETE repos/a/b/environments/git/secrets/KEY',
+    'gh api -X PUT repos/a/git/environments/contents/secrets/KEY --input body.json',
+    'gh api "repos/a/b/actions/variables?x=1" -f name=X -f value=y',
+    'gh api -X PUT "repos/a/b/environments/release?x=/contents/" --input body.json',
+    "bash -euo pipefail <<'EOF'\ngh secret delete KEY\nEOF",
   ]) {
     it(command, () => assert.notEqual(findReason(command), undefined));
   }
@@ -71,9 +115,71 @@ describe('通す操作', () => {
     'git commit -m "a; pkill b"',
     'grep -rn "~/.gradle/gradle.properties" docs',
     'gh pr merge 1',
+    'rg -e "~/.gradle/gradle.properties" docs',
+    'grep --regexp="~/.gradle/gradle.properties" docs',
+    "cat > a.md <<'EOF'\n~/.gradle/gradle.properties は読まない\nEOF",
+    'gh secret list --env release',
+    'gh secret -R o/r list',
+    'gh variable --repo o/r get NAME',
+    'gh ruleset -R o/r view 1',
+    'gh api -X PUT /repos/a/b/contents/environments/a.md --input body.json',
+    'gh api -X PUT repos/{owner}/{repo}/contents/environments/a.md --input body.json',
+    'gh api -X DELETE repos/a/b/git/refs/heads/environments/a',
+    'gh api "repos/a/b/actions/variables?per_page=100"',
+    'gh pr ready 1',
+    'gh pr comment 1 --body "@codex review"',
+    'gh pr edit 1 --add-label "blocked by human"',
+    'gh pr -R o/r merge 1 --merge',
+    'gh release view v0.1.0',
+    'gh label create release --description x',
+    'gh variable list',
+    'gh variable get NAME',
+    'gh ruleset list',
+    'gh ruleset view 1',
+    'gh ruleset check main',
+    'gh run view 1',
+    'gh run watch 1',
+    'gh api repos/a/b/environments',
+    'gh api -X GET repos/a/b/environments/release/secrets -f per_page=100',
+    'gh api repos/a/b/actions/runs/1/pending_deployments --jq ".[].environment.name"',
+    'gh api repos/a/b/rulesets',
+    'gh api repos/a/b/branches/main/protection',
+    'gh api -X DELETE repos/a/b/branches/main',
+    'gh api -X PUT repos/a/b/contents/environments/a.md --input body.json',
+    'gh api -X PATCH repos/a/b/pulls/1 -f body="$(cat b.md)"',
+    'gh api repos/a/b/pulls/1/comments/2/replies -f body="$(cat r.md)"',
+    'gh api graphql -f query="$(cat q.graphql)"',
+    'cat q.graphql | gh api graphql -F query=@-',
+    "gh api graphql -f query='mutation { resolveReviewThread(input: {}) { clientMutationId } }'",
+    "gh api graphql -f query='{ __type(name: \"approveDeployments\") { name } }'",
+    'gh pr comment 1 --body "approveDeployments の mutation は使わない"',
+    'gh pr comment 1 --body "$(cat r.md)"',
+    'git commit -m "docs: gh secret set は人が行う"',
   ]) {
     it(command, () => assert.equal(findReason(command), undefined));
   }
+});
+
+describe('長いコマンド', () => {
+  const filler = 'a'.repeat(100_000);
+  for (const [name, command] of [
+    ['本文', `gh pr comment 1 --body-file - <<'EOF'\n${filler}\nEOF`],
+    ['行', "echo 'a' > a.txt\n".repeat(6_000)],
+    ['ヒアドキュメント', "cat > a.md <<'EOF'\na\nEOF\n".repeat(4_000)],
+    ['パイプ', 'bash | '.repeat(14_000)],
+    ['置き換え', `echo "${'$(ls) '.repeat(16_000)}"`],
+    ['行き先', `gh api -X PUT repos/a/b${'/branches/x'.repeat(9_000)}`],
+  ]) {
+    it(`${name}が長くても、1秒以内に判定する`, () => {
+      const startedAt = performance.now();
+      findReason(command);
+      assert.ok(performance.now() - startedAt < 1_000);
+    });
+  }
+});
+
+it('人が行う操作を拒む理由に、GitHub の画面で行うと書く', () => {
+  assert.match(findReason('gh secret set KEY'), /人が GitHub の画面で行う/);
 });
 
 it('Claude Code と Codex に、拒む形で返す', () => {
