@@ -47,8 +47,8 @@ if (args[0] === 'pr' && args[1] === 'list') {
   print({ workflow_runs: github.runs });
 } else if (endpoint.startsWith('actions/runs/')) {
   print({ jobs: github.jobs });
-} else if (endpoint.startsWith('check-runs/')) {
-  print(github.annotations);
+} else if (args.some((arg) => arg in github.annotations)) {
+  print(github.annotations[args.find((arg) => arg in github.annotations)]);
 } else if (endpoint.startsWith('contents/androidApp/build.gradle.kts')) {
   console.log('        versionName = "' + github.mainVersion + '"');
 } else {
@@ -84,9 +84,9 @@ describe('release-app', () => {
       name, size: 10, digest: `sha256:${name}`, state: 'uploaded',
     })),
   });
-  const addDraft = () => changeGithub((github) => {
+  const addDraft = (version = '0.2.0') => changeGithub((github) => {
     github.mainVersion = '0.2.0';
-    github.releases.unshift(makeRelease(2, '0.2.0', git('rev-parse', 'HEAD'), true));
+    github.releases.unshift(makeRelease(2, version, git('rev-parse', 'HEAD'), true));
   });
   const changeDraft = (change) => changeGithub((github) => change(github.releases[0], github));
   const run = (...args) => {
@@ -133,7 +133,7 @@ describe('release-app', () => {
       tags: { 'v0.1.0': released },
       runs: [{ id: 9, status: 'completed', conclusion: 'skipped', html_url: 'https://example.com/runs/9' }],
       jobs: [],
-      annotations: [],
+      annotations: {},
       pullRequests: [],
       mainVersion: '0.1.0',
     }));
@@ -148,7 +148,10 @@ describe('release-app', () => {
   });
 
   describe('status', () => {
-    const makeRun = (status, conclusion = null) => ({ id: 10, status, conclusion, html_url: 'https://example.com/runs/10' });
+    const makeRun = (status, conclusion = null, { id = 10, startedAt = '2027-01-02T00:00:00Z' } = {}) => ({
+      id, status, conclusion, run_started_at: startedAt, html_url: `https://example.com/runs/${id}`,
+    });
+    const finishRun = (conclusion) => changeGithub((github) => github.runs.unshift(makeRun('completed', conclusion)));
     const assertStage = (stage, turn) => {
       run('status');
       assert.match(read(), new RegExp(`^段階: .*${stage}.*\n次の番: ${turn}`));
@@ -180,22 +183,96 @@ describe('release-app', () => {
       assertStage('署名の承認待ち', '人');
     });
 
-    it('下書きがあれば、確認か文面の相談とする', () => {
+    it('承認を待つ実行を、後から動き始めた実行より先に見る', () => {
+      changeGithub((github) => github.runs.unshift(
+        makeRun('queued', null, { id: 11, startedAt: '2027-01-03T00:00:00Z' }),
+        makeRun('waiting'),
+      ));
+      assertStage('署名の承認待ち', '人');
+    });
+
+    it('main の版の下書きが、最後の実行でできていれば、確認か文面の相談とする', () => {
       addDraft();
-      changeGithub((github) => github.runs.unshift(makeRun('completed', 'success')));
+      finishRun('success');
       assertStage('下書きの確認待ちか、文面の相談中', '人');
     });
 
-    it('失敗していれば、失敗したジョブと理由を出す', () => {
-      changeGithub((github) => {
-        github.mainVersion = '0.2.0';
-        github.runs.unshift(makeRun('completed', 'failure'));
-        github.jobs = [{ id: 1, name: 'Build', conclusion: 'success' }, { id: 2, name: 'Sign the APK', conclusion: 'failure' }];
-        github.annotations = [{ annotation_level: 'failure', title: '署名の鍵がありません', message: '確かめてください' }];
+    for (const [name, version] of [['前の版の', '0.1.5'], ['作り直そうとしている版の', '0.2.0']]) {
+      it(`${name}下書きが残って失敗していれば、その下書きの確認には進ませない`, () => {
+        addDraft(version);
+        finishRun('failure');
+        assertStage(`途中で失敗（下書き v${version} が残っている）`, '人（下書きを公開するか消すかを決める）');
       });
-      assertStage('途中で失敗', 'AI');
-      assert.match(read(), /- Sign the APK（failure）\n- 署名の鍵がありません: 確かめてください/);
-      assert.doesNotMatch(read(), /- Build/);
+    }
+
+    describe('下書きが、main の版の最後の実行でできたものと言えなければ、進まずに利用者に聞く', () => {
+      const cases = {
+        '実行が成功した後に、main の版だけが上がった': () => { addDraft('0.1.5'); finishRun('success'); },
+        下書きを作った実行がない: () => addDraft(),
+        下書きが2つある: () => { addDraft(); addDraft('0.1.5'); finishRun('success'); },
+        'main の版は、もう公開済み': () => {
+          addDraft();
+          finishRun('success');
+          changeGithub((github) => github.releases.push({ ...github.releases[0], id: 3, draft: false }));
+        },
+      };
+      for (const [name, prepare] of Object.entries(cases)) {
+        it(name, () => {
+          prepare();
+          assertStage('下書きと main の版が食い違っている', '人');
+        });
+      }
+    });
+
+    it('前の実行を後から流し直していれば、その結果を最後の実行として見る', () => {
+      addDraft();
+      changeGithub((github) => github.runs.unshift(
+        makeRun('completed', 'failure', { id: 11, startedAt: '2027-01-03T00:00:00Z' }),
+        makeRun('completed', 'success', { id: 10, startedAt: '2027-01-04T00:00:00Z' }),
+      ));
+      assertStage('下書きの確認待ちか、文面の相談中', '人');
+    });
+
+    describe('失敗していれば', () => {
+      const checkRun = (id) => `https://api.github.com/repos/kyo1941/RecipeDeck/check-runs/${id}`;
+      beforeEach(() => {
+        finishRun('failure');
+        changeGithub((github) => {
+          github.mainVersion = '0.2.0';
+          github.jobs = [
+            { id: 1, name: 'Build', conclusion: 'success', check_run_url: checkRun(101) },
+            { id: 2, name: 'Sign the APK', conclusion: 'failure', check_run_url: checkRun(102) },
+          ];
+          github.annotations = {
+            [`${checkRun(102)}/annotations`]: [
+              { annotation_level: 'failure', title: '署名の鍵がありません', message: '確かめてください' },
+            ],
+          };
+        });
+      });
+
+      it('失敗したジョブと理由を出す', () => {
+        assertStage('途中で失敗', 'AI');
+        assert.match(read(), /- Sign the APK（failure）\n- 署名の鍵がありません: 確かめてください/);
+        assert.doesNotMatch(read(), /- Build/);
+      });
+
+      it('理由を読めなくても、失敗したジョブと、残りの点検を出す', () => {
+        changeGithub((github) => { github.annotations = {}; });
+        assertStage('途中で失敗', 'AI');
+        assert.match(read(), /- Sign the APK（failure）\n- 理由を読めない: [^]*最後に公開した版: v0\.1\.0/);
+      });
+
+      it('失敗したジョブを読めなくても、残りの点検を出す', () => {
+        changeGithub((github) => { delete github.jobs; });
+        assertStage('途中で失敗', 'AI');
+        assert.match(read(), /- 失敗したジョブを読めない: [^]*最後に公開した版: v0\.1\.0/);
+      });
+
+      it('直しの PR が開いていれば、マージ待ちとする', () => {
+        changeGithub((github) => github.pullRequests.push({ number: 5, title: '直す', isDraft: false, labels: [], url: 'u' }));
+        assertStage('PR のマージ待ち', 'AI');
+      });
     });
 
     it('版が上がっているのに下書きがなければ、そのことを伝える', () => {
@@ -214,6 +291,14 @@ describe('release-app', () => {
     addDraft();
     run('facts');
     assert.match(read(), /v0\.1\.0 からの変更:\n- #12 レシピを探せるようにする\n前の版の説明文:\n0\.1\.0 の説明/);
+  });
+
+  it('facts は、マージコミットの本文が空の PR を、元のブランチの名前で出す', () => {
+    git('commit', '-q', '--allow-empty', '-m', 'Merge pull request #13 from kyo1941/fix/cart');
+    git('push', '-q', 'origin', 'main');
+    addDraft();
+    run('facts');
+    assert.match(read(), /からの変更:\n- #13 kyo1941\/fix\/cart\n- #12 レシピを探せるようにする/);
   });
 
   it('見せたままの文面と内容なら、Pre-release のまま公開する', () => {
@@ -275,7 +360,7 @@ describe('release-app', () => {
   });
 
   describe('公開の途中で失敗したとき', () => {
-    beforeEach(addDraft);
+    beforeEach(() => addDraft());
 
     it('下書きのままなら、公開できていないと伝える', () => {
       const confirmation = propose();

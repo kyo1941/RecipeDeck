@@ -154,9 +154,9 @@ function printContent({ tag, commit, isPrerelease, files, url }) {
 }
 
 function describeCommit(record) {
-  const [subject, body] = record.trim().split('\t');
-  const number = subject.match(/^Merge pull request #(\d+) /)?.[1];
-  return number ? `#${number} ${body.split('\n')[0]}` : subject;
+  const [subject, body = ''] = record.trim().split('\t');
+  const [, number, branch] = subject.match(/^Merge pull request #(\d+) from (.+)$/) ?? [];
+  return number ? `#${number} ${body.trim().split('\n')[0] || branch}` : subject;
 }
 
 function readChanges(directory, previous, draft) {
@@ -224,16 +224,46 @@ function publish(directory, title, notesFile, confirmed, pause) {
   return differences.length === 0;
 }
 
+function readOrExplain(readItems, what) {
+  try {
+    return readItems();
+  } catch (error) {
+    return [`${what}を読めない: ${error.message}`];
+  }
+}
+
+function readReasons(directory, checkRunUrl) {
+  return JSON.parse(read(directory, 'gh', 'api', `${checkRunUrl}/annotations`))
+    .filter(({ annotation_level: level }) => level === 'failure')
+    .map(({ title, message }) => [title, message].filter(Boolean).join(': '));
+}
+
 function readFailures(directory, runId) {
-  const { jobs } = readGithub(directory, `actions/runs/${runId}/jobs`);
-  return jobs
-    .filter(({ conclusion }) => !['success', 'skipped', null].includes(conclusion))
-    .flatMap(({ id, name, conclusion }) => {
-      const reasons = readGithub(directory, `check-runs/${id}/annotations`)
-        .filter(({ annotation_level: level }) => level === 'failure')
-        .map(({ title, message }) => [title, message].filter(Boolean).join(': '));
-      return [`${name}（${conclusion}）`, ...reasons];
-    });
+  return readOrExplain(
+    () => readGithub(directory, `actions/runs/${runId}/jobs`).jobs
+      .filter(({ conclusion }) => !['success', 'skipped', null].includes(conclusion))
+      .flatMap(({ name, conclusion, check_run_url: checkRunUrl }) => [
+        `${name}（${conclusion}）`,
+        ...readOrExplain(() => readReasons(directory, checkRunUrl), '理由'),
+      ]),
+    '失敗したジョブ',
+  );
+}
+
+function describeRun({ id, status, conclusion, html_url: url }) {
+  const results = { waiting: 'waiting', completed: conclusion === 'success' ? 'succeeded' : 'failed' };
+  return { id, url, result: results[status] ?? 'running' };
+}
+
+function findLastRun(runs) {
+  const latestFirst = runs
+    .filter(({ conclusion }) => conclusion !== 'skipped')
+    .sort((one, other) => other.run_started_at.localeCompare(one.run_started_at))
+    .map(describeRun);
+  // どの PR を閉じても、ラベルを見て飛ばされるまでの間、実行が進行中と出るため、新しさより先に承認待ちを見る。
+  return ['waiting', 'running']
+    .map((result) => latestFirst.find((run) => run.result === result))
+    .find((run) => run !== undefined) ?? latestFirst[0];
 }
 
 function readState(directory) {
@@ -247,7 +277,7 @@ function readState(directory) {
   return {
     published: findLatestPublished(releases),
     drafts: releases.filter(({ isDraft }) => isDraft),
-    lastRun: runs.find(({ status }) => status !== 'completed') ?? runs.find(({ conclusion }) => conclusion !== 'skipped'),
+    lastRun: findLastRun(runs),
     mainTag,
     isMainPublished: releases.some(({ isDraft, tag }) => !isDraft && tag === mainTag),
     pullRequests: JSON.parse(read(
@@ -260,32 +290,54 @@ function describePullRequest({ number, title, isDraft, url }) {
   return `#${number} ${title}${isDraft ? '（draft）' : ''} ${url}`;
 }
 
-function findStage({ drafts, lastRun, mainTag, isMainPublished, pullRequests }) {
-  const isRunning = lastRun !== undefined && lastRun.status !== 'completed';
-  if (isRunning && lastRun.status === 'waiting') {
-    return { name: '署名の承認待ち', turn: '人', details: [lastRun.html_url] };
+function describeDraft({ tag, url }) {
+  return `${tag} ${url}`;
+}
+
+function findStageWithDraft({ drafts, lastRun, mainTag, isMainPublished }) {
+  const details = drafts.map(describeDraft);
+  if (lastRun?.result === 'failed') {
+    return {
+      name: `途中で失敗（下書き ${drafts.map(({ tag }) => tag).join('、')} が残っている）`,
+      turn: '人（下書きを公開するか消すかを決める）',
+      details,
+    };
   }
-  if (isRunning) {
-    return { name: 'ビルド・署名・下書きの作成のどれかが進行中', turn: 'GitHub Actions', details: [lastRun.html_url] };
-  }
-  if (drafts.length > 0) {
+  const isMadeByLastRun = lastRun?.result === 'succeeded' && drafts.every(({ tag }) => tag === mainTag);
+  if (isMadeByLastRun && drafts.length === 1 && !isMainPublished) {
     return {
       name: '下書きの確認待ちか、文面の相談中（どちらかは GitHub からは分からない）',
       turn: '人（実機で確かめ終わっていれば AI）',
-      details: drafts.map(({ tag, url }) => `${tag} ${url}`),
+      details,
     };
   }
+  return { name: `下書きと main の版が食い違っている（main は ${mainTag}）`, turn: '人（下書きをどうするかを決める）', details };
+}
+
+function findStageWithoutDraft({ lastRun, mainTag, isMainPublished, pullRequests }) {
   if (pullRequests.length > 0) {
     const isWaiting = pullRequests.some(({ labels }) => labels.some(({ name }) => name === 'blocked by human'));
-    return { name: 'PR のマージ待ち', turn: isWaiting ? '人' : 'AI', details: pullRequests.map(describePullRequest) };
+    return { name: 'PR のマージ待ち', turn: isWaiting ? '人' : 'AI', details: [] };
   }
   if (isMainPublished) {
     return { name: `${mainTag} を公開済みで、次の版を上げる前`, turn: '人（次の版を出すかを決める）', details: [] };
   }
-  if (lastRun !== undefined && lastRun.conclusion !== 'success') {
-    return { name: '途中で失敗', turn: 'AI', details: [lastRun.html_url] };
+  if (lastRun?.result === 'failed') {
+    return { name: '途中で失敗', turn: 'AI', details: [] };
   }
   return { name: `main は ${mainTag} だが、下書きがない（ラベルの付け忘れか、下書きを消した後）`, turn: 'AI', details: [] };
+}
+
+function findStage(state) {
+  const { drafts, lastRun } = state;
+  switch (lastRun?.result) {
+    case 'waiting':
+      return { name: '署名の承認待ち', turn: '人', details: [lastRun.url] };
+    case 'running':
+      return { name: 'ビルド・署名・下書きの作成のどれかが進行中', turn: 'GitHub Actions', details: [lastRun.url] };
+    default:
+      return drafts.length > 0 ? findStageWithDraft(state) : findStageWithoutDraft(state);
+  }
 }
 
 function printStatus(directory) {
@@ -294,12 +346,15 @@ function printStatus(directory) {
   console.log(`段階: ${name}\n次の番: ${turn}`);
   details.forEach((detail) => console.log(detail));
 
-  const { drafts, lastRun, published, mainTag } = state;
-  if (lastRun?.status === 'completed' && lastRun.conclusion !== 'success') {
-    printList(`最後の Release の実行は成功していない（${lastRun.html_url}）`, readFailures(directory, lastRun.id));
+  const { drafts, lastRun, published, mainTag, pullRequests } = state;
+  if (lastRun?.result === 'failed') {
+    printList(`最後の Release の実行は成功していない（${lastRun.url}）`, readFailures(directory, lastRun.id));
   }
-  if (lastRun !== undefined && lastRun.status !== 'completed' && drafts.length > 0) {
-    printList('下書きが残っているので、進行中の実行は途中で止まる', drafts.map(({ tag, url }) => `${tag} ${url}`));
+  if (['waiting', 'running'].includes(lastRun?.result) && drafts.length > 0) {
+    printList('下書きが残っているので、この実行は途中で止まる', drafts.map(describeDraft));
+  }
+  if (pullRequests.length > 0) {
+    printList('release ラベルの付いた、開いている PR', pullRequests.map(describePullRequest));
   }
   console.log(`main の版: ${mainTag}`);
   console.log(`最後に公開した版: ${published ? `${published.tag} ${published.url}` : 'なし'}`);
