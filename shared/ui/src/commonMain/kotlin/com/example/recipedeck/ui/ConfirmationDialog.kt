@@ -89,7 +89,7 @@ private fun ConfirmationDialogLargeTextPreview() {
     LongItemNamePreview(ConfirmationMeaning.NEGATIVE)
 }
 
-@Preview(widthDp = 640, heightDp = 320)
+@Preview(widthDp = 640, heightDp = 320, fontScale = 2f)
 @Composable
 private fun ConfirmationDialogShortScreenPreview() {
     LongItemNamePreview(ConfirmationMeaning.NEGATIVE)
