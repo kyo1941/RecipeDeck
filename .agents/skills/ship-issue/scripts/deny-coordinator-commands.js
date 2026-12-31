@@ -1,6 +1,12 @@
 'use strict';
 
-const WRAPPERS = new Set(['command', 'env', 'exec', 'nohup', 'time']);
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+
+const WRAPPERS = new Set([
+  'command', 'env', 'exec', 'nohup', 'time', 'if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{',
+]);
+const SHELLS = new Set(['bash', 'sh', 'zsh']);
 const OPTIONS_WITH_VALUE = { git: new Set(['-C', '-c']), gh: new Set(['-R', '--repo']) };
 
 function removeHeredocBodies(script) {
@@ -60,9 +66,33 @@ function isForcePush(options) {
     /^--(force|mirror|delete)/.test(option) || /^-[a-z]*[fd]/.test(option) || /^[+:]./.test(option));
 }
 
-function findReason([program, command, action, ...options]) {
+function changesByApi(args) {
+  const isGraphql = args[0] === 'graphql';
+  if (isGraphql) {
+    return args.some((arg) => /\bmutation\b/.test(arg));
+  }
+  const method = args.join(' ').match(/(?:^| )(?:-X|--method)[ =]?(\w+)/)?.[1].toUpperCase();
+  const sendsFields = args.some((arg) => /^(-f|-F|--field|--raw-field|--input)/.test(arg));
+  const isReviewReply = args.some((arg) => /\/pulls\/\d+\/comments\/\d+\/replies$/.test(arg));
+  return (method ?? (sendsFields ? 'POST' : 'GET')) !== 'GET' && !isReviewReply;
+}
+
+function readBodyFile(options, directory) {
+  const index = options.findIndex((option) => /^(--body-file|-F)/.test(option));
+  if (index === -1) {
+    return '';
+  }
+  const file = options[index].split('=')[1] ?? options[index + 1] ?? '';
+  try {
+    return readFileSync(path.resolve(directory, file), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+function findReason([program, command, action, ...options], script, directory) {
   if (program === 'git') {
-    if (command === 'rebase') {
+    if (command === 'rebase' || (command === 'pull' && [action, ...options].some((option) => /^(--rebase|-r)/.test(option ?? '')))) {
       return 'rebase はしない。origin/main は、頼まれたときに merge で取り込む';
     }
     if (command === 'push' && isForcePush([action ?? '', ...options])) {
@@ -79,38 +109,56 @@ function findReason([program, command, action, ...options]) {
     if (command === 'label' && action !== 'list') {
       return 'ラベルの変更は、まとめ役が行う';
     }
-    if (command === 'pr' && ['merge', 'ready', 'close', 'reopen', 'review'].includes(action)) {
+    if (command === 'pr' && ['merge', 'ready', 'close', 'reopen', 'review', 'lock', 'unlock'].includes(action)) {
       return `gh pr ${action} は、まとめ役が行う`;
     }
-    if (command === 'pr' && options.some((option) => /^--(add|remove)-label\b/.test(option))) {
+    if (command === 'pr' && options.some((option) => /^(--(add-|remove-)?label\b|-l)/.test(option))) {
       return 'ラベルの変更は、まとめ役が行う';
     }
-    if (command === 'pr' && action === 'create' && !options.some((option) => option === '--draft' || option === '-d')) {
+    if (command === 'pr' && action === 'create' && !options.some((option) => /^(--draft(=true)?|-d)$/.test(option))) {
       return 'PR は --draft を付けて作る。draft の解除は、まとめ役が行う';
     }
-    if (command === 'pr' && action === 'comment' && options.some((option) => /@(claude|codex)\b/.test(option))) {
+    const requestsReviewer = options.some((option) => /^(--(add-)?reviewer\b|-r)/.test(option));
+    const mentionsReviewer = action === 'comment'
+      && /@(claude|codex)\b/.test([...options, readBodyFile(options, directory), options.some((option) => /^(--body-file|-F)/.test(option)) ? script : ''].join('\n'));
+    if (command === 'pr' && (requestsReviewer || mentionsReviewer)) {
       return 'AI のレビューの依頼は、まとめ役が行う';
     }
-    if (command === 'api' && [action, ...options].some((option) => /\/pulls\/\d+\/merge\b/.test(option ?? ''))) {
-      return 'PR のマージは、まとめ役が行う';
+    if (command === 'api' && changesByApi([action ?? '', ...options])) {
+      return 'gh api で変えてよいのは、レビューの指摘への返信だけ';
     }
   }
-  const script = [program, command, action].findIndex((word) => word?.endsWith('merge-pr.js'));
-  if (script !== -1 && [command, action, ...options][script] === 'merge') {
+  const mergeScript = [program, command, action].findIndex((word) => word?.endsWith('merge-pr.js'));
+  if (mergeScript !== -1 && [command, action, ...options][mergeScript] === 'merge') {
     return 'PR のマージは、まとめ役が行う';
   }
   return undefined;
 }
 
-function findDenial(script) {
-  return splitCommands(script).map((words) => findReason(normalize(words))).find((reason) => reason !== undefined);
+function findDenial(script, directory = process.cwd()) {
+  for (const words of splitCommands(script)) {
+    const [program, ...rest] = normalize(words);
+    const inner = SHELLS.has(program) ? rest[rest.findIndex((word) => /^-[a-z]*c$/.test(word)) + 1] : rest.join(' ');
+    const reason = SHELLS.has(program) || program === 'eval'
+      ? inner && inner !== script && findDenial(inner, directory)
+      : findReason([program, ...rest], script, directory);
+    if (reason) {
+      return reason;
+    }
+  }
+  return undefined;
 }
 
 if (require.main === module) {
-  const { tool_input: input } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
-  const reason = findDenial(input.command);
-  if (reason) {
-    console.error(`${reason}。別の手段で通さず、要るならまとめ役に報告する`);
+  try {
+    const { tool_input: input, cwd } = JSON.parse(readFileSync(0, 'utf8'));
+    const reason = findDenial(input.command, cwd);
+    if (reason) {
+      console.error(`${reason}。別の手段で通さず、要るならまとめ役に報告する`);
+      process.exitCode = 2;
+    }
+  } catch (error) {
+    console.error(`コマンドを調べられないので拒む。まとめ役に報告する：${error.message}`);
     process.exitCode = 2;
   }
 }

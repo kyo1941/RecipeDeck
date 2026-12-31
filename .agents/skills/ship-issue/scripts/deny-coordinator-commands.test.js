@@ -4,6 +4,8 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
+const { mkdtempSync, writeFileSync } = require('node:fs');
+const os = require('node:os');
 
 const { findDenial } = require('./deny-coordinator-commands.js');
 
@@ -35,6 +37,16 @@ describe('作業者に拒む操作', () => {
     'echo "$(gh pr merge 1)"',
     'git status # 確認\ngit rebase main',
     "cat <<'E' > a.md\n本文\nE\ngh pr merge 1",
+    'if true; then gh pr merge 1; fi',
+    'for n in 1 2; do git rebase main; done',
+    'bash -c "gh pr merge 1"',
+    'eval "git push --force"',
+    'git pull --rebase origin main',
+    'gh pr create --draft --label "blocked by human" --title x',
+    'gh pr edit 1 --add-reviewer someone',
+    'gh api repos/a/b/issues/1/labels -f "labels[]=x"',
+    "gh api graphql -f query='mutation { markPullRequestReadyForReview }'",
+    "cat <<'E' > b.md\n@claude 見て\nE\ngh pr comment 1 --body-file b.md",
   ]) {
     it(command, () => assert.notEqual(findDenial(command), undefined));
   }
@@ -49,6 +61,12 @@ describe('作業者に通す操作', () => {
     'gh pr edit 1 --body-file b.md',
     'gh pr view 1 --json labels',
     'gh pr checks 1',
+    'gh pr create --draft=true --title x',
+    'gh pr comment 1 --body "直しました"',
+    'gh api repos/a/b/pulls/1/comments',
+    "gh api graphql -f query='query { viewer { login } }'",
+    'for n in 1 2; do gh pr view $n; done',
+    'bash scripts/a.sh',
     'gh issue view 1 --comments',
     'gh api repos/a/b/pulls/1/comments/2/replies -f body="直しました"',
     'node .agents/skills/merge-pr/scripts/merge-pr.js check 1 abc',
@@ -67,4 +85,15 @@ it('hook として呼ばれると、理由を出して拒む', () => {
     encoding: 'utf8',
   });
   assert.deepEqual({ status, hasReason: stderr.includes('まとめ役') }, { status: 2, hasReason: true });
+});
+
+it('コメントの本文のファイルに書いた、レビューの依頼も拒む', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'deny-coordinator-commands-'));
+  writeFileSync(path.join(directory, 'body.md'), '@codex review');
+  assert.notEqual(findDenial('gh pr comment 1 --body-file body.md', directory), undefined);
+});
+
+it('コマンドを読み取れないときは拒む', () => {
+  const { status } = spawnSync(process.execPath, [path.join(__dirname, 'deny-coordinator-commands.js')], { input: '{}' });
+  assert.equal(status, 2);
 });
