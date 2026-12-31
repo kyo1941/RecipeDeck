@@ -2,6 +2,11 @@
 
 const { readPush } = require('./git-push.js');
 
+const SCRIPT_WORK = [
+  { script: 'merge-pr.js', action: 'merge', reason: 'PR のマージは、まとめ役が行う' },
+  { script: 'release-app.js', action: 'publish', reason: 'リリースの公開は、まとめ役が行う' },
+];
+
 function findRequestWork({ kind, endpoint, sent, isChange }) {
   const isReviewReply = kind === 'rest' && /\/pulls\/\d+\/comments\/\d+\/replies$/.test(endpoint);
   if (isChange && kind !== 'comment' && !isReviewReply) {
@@ -14,6 +19,11 @@ function findRequestWork({ kind, endpoint, sent, isChange }) {
     return '送る中身を、実行する前に確かめられない';
   }
   return undefined;
+}
+
+function findScriptWork(words) {
+  return SCRIPT_WORK.find(({ script, action }) =>
+    words.slice(0, 3).some((word, index) => word?.endsWith(script) && words[index + 1] === action))?.reason;
 }
 
 function findCoordinatorWork(shellCommand) {
@@ -51,11 +61,7 @@ function findCoordinatorWork(shellCommand) {
       return findRequestWork(request);
     }
   }
-  const mergeScript = [program, command, action].findIndex((word) => word?.endsWith('merge-pr.js'));
-  if (mergeScript !== -1 && [command, action, ...options][mergeScript] === 'merge') {
-    return 'PR のマージは、まとめ役が行う';
-  }
-  return undefined;
+  return findScriptWork([program, command, action, ...options]);
 }
 
 module.exports = { findCoordinatorWork };
