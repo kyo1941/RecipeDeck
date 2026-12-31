@@ -5,6 +5,16 @@
     ],
     "ask": [
       "Edit(.agents/skills/capture-screens/scripts/app-data.sh)"
+    ],
+    "deny": [
+      "Read(~/.gradle/gradle.properties)",
+      "Read(//**/*.jks)",
+      "Read(//**/*.keystore)",
+      "Read(//**/*.p12)",
+      "Bash(adb kill-server:*)",
+      "Bash(pkill:*)",
+      "Bash(killall:*)",
+      "Bash(./gradlew --stop:*)"
     ]
   }
 }
