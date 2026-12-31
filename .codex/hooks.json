@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/deny-shared-risks.js\" codex",
+            "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/check-command.js\" codex",
             "timeout": 10
           }
         ]
