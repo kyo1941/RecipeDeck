@@ -17,7 +17,7 @@ sealed interface ItemEditorStatus {
 
 data class ItemEditorUiState(
     val displayName: String,
-    private val initialDisplayName: String,
+    val initialDisplayName: String,
     val phase: ItemEditorPhase = ItemEditorPhase.Editing,
     private val registeredItemMatch: RegisteredItemMatch? = null,
 ) {

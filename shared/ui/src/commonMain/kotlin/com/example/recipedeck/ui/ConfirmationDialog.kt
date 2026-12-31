@@ -2,7 +2,9 @@ package com.example.recipedeck.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +40,7 @@ internal fun ConfirmationDialog(
     onCancel: () -> Unit,
     message: String? = null,
     note: String? = null,
+    content: (@Composable () -> Unit)? = null,
 ) {
     if (LocalIsClosing.current) return
 
@@ -55,6 +58,10 @@ internal fun ConfirmationDialog(
                 Text(title, color = colorScheme.onSurface, style = typography.headlineSmall)
                 if (message != null) Text(message, Modifier.padding(top = 16.dp))
                 if (note != null) Text(note, Modifier.padding(top = 8.dp), style = typography.bodySmall)
+                if (content != null) {
+                    Spacer(Modifier.height(16.dp))
+                    content()
+                }
             }
         },
         confirmButton = {

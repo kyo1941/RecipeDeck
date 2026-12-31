@@ -140,6 +140,8 @@
     <string name="item_rename_affects_all_recipes">この品目を使うすべてのレシピで名前が変わります。</string>
     <string name="item_merge_title">品目を統合しますか？</string>
     <string name="item_merge_description">同じ名前の品目に統合されます。</string>
+    <string name="item_merge_before_label">変更前</string>
+    <string name="item_merge_target_label">統合先</string>
     <string name="item_merge">統合する</string>
     <string name="item_merge_cancel">統合しない</string>
 </resources>
