@@ -73,19 +73,22 @@ node .github/scripts/test-cases.js check
 node .github/scripts/released-schemas.js
 ```
 
-iOS アプリのビルドは時間がかかるので、PR の前と、ビルドの設定（Gradle・Xcode のプロジェクト・モジュールの構成）を変えたときに流す。
+iOS アプリのビルドは時間がかかるので、draft を外す前と、ビルドの設定（Gradle・Xcode のプロジェクト・モジュールの構成）を変えたときに流す。
 
 ```sh
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-derived CODE_SIGNING_ALLOWED=NO build
 ```
 
-Android の端末テストはエミュレータか実機が要るので、`:shared:data` のコードかデータベースのスキーマを変えた PR と、端末で動画を撮る PR で流す。動画を撮る PR では、撮るときに一緒に流す。
+Android の端末テストはエミュレータか実機が要るので、次の PR で流す。
+
+- `:shared:data` のコード、データベースのスキーマ、Room か SQLite の版を変えた PR：draft を外す前に流す
+- 端末で動画を撮る PR：撮るときに一緒に流す
 
 ```sh
 ./gradlew :shared:data:connectedAndroidDeviceTest
 ```
 
-draft の PR では、変更に関わるコマンドだけでよい。draft を外す前に、端末テストのほかはすべて流す。
+draft の PR では、変更に関わるコマンドだけでよい。draft を外す前（draft にしない PR は、出す前）に、すべて流す。端末テストだけは、上の条件に当たるときに流す。
 
 ## 画面の画像と動画
 
