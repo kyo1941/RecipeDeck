@@ -101,7 +101,8 @@ function findConflictingFiles(directory, main, commit) {
     directory, 'git', '-c', 'core.quotePath=false',
     'merge-tree', '--write-tree', '--name-only', '--no-messages', `origin/${main}`, commit,
   );
-  if (status !== 0 && status !== 1) {
+  // コミットが見つからないときも、コンフリクトしたときと同じ 1 で終わり、結果のツリーが出ないことでしか見分けられない
+  if ((status !== 0 && status !== 1) || stdout === '') {
     throw new Error(`コンフリクトを調べられません: ${stderr}`);
   }
   return lines(stdout).slice(1);
