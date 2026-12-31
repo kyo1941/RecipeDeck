@@ -1,8 +1,9 @@
 package com.example.recipedeck.ui.navigation
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -19,7 +20,7 @@ internal actual val FullScreenModalProperties = DialogProperties(
 @Composable
 internal actual fun FullScreenModalSystemBars() {
     val view = LocalView.current
-    val isLight = !isSystemInDarkTheme()
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     SideEffect {
         val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
