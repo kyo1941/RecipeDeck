@@ -13,15 +13,16 @@ ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 SRC=shared/ui/src/commonMain/kotlin
 TEST=shared/ui/src/iosTest/kotlin/com/example/recipedeck/ui/DrawIosPreviewsTest.kt
-KEEP=$(mktemp -d)
-FILES=()
+OPENED=()
 [ ! -e "$TEST" ] || die "$TEST が残っている。前の実行が途中で止まっていないかを確かめて消す"
 
 restore() {
-  local i
-  for i in "${!FILES[@]}"; do cp "$KEEP/$i" "${FILES[$i]}"; done
+  local opened
+  # 描く間に同じファイルが編集されても消さないように、控えを書き戻さず、外した private だけを戻す
+  for opened in ${OPENED[@]+"${OPENED[@]}"}; do
+    sed -i '' -E "s/^internal fun ${opened##*:}\(\)/private fun ${opened##*:}()/" "${opened%:*}"
+  done
   rm -f "$TEST"
-  rm -rf "$KEEP"
 }
 trap restore EXIT
 trap 'exit 130' INT TERM
@@ -39,14 +40,11 @@ for fqn in "$@"; do
   [[ "$drawn" != *" $name "* ]] || die "$name が2つある。画像の名前が重なるので、分けて描く"
   drawn+="$name "
 
-  known=
-  for f in ${FILES[@]+"${FILES[@]}"}; do [ "$f" != "$file" ] || known=1; done
-  if [ -z "$known" ]; then
-    cp "$file" "$KEEP/${#FILES[@]}"
-    FILES+=("$file")
-  fi
   # private の Preview は、ほかのファイルのテストから呼べない
-  sed -i '' -E "s/^private fun $name\(\)/internal fun $name()/" "$file"
+  if grep -q "^private fun $name()" "$file"; then
+    OPENED+=("$file:$name")
+    sed -i '' -E "s/^private fun $name\(\)/internal fun $name()/" "$file"
+  fi
   calls+="        draw(\"$name\") { $package.$name() }"$'\n'
 done
 
@@ -106,7 +104,7 @@ $calls    }
 }
 KOTLIN
 
-./gradlew --console=plain -q :shared:ui:iosSimulatorArm64Test --tests 'com.example.recipedeck.ui.DrawIosPreviewsTest'
+./gradlew --console=plain -q :shared:ui:iosSimulatorArm64Test --rerun --tests 'com.example.recipedeck.ui.DrawIosPreviewsTest'
 for fqn in "$@"; do
   for theme in light dark; do
     [ -s "$OUT/${fqn##*.}-$theme.png" ] || die "${fqn##*.}-$theme.png が描かれていない"
