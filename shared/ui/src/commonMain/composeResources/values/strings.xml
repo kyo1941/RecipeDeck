@@ -139,7 +139,7 @@
     <string name="item_rename_already_registered">「%1$s」は登録済みです。保存を押すと、1つにまとめるかを確認します</string>
     <string name="item_rename_affects_all_recipes">この品目を使うすべてのレシピで名前が変わります</string>
     <string name="item_merge_title">品目をまとめますか？</string>
-    <string name="item_merge_description">同じ名前の品目が登録済みです\n編集中の品目は削除されます\nレシピの材料も置き換わります\n元に戻せません</string>
-    <string name="item_merge">削除してまとめる</string>
+    <string name="item_merge_description">同じ名前の品目と1つにまとまります\nレシピの材料も置き換わります\n元に戻せません</string>
+    <string name="item_merge">1つにまとめる</string>
     <string name="item_merge_cancel">まとめない</string>
 </resources>
