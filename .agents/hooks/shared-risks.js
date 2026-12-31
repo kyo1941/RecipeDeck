@@ -17,6 +17,18 @@ const READERS = new Set([
 const FLAGS_WITHOUT_VALUE = /-[^-ABCDEMTdefgjmt]*/.source;
 const PATTERN_SOURCE = new RegExp(`^(?:--(?:regexp|file)(?:=|$)|${FLAGS_WITHOUT_VALUE}[ef])`);
 const PATTERN_TEXT = new RegExp(`^(?:--regexp|${FLAGS_WITHOUT_VALUE}e)([^]*)$`);
+const READING_ACTIONS = {
+  secret: new Set(['list', 'ls']),
+  variable: new Set(['list', 'ls', 'get']),
+  ruleset: new Set(['list', 'ls', 'view', 'check']),
+  rs: new Set(['list', 'ls', 'view', 'check']),
+};
+const GUARDED_ENDPOINTS = [
+  { endpoint: /\/(?:pending_deployments|deployment_protection_rule)\b/, work: 'デプロイの承認と却下' },
+  { endpoint: /\/(?:secrets|variables)(?:\/|$)/, work: 'GitHub の秘密と変数の変更' },
+  { endpoint: /\/(?:environments\/|rulesets\b|branches\/(?:[^/]+\/){1,5}protection\b)/, work: 'Environment・ruleset・ブランチ保護の変更' },
+];
+const HUMAN_REASON = '人が GitHub の画面で行う';
 const SECRET_REASON = '署名の秘密が入ったファイルは読まない';
 
 function isSecretFile(file, directory = '/') {
@@ -39,6 +51,22 @@ function readsSecret({ program, args, redirects, directory }) {
   return files.some((file) => isSecretFile(file, directory));
 }
 
+function findHumanWork({ program, args: [group, action], request }) {
+  if (program === 'gh' && READING_ACTIONS[group] && /^\w/.test(action ?? '') && !READING_ACTIONS[group].has(action)) {
+    return `gh ${group} での変更は、${HUMAN_REASON}`;
+  }
+  if (!request?.isChange) {
+    return undefined;
+  }
+  if (request.kind === 'graphql') {
+    return /\b(?:approve|reject)Deployments\b/.test(request.sent.text) ? `デプロイの承認と却下は、${HUMAN_REASON}` : undefined;
+  }
+  const guarded = request.kind === 'rest' && !/\/(?:contents|git)\//.test(request.endpoint)
+    ? GUARDED_ENDPOINTS.find(({ endpoint }) => endpoint.test(request.endpoint))
+    : undefined;
+  return guarded && `${guarded.work}は、${HUMAN_REASON}`;
+}
+
 function findSharedRisk(command) {
   const { program, args } = command;
   const isGradle = program === 'gradle' || program === 'gradlew';
@@ -53,7 +81,7 @@ function findSharedRisk(command) {
     || (isGradle && args.includes('--stop'))) {
     return 'ほかの作業のプログラムまで止まるので使わない。自分が起動したものだけを、プロセスの番号で止める';
   }
-  return undefined;
+  return findHumanWork(command);
 }
 
 module.exports = { findSharedRisk, isSecretFile, SECRET_REASON };

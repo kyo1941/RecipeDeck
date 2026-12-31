@@ -90,6 +90,7 @@ describe('作業者に拒む操作', () => {
     "bash -s 1 <<'EOF'\ngh pr merge 1\nEOF",
     "cat <<'EOF' | bash -e\ngh pr merge 1\nEOF",
     'gh api -XDELETE repos/a/b/git/refs/heads/x',
+    'gh secret set X --body y',
   ]) {
     it(command, () => assert.notEqual(findDenial(command), undefined));
   }

@@ -52,6 +52,33 @@ describe('拒む操作', () => {
     'grep -ne password ~/.gradle/gradle.properties',
     'grep -epassword ~/.gradle/gradle.properties',
     'grep -f words.txt ~/.gradle/gradle.properties',
+    'gh api -X POST repos/a/b/actions/runs/1/pending_deployments --input body.json',
+    'gh api repos/a/b/actions/runs/1/pending_deployments -F "environment_ids[]=1" -f state=approved -f comment=ok',
+    'gh api --method=POST /repos/a/b/actions/runs/$RUN/pending_deployments',
+    'gh api "repos/a/b/actions/runs/$(gh run list -R a/b --jq .[0].databaseId)/pending_deployments" -f state=approved',
+    'gh api repos/a/b/actions/runs/1/deployment_protection_rule -f state=approved',
+    "gh api graphql -f query='mutation { approveDeployments(input: {}) { clientMutationId } }'",
+    "gh api graphql -F query=@- <<'EOF'\nmutation { rejectDeployments(input: {}) { clientMutationId } }\nEOF",
+    "cat > q.graphql <<'EOF'\nmutation { approveDeployments(input: {}) { clientMutationId } }\nEOF\ngh api graphql -F query=@q.graphql",
+    'gh api graphql -f query="mutation { approveDeployments(input: {environmentIds: [\\"$ID\\"]}) { clientMutationId } }"',
+    'gh secret set KEY --env release < key.txt',
+    'gh secret delete KEY',
+    'gh secret remove KEY',
+    'gh variable set NAME --body x',
+    'gh variable delete NAME',
+    'gh api -X PUT repos/a/b/actions/secrets/KEY --input body.json',
+    'gh api -X DELETE repos/a/b/environments/release/secrets/KEY',
+    'gh api repos/a/b/actions/variables -f name=x -f value=y',
+    'gh api -X PATCH repos/a/b/actions/variables/NAME -f value=y',
+    'gh api -X PUT repos/a/b/environments/release --input body.json',
+    'gh api -X DELETE "repos/$REPOSITORY/environments/release"',
+    'gh api repos/a/b/environments/release/deployment-branch-policies -f name=main',
+    'gh api repos/a/b/rulesets --input body.json',
+    'gh api -X DELETE https://api.github.com/repos/a/b/rulesets/1',
+    'gh api -X PUT repos/a/b/branches/main/protection --input body.json',
+    'gh api -X DELETE repos/a/b/branches/main/protection/required_status_checks',
+    'gh ruleset delete 1',
+    "bash -euo pipefail <<'EOF'\ngh secret delete KEY\nEOF",
   ]) {
     it(command, () => assert.notEqual(findReason(command), undefined));
   }
@@ -80,6 +107,30 @@ describe('通す操作', () => {
     'rg -e "~/.gradle/gradle.properties" docs',
     'grep --regexp="~/.gradle/gradle.properties" docs',
     "cat > a.md <<'EOF'\n~/.gradle/gradle.properties は読まない\nEOF",
+    'gh secret list --env release',
+    'gh variable list',
+    'gh variable get NAME',
+    'gh ruleset list',
+    'gh ruleset view 1',
+    'gh ruleset check main',
+    'gh run view 1',
+    'gh run watch 1',
+    'gh api repos/a/b/environments',
+    'gh api -X GET repos/a/b/environments/release/secrets -f per_page=100',
+    'gh api repos/a/b/actions/runs/1/pending_deployments --jq ".[].environment.name"',
+    'gh api repos/a/b/rulesets',
+    'gh api repos/a/b/branches/main/protection',
+    'gh api -X DELETE repos/a/b/branches/main',
+    'gh api -X PUT repos/a/b/contents/environments/a.md --input body.json',
+    'gh api -X PATCH repos/a/b/pulls/1 -f body="$(cat b.md)"',
+    'gh api repos/a/b/pulls/1/comments/2/replies -f body="$(cat r.md)"',
+    'gh api graphql -f query="$(cat q.graphql)"',
+    'cat q.graphql | gh api graphql -F query=@-',
+    "gh api graphql -f query='mutation { resolveReviewThread(input: {}) { clientMutationId } }'",
+    "gh api graphql -f query='{ __type(name: \"approveDeployments\") { name } }'",
+    'gh pr comment 1 --body "approveDeployments の mutation は使わない"',
+    'gh pr comment 1 --body "$(cat r.md)"',
+    'git commit -m "docs: gh secret set は人が行う"',
   ]) {
     it(command, () => assert.equal(findReason(command), undefined));
   }
@@ -101,6 +152,10 @@ describe('長いコマンド', () => {
       assert.ok(performance.now() - startedAt < 1_000);
     });
   }
+});
+
+it('人が行う操作を拒む理由に、GitHub の画面で行うと書く', () => {
+  assert.match(findReason('gh secret set KEY'), /人が GitHub の画面で行う/);
 });
 
 it('Claude Code と Codex に、拒む形で返す', () => {
