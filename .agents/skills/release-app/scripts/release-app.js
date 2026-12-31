@@ -59,6 +59,7 @@ function describeRelease(release) {
     commit: release.target_commitish,
     isDraft: release.draft,
     isPrerelease: release.prerelease,
+    isLocked: release.immutable,
     files: release.assets
       .map(({ name, size, digest, state }) => ({ name, size, digest, state }))
       .sort((one, other) => one.name.localeCompare(other.name)),
@@ -117,6 +118,9 @@ function readOnlyDraft(directory) {
     ...(VERSION_NAME.test(draft.tag.replace(/^v/, '')) ? [] : [`版の形ではない: ${draft.tag}`]),
     ...(readTagCommit(directory, draft.tag) ? [`タグ ${draft.tag} がすでにある`] : []),
     ...findContentProblems(draft),
+    ...(readGithub(directory, 'immutable-releases').enabled
+      ? []
+      : ['リポジトリの設定 Enable release immutability が無効で、公開してもファイルとタグが固定されない']),
   ];
   if (problems.length > 0) {
     throw new Error(['下書きが、公開できる形ではありません', ...problems.map((problem) => `- ${problem}`)].join('\n'));
@@ -186,6 +190,7 @@ function findDifferences(proposal, draft, release, tagCommit) {
   const isSameContent = release.commit === draft.commit && JSON.stringify(release.files) === JSON.stringify(draft.files);
   return [
     ...findPublishedProblems(release, tagCommit),
+    ...(release.isLocked ? [] : ['ファイルとタグが固定されていない']),
     ...(isSameContent ? [] : ['対象のコミットかファイルが、見せたものと違う']),
     ...(release.title === proposal.title && release.notes === proposal.notes ? [] : ['題名か説明文が、見せたものと違う']),
   ];
@@ -346,8 +351,9 @@ function printStatus(directory) {
   console.log(`段階: ${name}\n次の番: ${turn}`);
   details.forEach((detail) => console.log(detail));
 
-  const { drafts, lastRun, published, mainTag, pullRequests } = state;
-  if (lastRun?.result === 'failed') {
+  const { drafts, lastRun, published, mainTag, isMainPublished, pullRequests } = state;
+  const hasUnpublishedVersion = !isMainPublished || drafts.length > 0;
+  if (lastRun?.result === 'failed' && hasUnpublishedVersion) {
     printList(`最後の Release の実行は成功していない（${lastRun.url}）`, readFailures(directory, lastRun.id));
   }
   if (['waiting', 'running'].includes(lastRun?.result) && drafts.length > 0) {

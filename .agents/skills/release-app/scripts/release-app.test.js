@@ -29,12 +29,14 @@ if (args[0] === 'pr' && args[1] === 'list') {
   const sent = JSON.parse(fs.readFileSync(0, 'utf8'));
   github.changes.push({ endpoint, sent });
   if (!github.rejectsPublish) {
-    const release = Object.assign(findRelease(), sent, github.changedWhilePublishing);
+    const release = Object.assign(findRelease(), sent, { immutable: true }, github.changedWhilePublishing);
     if (!github.losesTag) github.tags[release.tag_name] = release.target_commitish;
   }
   fs.writeFileSync(file, JSON.stringify(github));
   if (github.rejectsPublish || github.losesResponse) fail('HTTP 502');
   print(findRelease());
+} else if (endpoint === 'immutable-releases') {
+  print({ enabled: github.locksReleases, enforced_by_owner: false });
 } else if (endpoint.startsWith('releases?')) {
   print([github.releases]);
 } else if (endpoint.startsWith('releases/')) {
@@ -80,6 +82,7 @@ describe('release-app', () => {
     target_commitish: commit,
     draft,
     prerelease: true,
+    immutable: false,
     assets: [`mapping-v${version}.txt`, `RecipeDeck-v${version}.apk`].map((name) => ({
       name, size: 10, digest: `sha256:${name}`, state: 'uploaded',
     })),
@@ -136,6 +139,7 @@ describe('release-app', () => {
       annotations: {},
       pullRequests: [],
       mainVersion: '0.1.0',
+      locksReleases: true,
     }));
     output = [];
     console.log = (...values) => output.push(values.join(' '));
@@ -280,6 +284,26 @@ describe('release-app', () => {
       assertStage('main は v0.2.0 だが、下書きがない', 'AI');
     });
 
+    describe('main の版が公開済みなら、それより前に失敗した実行を出さない', () => {
+      beforeEach(() => finishRun('failure'));
+
+      it('次の版を上げる前', () => {
+        assertStage('v0.1.0 を公開済みで、次の版を上げる前', '人');
+        assert.doesNotMatch(read(), /成功していない/);
+      });
+
+      it('次の版を上げる PR が開いている', () => {
+        changeGithub((github) => github.pullRequests.push({ number: 5, title: '版を上げる', isDraft: false, labels: [], url: 'u' }));
+        assertStage('PR のマージ待ち', 'AI');
+        assert.doesNotMatch(read(), /成功していない/);
+      });
+    });
+
+    it('固定する設定の前に公開した版は、固定されていなくても問題にしない', () => {
+      run('status');
+      assert.match(read(), /v0\.1\.0 の点検で見つかった問題:\n- なし/);
+    });
+
     it('公開した版のタグが別のコミットに付いていれば、問題として出す', () => {
       changeGithub((github) => { github.tags['v0.1.0'] = 'f'.repeat(40); });
       run('status');
@@ -349,7 +373,11 @@ describe('release-app', () => {
       ['Pre-release ではない', () => { addDraft(); changeDraft((draft) => { draft.prerelease = false; }); }, /Pre-release になっていない/],
       ['対象がブランチになっている', () => { addDraft(); changeDraft((draft) => { draft.target_commitish = 'main'; }); }, /1つのコミットに決まっていない/],
       ['同じ版のタグがもうある', () => { addDraft(); changeDraft((draft, github) => { github.tags['v0.2.0'] = 'b'.repeat(40); }); }, /タグ v0\.2\.0 がすでにある/],
-      ['説明文が空', () => { addDraft(); fs.writeFileSync(notesFile, '\n'); }, /題名か説明文が空/],
+      ['公開した版を固定する設定が外れている', () => {
+        addDraft();
+        changeGithub((github) => { github.locksReleases = false; });
+      }, /Enable release immutability が無効/],
+      ['説明文が空',() => { addDraft(); fs.writeFileSync(notesFile, '\n'); }, /題名か説明文が空/],
     ];
     for (const [name, prepare, reason] of cases) {
       it(name, () => {
@@ -379,6 +407,13 @@ describe('release-app', () => {
       changeGithub((github) => { github.losesTag = true; });
       assert.equal(publish(confirmation), false);
       assert.match(read(), /タグ v0\.2\.0 が、.* に付いていない（タグがない）/);
+    });
+
+    it('公開した版が固定されていなければ、違いとして伝える', () => {
+      const confirmation = propose();
+      changeGithub((github) => { github.changedWhilePublishing = { immutable: false }; });
+      assert.equal(publish(confirmation), false);
+      assert.match(read(), /見せたものとの違い:\n- ファイルとタグが固定されていない/);
     });
 
     it('公開の直前にファイルが変わっていれば、違いとして伝える', () => {
