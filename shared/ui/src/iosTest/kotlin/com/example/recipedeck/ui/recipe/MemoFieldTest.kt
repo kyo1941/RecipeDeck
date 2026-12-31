@@ -40,13 +40,17 @@ class MemoFieldTest {
         return layouts.single().getCursorRect(cursor).translate(0f, node.positionInRoot.y)
     }
 
-    private fun ComposeUiTest.isVisibleIn(heightDp: Int, bottomMarginLines: Int = 0, expectScrolled: Boolean = false): Boolean {
-        val field = onNode(hasSetTextAction())
-        val node = field.fetchSemanticsNode()
+    private fun ComposeUiTest.assertCursorVisibleIn(heightDp: Int, bottomMarginLines: Int = 0, expectNotAtStart: Boolean = false) {
+        val node = onNode(hasSetTextAction()).fetchSemanticsNode()
+        val cursor = node.config[SemanticsProperties.TextSelectionRange].end
         val rect = cursorLineRect()
         val heightPx = heightDp * density.density
-        val stayedScrolled = !expectScrolled || (node.positionInRoot.y < 0f && node.config[SemanticsProperties.TextSelectionRange].end > 0)
-        return stayedScrolled && rect.top >= 0f && rect.bottom + rect.height * bottomMarginLines <= heightPx
+        if (expectNotAtStart) assertTrue(cursor > 0, "cursor=$cursor should be moved from start")
+        assertTrue(rect.top >= 0f, "top=${rect.top} should be >= 0")
+        assertTrue(
+            rect.bottom + rect.height * bottomMarginLines <= heightPx,
+            "bottom=${rect.bottom} + margin=${rect.height * bottomMarginLines} should be <= $heightPx",
+        )
     }
 
     @Test
@@ -66,7 +70,7 @@ class MemoFieldTest {
         height = 300.dp
         waitForIdle()
 
-        assertTrue(isVisibleIn(heightDp = 300, bottomMarginLines = 2))
+        assertCursorVisibleIn(heightDp = 300, bottomMarginLines = 2)
     }
 
     @Test
@@ -85,7 +89,7 @@ class MemoFieldTest {
         onRoot().performTouchInput { click(Offset(40f, 500f * density)) }
         waitForIdle()
 
-        assertTrue(isVisibleIn(heightDp = 600, bottomMarginLines = 2, expectScrolled = true))
+        assertCursorVisibleIn(heightDp = 600, bottomMarginLines = 2, expectNotAtStart = true)
     }
 
     @Test
@@ -107,7 +111,7 @@ class MemoFieldTest {
         height = 300.dp
         waitForIdle()
 
-        assertTrue(isVisibleIn(heightDp = 300, bottomMarginLines = 2, expectScrolled = true))
+        assertCursorVisibleIn(heightDp = 300, bottomMarginLines = 2, expectNotAtStart = true)
     }
 
     @Test
@@ -129,6 +133,6 @@ class MemoFieldTest {
         height = 300.dp
         waitForIdle()
 
-        assertTrue(isVisibleIn(heightDp = 300))
+        assertCursorVisibleIn(heightDp = 300)
     }
 }

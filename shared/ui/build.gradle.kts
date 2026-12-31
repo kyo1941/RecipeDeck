@@ -43,9 +43,6 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.kotlinx.serialization.json)
         }
-        iosTest.dependencies {
-            implementation(libs.compose.ui.test)
-        }
     }
 }
 
