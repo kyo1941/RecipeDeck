@@ -1,0 +1,70 @@
+'use strict';
+
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+
+const { findDenial } = require('./deny-coordinator-commands.js');
+
+describe('作業者に拒む操作', () => {
+  for (const command of [
+    'git push --force',
+    'git push -uf origin HEAD',
+    'git push --force-with-lease origin HEAD',
+    'git push origin +HEAD',
+    'git push origin --delete feature/a',
+    'git push origin :feature/a',
+    'git -C ../other rebase origin/main',
+    'cd a && git rebase main',
+    'GIT_EDITOR=true git rebase --continue',
+    'gh pr merge 1 --merge',
+    '/opt/homebrew/bin/gh pr merge 1',
+    'gh -R kyo1941/RecipeDeck pr ready 1',
+    'gh pr edit 1 --add-label "blocked by human"',
+    'gh pr edit 1 --remove-label=x',
+    'gh pr create --base main --title x',
+    "gh pr comment 1 --body '@codex review'",
+    'gh pr comment 1 --body "@claude 見て"',
+    'gh issue create --title x',
+    'gh stack sync',
+    'gh api -X PUT repos/a/b/pulls/1/merge',
+    'node .agents/skills/merge-pr/scripts/merge-pr.js merge 1 abc',
+    '.agents/skills/merge-pr/scripts/merge-pr.js merge 1 abc',
+    'x=$(gh pr ready 1)',
+    'echo "$(gh pr merge 1)"',
+    'git status # 確認\ngit rebase main',
+    "cat <<'E' > a.md\n本文\nE\ngh pr merge 1",
+  ]) {
+    it(command, () => assert.notEqual(findDenial(command), undefined));
+  }
+});
+
+describe('作業者に通す操作', () => {
+  for (const command of [
+    'git push -u origin feature/a',
+    'git push origin HEAD',
+    'git merge origin/main',
+    'gh pr create --draft --base main --title x --body-file b.md',
+    'gh pr edit 1 --body-file b.md',
+    'gh pr view 1 --json labels',
+    'gh pr checks 1',
+    'gh issue view 1 --comments',
+    'gh api repos/a/b/pulls/1/comments/2/replies -f body="直しました"',
+    'node .agents/skills/merge-pr/scripts/merge-pr.js check 1 abc',
+    'git commit -m "docs: git rebase と gh pr merge を使わない理由を書く"',
+    "git commit -m 'fix: x; gh pr merge 1'",
+    "cat <<'E' > a.md\ngit rebase main\ngh pr merge 1\nE",
+    'grep -rn "git push --force" docs # gh pr merge',
+  ]) {
+    it(command, () => assert.equal(findDenial(command), undefined));
+  }
+});
+
+it('hook として呼ばれると、理由を出して拒む', () => {
+  const { status, stderr } = spawnSync(process.execPath, [path.join(__dirname, 'deny-coordinator-commands.js')], {
+    input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'gh pr merge 1' } }),
+    encoding: 'utf8',
+  });
+  assert.deepEqual({ status, hasReason: stderr.includes('まとめ役') }, { status: 2, hasReason: true });
+});
