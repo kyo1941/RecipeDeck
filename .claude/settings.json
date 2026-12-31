@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/deny-shared-risks.js\" claude",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/check-command.js\" claude",
             "timeout": 10
           }
         ]
