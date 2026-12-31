@@ -1,24 +1,10 @@
 'use strict';
 
-const { existsSync, readFileSync, statSync } = require('node:fs');
-const path = require('node:path');
-
+const { readSession } = require('./agent-session.js');
 const { findCoordinatorWork } = require('./coordinator-work.js');
 const { attachGithubRequests } = require('./github-requests.js');
 const { findSharedRisk, isSecretFile, SECRET_REASON } = require('./shared-risks.js');
 const { parseCommands } = require('./shell-commands.js');
-
-const WORKER_MARK = 'ship-issue-worker';
-
-function isWorkerDirectory(directory) {
-  const git = path.join(directory, '.git');
-  if (!existsSync(git)) {
-    const parent = path.dirname(directory);
-    return parent !== directory && isWorkerDirectory(parent);
-  }
-  const gitDirectory = statSync(git).isFile() ? readFileSync(git, 'utf8').match(/^gitdir: (.+)$/m)[1] : git;
-  return existsSync(path.join(path.resolve(directory, gitDirectory), WORKER_MARK));
-}
 
 function findDenial({ script, directory, isWorker }) {
   for (const command of attachGithubRequests(parseCommands(script, directory))) {
@@ -30,13 +16,13 @@ function findDenial({ script, directory, isWorker }) {
   return undefined;
 }
 
-function checkInput({ tool_input: toolInput, toolCall, cwd = process.cwd(), agent_type: agentType }) {
+function checkInput({ input: { tool_input: toolInput, toolCall }, directory, isWorker }) {
   const { command, CommandLine, Path } = toolInput ?? toolCall?.args ?? {};
   const script = command ?? CommandLine;
   if (script !== undefined) {
-    return findDenial({ script, directory: cwd, isWorker: agentType === 'issue-worker' || isWorkerDirectory(cwd) });
+    return findDenial({ script, directory, isWorker });
   }
-  return isSecretFile(Path, cwd) ? SECRET_REASON : undefined;
+  return isSecretFile(Path, directory) ? SECRET_REASON : undefined;
 }
 
 function describeDenial(reason, isAntigravity) {
@@ -52,7 +38,7 @@ function describeDenial(reason, isAntigravity) {
 if (require.main === module) {
   let reason;
   try {
-    reason = checkInput(JSON.parse(readFileSync(0, 'utf8')));
+    reason = checkInput(readSession());
   } catch (error) {
     reason = `コマンドを調べられないので拒む：${error.message}`;
   }
