@@ -147,7 +147,7 @@ private fun MergeConfirmation(onMerge: () -> Unit, onCancel: () -> Unit) {
         confirmMeaning = ConfirmationMeaning.NEGATIVE,
         onConfirm = onMerge,
         onCancel = onCancel,
-        message = { Text(stringResource(Res.string.item_merge_description)) },
+        message = stringResource(Res.string.item_merge_description),
     )
 }
 

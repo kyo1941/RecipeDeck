@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,7 +25,7 @@ import com.example.recipedeck.ui.resources.item_merge_description
 import com.example.recipedeck.ui.resources.item_merge_title
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class ConfirmationMeaning { POSITIVE, NEUTRAL, NEGATIVE }
+internal enum class ConfirmationMeaning { POSITIVE, NEGATIVE }
 
 @Composable
 internal fun ConfirmationDialog(
@@ -33,39 +35,36 @@ internal fun ConfirmationDialog(
     confirmMeaning: ConfirmationMeaning,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
-    message: (@Composable () -> Unit)? = null,
+    message: String? = null,
+    note: String? = null,
 ) {
-    val cancelMeaning = when (confirmMeaning) {
-        ConfirmationMeaning.POSITIVE, ConfirmationMeaning.NEGATIVE -> ConfirmationMeaning.NEUTRAL
-        ConfirmationMeaning.NEUTRAL -> ConfirmationMeaning.POSITIVE
+    val colorScheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val confirmColors = when (confirmMeaning) {
+        ConfirmationMeaning.POSITIVE -> ButtonDefaults.buttonColors(colorScheme.primary, colorScheme.onPrimary)
+        ConfirmationMeaning.NEGATIVE -> ButtonDefaults.buttonColors(colorScheme.error, colorScheme.onError)
     }
 
     AlertDialog(
         onDismissRequest = onCancel,
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall)
-                message?.invoke()
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(title, color = colorScheme.onSurface, style = typography.headlineSmall)
+                if (message != null) Text(message, Modifier.padding(top = 16.dp))
+                if (note != null) Text(note, Modifier.padding(top = 8.dp), style = typography.bodySmall)
             }
         },
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceButton(confirmLabel, confirmMeaning, onConfirm)
-                ChoiceButton(cancelLabel, cancelMeaning, onCancel)
+                ChoiceButton(confirmLabel, confirmColors, onConfirm)
+                ChoiceButton(cancelLabel, ButtonDefaults.textButtonColors(contentColor = colorScheme.primary), onCancel)
             }
         },
     )
 }
 
 @Composable
-private fun ChoiceButton(label: String, meaning: ConfirmationMeaning, onClick: () -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
-    val colors = when (meaning) {
-        ConfirmationMeaning.POSITIVE -> ButtonDefaults.buttonColors(colorScheme.primary, colorScheme.onPrimary)
-        ConfirmationMeaning.NEUTRAL -> ButtonDefaults.textButtonColors(contentColor = colorScheme.primary)
-        ConfirmationMeaning.NEGATIVE -> ButtonDefaults.buttonColors(colorScheme.error, colorScheme.onError)
-    }
-
+private fun ChoiceButton(label: String, colors: ButtonColors, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -75,35 +74,29 @@ private fun ChoiceButton(label: String, meaning: ConfirmationMeaning, onClick: (
     ) { Text(label, textAlign = TextAlign.Center) }
 }
 
-@Preview(widthDp = 360, heightDp = 400)
-@Composable
-private fun ConfirmationDialogNeutralConfirmationPreview() {
-    ItemMergeConfirmationPreview(ConfirmationMeaning.NEUTRAL)
-}
-
 @Preview(widthDp = 360, heightDp = 640, fontScale = 2f)
 @Composable
 private fun ConfirmationDialogLargeTextPreview() {
-    ItemMergeConfirmationPreview(ConfirmationMeaning.NEGATIVE)
+    ItemMergeConfirmationPreview()
 }
 
 @Preview(widthDp = 640, heightDp = 320, fontScale = 2f)
 @Composable
 private fun ConfirmationDialogShortScreenPreview() {
-    ItemMergeConfirmationPreview(ConfirmationMeaning.NEGATIVE)
+    ItemMergeConfirmationPreview()
 }
 
 @Composable
-private fun ItemMergeConfirmationPreview(confirmMeaning: ConfirmationMeaning) {
+private fun ItemMergeConfirmationPreview() {
     ScreenPreview {
         ConfirmationDialog(
             title = stringResource(Res.string.item_merge_title),
             confirmLabel = stringResource(Res.string.item_merge),
             cancelLabel = stringResource(Res.string.item_merge_cancel),
-            confirmMeaning = confirmMeaning,
+            confirmMeaning = ConfirmationMeaning.NEGATIVE,
             onConfirm = {},
             onCancel = {},
-            message = { Text(stringResource(Res.string.item_merge_description)) },
+            message = stringResource(Res.string.item_merge_description),
         )
     }
 }

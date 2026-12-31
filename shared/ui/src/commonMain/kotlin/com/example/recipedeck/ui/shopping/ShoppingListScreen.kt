@@ -227,18 +227,8 @@ private fun FinishShoppingConfirmationDialog(hasUnpurchasedItems: Boolean, onCan
         confirmMeaning = ConfirmationMeaning.POSITIVE,
         onConfirm = onConfirm,
         onCancel = onCancel,
-        message = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.shopping_list_finish_message), color = MaterialTheme.colorScheme.onSurface)
-                if (hasUnpurchasedItems) {
-                    Text(
-                        stringResource(Res.string.shopping_list_finish_unpurchased_items),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        },
+        message = stringResource(Res.string.shopping_list_finish_message),
+        note = if (hasUnpurchasedItems) stringResource(Res.string.shopping_list_finish_unpurchased_items) else null,
     )
 }
 

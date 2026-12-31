@@ -201,7 +201,7 @@ private fun RecipeDeletionConfirmationDialog(onCancel: () -> Unit, onConfirm: ()
         confirmMeaning = ConfirmationMeaning.NEGATIVE,
         onConfirm = onConfirm,
         onCancel = onCancel,
-        message = { Text(stringResource(Res.string.recipe_delete_message)) },
+        message = stringResource(Res.string.recipe_delete_message),
     )
 }
 
