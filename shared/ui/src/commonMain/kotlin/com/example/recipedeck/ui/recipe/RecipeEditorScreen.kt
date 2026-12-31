@@ -362,7 +362,6 @@ internal fun IngredientRow(
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
     onRemove: () -> Unit,
-    amountSuffix: @Composable () -> Unit = {},
     foundItems: ImmutableList<Item> = persistentListOf(),
     onItemSelect: (Item) -> Unit = {},
 ) {
@@ -412,7 +411,6 @@ internal fun IngredientRow(
                 onQuantityChange = onQuantityChange,
                 onFractionSlash = onFractionSlash,
                 onUnitChange = onUnitChange,
-                trailing = amountSuffix,
             )
         }
         HorizontalDivider(Modifier.padding(start = 20.dp))
@@ -429,7 +427,6 @@ internal fun IngredientAmountFields(
     onQuantityChange: (TextFieldValue) -> Unit,
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
-    trailing: @Composable () -> Unit = {},
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -448,7 +445,6 @@ internal fun IngredientAmountFields(
             FramedButton(stringResource(Res.string.recipe_editor_fraction_slash), enabled = isEditable, onClick = onFractionSlash)
         }
         UnitSelector(unit = unit, enabled = isEditable, onUnitChange = onUnitChange)
-        trailing()
     }
 }
 
@@ -504,7 +500,7 @@ private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (Amo
 @Composable
 private fun unitLabel(unit: AmountUnit?): String = unit?.let { unitText(it) } ?: stringResource(Res.string.recipe_editor_unit_none)
 
-private const val MAX_SHOWN_FOUND_ITEMS = 5
+internal const val MAX_SHOWN_FOUND_ITEMS = 5
 private val FRAMED_BUTTON_MIN_HEIGHT = 44.dp
 
 @Preview

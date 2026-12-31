@@ -1,5 +1,6 @@
 package com.example.recipedeck.ui.shopping
 
+import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.recipe.SaveStatus
@@ -233,7 +234,9 @@ sealed interface AddRecipesInBulkEditorLoad {
     data class Loaded(
         val editor: SessionRecipeEditorUiState,
         val multiplier: MultiplierSelectionState,
-    ) : AddRecipesInBulkEditorLoad
+    ) : AddRecipesInBulkEditorLoad {
+        val multipliedRecipeAmounts: ImmutableMap<Long, Amount?> get() = editor.form.recipeAmountsChangedBy(multiplier.multiplierToApply)
+    }
 }
 
 sealed interface AddRecipesInBulkPage {

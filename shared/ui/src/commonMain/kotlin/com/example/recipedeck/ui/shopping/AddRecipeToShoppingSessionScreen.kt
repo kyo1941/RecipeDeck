@@ -2,11 +2,13 @@ package com.example.recipedeck.ui.shopping
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,10 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
@@ -51,11 +58,14 @@ import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
+import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
+import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.IngredientAmountFields
 import com.example.recipedeck.ui.recipe.IngredientRow
+import com.example.recipedeck.ui.recipe.MAX_SHOWN_FOUND_ITEMS
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.ui.resources.Res
@@ -70,6 +80,8 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_discard_title
 import com.example.recipedeck.ui.resources.session_recipe_editor_excluded
 import com.example.recipedeck.ui.resources.session_recipe_editor_extra_ingredients
 import com.example.recipedeck.ui.resources.session_recipe_editor_extra_ingredients_not_multiplied
+import com.example.recipedeck.ui.resources.session_recipe_editor_multiplied_amount
+import com.example.recipedeck.ui.resources.session_recipe_editor_multiplied_amount_spoken
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier
 import com.example.recipedeck.ui.resources.session_recipe_editor_multiplier_choice
 import com.example.recipedeck.ui.resources.session_recipe_editor_recipe_ingredients
@@ -77,7 +89,9 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplie
 import com.example.recipedeck.ui.resources.session_recipe_editor_title
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -150,7 +164,7 @@ private fun AddRecipeToShoppingSessionEditorContent(
     ) { contentModifier ->
         SessionRecipeEditorForm(
             editor = editor,
-            multiplierSelection = MultiplierSelection(editing.multiplier.multiplierToApply, onSelectMultiplier),
+            multiplierSelection = MultiplierSelection(editing.multiplier.multiplierToApply, editing.multipliedRecipeAmounts, onSelectMultiplier),
             actions = actions,
             modifier = contentModifier,
         )
@@ -194,6 +208,7 @@ internal fun SessionRecipeDiscardDialog(actions: SessionRecipeEditorActions) {
 
 internal data class MultiplierSelection(
     val multiplierToApply: Multiplier,
+    val multipliedRecipeAmounts: ImmutableMap<Long, Amount?>,
     val onSelect: (Multiplier) -> Unit,
 )
 
@@ -204,12 +219,33 @@ internal fun SessionRecipeEditorForm(
     actions: SessionRecipeEditorActions,
     modifier: Modifier,
 ) {
-    var focusedQuantityKey by remember { mutableStateOf<String?>(null) }
     var focusedNameKey by remember { mutableStateOf<Long?>(null) }
+
+    SessionRecipeEditorForm(
+        editor = editor,
+        multiplierSelection = multiplierSelection,
+        focusedNameKey = { focusedNameKey },
+        onNameFocusChange = { key, focused ->
+            focusedNameKey = if (focused) key else focusedNameKey.takeUnless { it == key }
+        },
+        actions = actions,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SessionRecipeEditorForm(
+    editor: SessionRecipeEditorUiState,
+    multiplierSelection: MultiplierSelection?,
+    focusedNameKey: () -> Long?,
+    onNameFocusChange: (Long, Boolean) -> Unit,
+    actions: SessionRecipeEditorActions,
+    modifier: Modifier,
+) {
+    var focusedQuantityKey by remember { mutableStateOf<String?>(null) }
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val extraKeysRequiringName = editor.extraIngredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
-    val multiplier = multiplierSelection?.multiplierToApply
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -222,7 +258,7 @@ internal fun SessionRecipeEditorForm(
             Text(
                 editor.form.recipeName.value,
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 20.dp),
             )
         }
         if (multiplierSelection != null) {
@@ -239,7 +275,7 @@ internal fun SessionRecipeEditorForm(
             val quantityKey = "recipe-${row.key}"
             RecipeIngredientRow(
                 row = row,
-                multiplier = multiplier,
+                multiplierSelection = multiplierSelection,
                 isQuantityFocused = focusedQuantityKey == quantityKey,
                 isEditable = isEditable,
                 onQuantityFocusChange = { focused ->
@@ -248,14 +284,19 @@ internal fun SessionRecipeEditorForm(
                 actions = actions,
             )
         }
-        item { SectionTitle(stringResource(Res.string.session_recipe_editor_extra_ingredients)) }
-        if (multiplier != null) {
+        item {
+            SectionTitle(
+                stringResource(Res.string.session_recipe_editor_extra_ingredients),
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+        if (multiplierSelection != null) {
             item {
                 Text(
                     stringResource(Res.string.session_recipe_editor_extra_ingredients_not_multiplied),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
         }
@@ -264,16 +305,14 @@ internal fun SessionRecipeEditorForm(
             IngredientRow(
                 ingredient = row.ingredient,
                 isNameRequired = row.key in extraKeysRequiringName,
-                foundItems = if (focusedNameKey == row.key && shownFoundItems?.query?.ingredientKey == row.key) {
+                foundItems = if (focusedNameKey() == row.key && shownFoundItems?.query?.ingredientKey == row.key) {
                     shownFoundItems.items.take(MAX_SHOWN_FOUND_ITEMS).toImmutableList()
                 } else {
                     persistentListOf()
                 },
                 isQuantityFocused = focusedQuantityKey == quantityKey,
                 isEditable = isEditable,
-                onNameFocusChange = { focused ->
-                    focusedNameKey = if (focused) row.key else focusedNameKey.takeUnless { it == row.key }
-                },
+                onNameFocusChange = { focused -> onNameFocusChange(row.key, focused) },
                 onQuantityFocusChange = { focused ->
                     focusedQuantityKey = if (focused) quantityKey else focusedQuantityKey.takeUnless { it == quantityKey }
                 },
@@ -294,13 +333,13 @@ internal fun SessionRecipeEditorForm(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = modifier.padding(horizontal = 20.dp))
 }
 
 @Composable
 private fun MultiplierSelector(selected: Multiplier, enabled: Boolean, onSelect: (Multiplier) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Text(stringResource(Res.string.session_recipe_editor_multiplier), style = MaterialTheme.typography.titleSmall)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -321,13 +360,15 @@ private fun MultiplierSelector(selected: Multiplier, enabled: Boolean, onSelect:
 @Composable
 private fun RecipeIngredientRow(
     row: RecipeIngredientForm,
-    multiplier: Multiplier?,
+    multiplierSelection: MultiplierSelection?,
     isQuantityFocused: Boolean,
     isEditable: Boolean,
     onQuantityFocusChange: (Boolean) -> Unit,
     actions: SessionRecipeEditorActions,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    val multipliedAmountHeight = with(LocalDensity.current) { MULTIPLIED_AMOUNT_HEIGHT.toDp() }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -353,50 +394,139 @@ private fun RecipeIngredientRow(
             onQuantityChange = { actions.changeRecipeIngredientQuantity(row.key, it) },
             onFractionSlash = { actions.insertRecipeIngredientFractionSlash(row.key) },
             onUnitChange = { actions.changeRecipeIngredientUnit(row.key, it) },
-        ) {
-            if (multiplier != null) Text(stringResource(Res.string.session_recipe_editor_times_multiplier, multiplier.text()))
+        )
+        if (multiplierSelection != null && row.key in multiplierSelection.multipliedRecipeAmounts) {
+            Box(Modifier.heightIn(min = multipliedAmountHeight), contentAlignment = Alignment.CenterStart) {
+                MultipliedAmount(
+                    multiplier = multiplierSelection.multiplierToApply,
+                    multipliedAmount = multiplierSelection.multipliedRecipeAmounts[row.key],
+                    isVisible = !row.isExcluded,
+                )
+            }
         }
     }
 }
 
-private const val MAX_SHOWN_FOUND_ITEMS = 5
-
-private val previewForm: SessionRecipeForm
-    get() {
-        fun notBlank(raw: String) = checkNotNull(NotBlankString.of(raw)) { "空白でない名前を渡している" }
-        val tofu = Item(ItemId("item-tofu"), notBlank("豆腐"))
-        val pork = Item(ItemId("item-pork"), notBlank("豚ひき肉"))
-        val onePiece = Amount(checkNotNull(Quantity.of(1)) { "1 は数量になる" }, QuantityNotation.DECIMAL, AmountUnit.PIECE)
-        val porkGrams = Amount(checkNotNull(Quantity.of(200)) { "200 は数量になる" }, QuantityNotation.DECIMAL, AmountUnit.GRAM)
-        return SessionRecipeForm.of(
-            GetRecipeResult.Found(
-                recipe = Recipe(
-                    id = RecipeId("recipe-1"),
-                    createdAt = Instant.parse("2026-10-04T10:00:00Z"),
-                    name = notBlank("麻婆豆腐"),
-                    status = RecipeStatus.READY,
-                    photoRef = null,
-                    memo = null,
-                    ingredients = persistentListOf(RecipeIngredient(tofu.id, onePiece), RecipeIngredient(pork.id, porkGrams)),
-                ),
-                ingredients = persistentListOf(
-                    RecipeIngredientWithItem(tofu, onePiece),
-                    RecipeIngredientWithItem(pork, porkGrams),
-                ),
-            ),
-        )
+@Composable
+private fun MultipliedAmount(multiplier: Multiplier, multipliedAmount: Amount?, isVisible: Boolean) {
+    val multiplierText = multiplier.text()
+    val multipliedAmountText = multipliedAmount?.let { amountText(it) }
+    val spokenText = if (multipliedAmountText != null) {
+        stringResource(Res.string.session_recipe_editor_multiplied_amount_spoken, multiplierText, multipliedAmountText)
+    } else {
+        stringResource(Res.string.session_recipe_editor_multiplier_choice, multiplierText)
     }
+
+    Row(
+        // 見せないときに部品ごと外すと、折り返した分の高さが消えて下の行が動くので、置いたまま透明にする。
+        modifier = Modifier
+            .alpha(if (isVisible) 1f else 0f)
+            .clearAndSetSemantics { if (isVisible) contentDescription = spokenText },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            stringResource(Res.string.session_recipe_editor_times_multiplier, multiplierText),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (multipliedAmountText != null) {
+            Text(
+                stringResource(Res.string.session_recipe_editor_multiplied_amount, multipliedAmountText),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+    }
+}
+
+private val MULTIPLIED_AMOUNT_HEIGHT = 32.sp
+
+private val previewForm: SessionRecipeForm get() = previewFormOf(porkName = "豚ひき肉")
+
+private fun previewFormOf(porkName: String): SessionRecipeForm {
+    fun notBlank(raw: String) = checkNotNull(NotBlankString.of(raw)) { "空白でない名前を渡している" }
+    val tofu = Item(ItemId("item-tofu"), notBlank("豆腐"))
+    val pork = Item(ItemId("item-pork"), notBlank(porkName))
+    val onePiece = Amount(checkNotNull(Quantity.of(1)) { "1 は数量になる" }, QuantityNotation.DECIMAL, AmountUnit.PIECE)
+    val porkGrams = Amount(checkNotNull(Quantity.of(200)) { "200 は数量になる" }, QuantityNotation.DECIMAL, AmountUnit.GRAM)
+    return SessionRecipeForm.of(
+        GetRecipeResult.Found(
+            recipe = Recipe(
+                id = RecipeId("recipe-1"),
+                createdAt = Instant.parse("2026-10-04T10:00:00Z"),
+                name = notBlank("麻婆豆腐"),
+                status = RecipeStatus.READY,
+                photoRef = null,
+                memo = null,
+                ingredients = persistentListOf(RecipeIngredient(tofu.id, onePiece), RecipeIngredient(pork.id, porkGrams)),
+            ),
+            ingredients = persistentListOf(
+                RecipeIngredientWithItem(tofu, onePiece),
+                RecipeIngredientWithItem(pork, porkGrams),
+            ),
+        ),
+    )
+}
 
 @Preview
 @Composable
 private fun AddRecipeToShoppingSessionScreenEditingPreview() {
-    val twice = checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }
     val editor = SessionRecipeEditorUiState.startingWith(previewForm)
-        .withFormChanged { it.withRecipeIngredientChanged(0) { row -> row.withExcluded(true) }.withExtraIngredientAdded() }
+    val editing = AddRecipeToShoppingSessionUiState.Editing(editor, MultiplierSelectionState.startingWith())
+    ScreenPreview {
+        AddRecipeToShoppingSessionScreen(editing, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
+    }
+}
+
+@Preview
+@Composable
+private fun AddRecipeToShoppingSessionScreenMultipliedPreview() {
+    val twice = checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }
+    val editor = SessionRecipeEditorUiState.startingWith(previewForm).withFormChanged {
+        it.withRecipeIngredientChanged(0) { row -> row.withExcluded(true) }
+            .withExtraIngredientAdded()
+            .withExtraIngredientChanged(0) { extra -> extra.withName("長ねぎ").withQuantity(TextFieldValue("1")).withUnit(AmountUnit.PIECE) }
+    }
     val editing = AddRecipeToShoppingSessionUiState.Editing(editor, MultiplierSelectionState.startingWith())
         .withMultiplierSelected(twice)
     ScreenPreview {
         AddRecipeToShoppingSessionScreen(editing, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
+    }
+}
+
+@Preview
+@Composable
+private fun AddRecipeToShoppingSessionScreenRoundedAndUnspecifiedPreview() {
+    val quarter = checkNotNull(Multiplier.of(1, 4)) { "1/4 は倍率になる" }
+    val form = previewFormOf(porkName = "国産豚ひき肉（赤身多め・ジャンボパックを小分けにして冷凍したもの）")
+        .withRecipeIngredientChanged(0) { it.withQuantity(TextFieldValue("")) }
+        .withRecipeIngredientChanged(1) { it.withQuantity(TextFieldValue("0.125")) }
+    val editing = AddRecipeToShoppingSessionUiState.Editing(SessionRecipeEditorUiState.startingWith(form), MultiplierSelectionState.startingWith())
+        .withMultiplierSelected(quarter)
+    ScreenPreview {
+        AddRecipeToShoppingSessionScreen(editing, PreviewSessionRecipeEditorActions, onSelectMultiplier = {}, onRetry = {})
+    }
+}
+
+@Preview
+@Composable
+private fun SessionRecipeEditorFormItemCandidatesPreview() {
+    val typing = SessionRecipeEditorUiState.startingWith(previewForm)
+        .withFormChanged { it.withExtraIngredientAdded() }
+        .withExtraIngredientNameChanged(key = 0, name = "豚")
+    val query = checkNotNull(typing.itemQuery) { "材料の名前を打ったら、候補を探すはず" }
+    val items = listOf("豚こま肉", "豚バラ肉", "豚ひき肉").mapIndexedNotNull { index, name ->
+        NotBlankString.of(name)?.let { Item(ItemId("item-$index"), it) }
+    }
+    ScreenPreview {
+        SessionRecipeEditorForm(
+            editor = typing.copy(foundItems = FoundItems(query, items.toImmutableList())),
+            multiplierSelection = MultiplierSelection(MultiplierChoices.DEFAULT, multipliedRecipeAmounts = persistentMapOf(), onSelect = {}),
+            focusedNameKey = { query.ingredientKey },
+            onNameFocusChange = { _, _ -> },
+            actions = PreviewSessionRecipeEditorActions,
+            modifier = Modifier,
+        )
     }
 }
 

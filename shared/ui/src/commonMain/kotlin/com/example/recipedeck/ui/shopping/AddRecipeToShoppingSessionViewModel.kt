@@ -4,6 +4,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
@@ -15,6 +16,7 @@ import com.example.recipedeck.usecase.recipe.GetRecipeUseCase
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionResult
 import com.example.recipedeck.usecase.shopping.AddRecipesToShoppingSessionUseCase
 import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -212,6 +214,8 @@ sealed interface AddRecipeToShoppingSessionUiState {
         val editor: SessionRecipeEditorUiState,
         val multiplier: MultiplierSelectionState,
     ) : AddRecipeToShoppingSessionUiState {
+        val multipliedRecipeAmounts: ImmutableMap<Long, Amount?> get() = editor.form.recipeAmountsChangedBy(multiplier.multiplierToApply)
+
         fun withMultiplierSelected(multiplier: Multiplier): Editing =
             if (editor.saveStatus == SaveStatus.Saving) this else copy(multiplier = this.multiplier.withSelected(multiplier))
 
