@@ -83,7 +83,8 @@ function readSent({ options, command, writtenFiles, isRelevant = () => true }) {
 }
 
 function readApiRequest(command, writtenFiles) {
-  const { options, positionals: [endpoint = ''] } = readOptions(command.args.slice(1), command.areFixed.slice(1), 'api');
+  const { options, positionals: [target = ''] } = readOptions(command.args.slice(1), command.areFixed.slice(1), 'api');
+  const [endpoint] = target.split('?', 1);
   if (/(?:^|\/)graphql$/.test(endpoint)) {
     const sent = readSent({ options, command, writtenFiles, isRelevant: (field) => field === 'query' });
     return { kind: 'graphql', endpoint, sent, isChange: /\bmutation\b/.test(sent.text) };

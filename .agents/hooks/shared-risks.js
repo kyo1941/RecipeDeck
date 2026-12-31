@@ -28,6 +28,7 @@ const GUARDED_ENDPOINTS = [
   { endpoint: /\/(?:secrets|variables)(?:\/|$)/, work: 'GitHub の秘密と変数の変更' },
   { endpoint: /\/(?:environments\/|rulesets\b|branches\/(?:[^/]+\/){1,5}protection\b)/, work: 'Environment・ruleset・ブランチ保護の変更' },
 ];
+const REPOSITORY_CONTENT = /^(?:https:\/\/api\.github\.com)?\/?repos\/[^/]+\/[^/]+\/(?:contents|git)\//;
 const HUMAN_REASON = '人が GitHub の画面で行う';
 const SECRET_REASON = '署名の秘密が入ったファイルは読まない';
 
@@ -61,7 +62,7 @@ function findHumanWork({ program, args: [group, action], request }) {
   if (request.kind === 'graphql') {
     return /\b(?:approve|reject)Deployments\b/.test(request.sent.text) ? `デプロイの承認と却下は、${HUMAN_REASON}` : undefined;
   }
-  const guarded = request.kind === 'rest' && !/\/(?:contents|git)\//.test(request.endpoint)
+  const guarded = request.kind === 'rest' && !REPOSITORY_CONTENT.test(request.endpoint)
     ? GUARDED_ENDPOINTS.find(({ endpoint }) => endpoint.test(request.endpoint))
     : undefined;
   return guarded && `${guarded.work}は、${HUMAN_REASON}`;

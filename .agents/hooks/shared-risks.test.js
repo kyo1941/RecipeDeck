@@ -84,6 +84,11 @@ describe('拒む操作', () => {
     'gh secret --env release set KEY --body x',
     'gh variable -R o/r set NAME --body y',
     'gh variable -Ro/r delete NAME',
+    'gh api -X PUT repos/o/r/branches/fix/git/x/protection --input body.json',
+    'gh api -X DELETE repos/a/b/environments/git/secrets/KEY',
+    'gh api -X PUT repos/a/git/environments/contents/secrets/KEY --input body.json',
+    'gh api "repos/a/b/actions/variables?x=1" -f name=X -f value=y',
+    'gh api -X PUT "repos/a/b/environments/release?x=/contents/" --input body.json',
     "bash -euo pipefail <<'EOF'\ngh secret delete KEY\nEOF",
   ]) {
     it(command, () => assert.notEqual(findReason(command), undefined));
@@ -117,6 +122,10 @@ describe('通す操作', () => {
     'gh secret -R o/r list',
     'gh variable --repo o/r get NAME',
     'gh ruleset -R o/r view 1',
+    'gh api -X PUT /repos/a/b/contents/environments/a.md --input body.json',
+    'gh api -X PUT repos/{owner}/{repo}/contents/environments/a.md --input body.json',
+    'gh api -X DELETE repos/a/b/git/refs/heads/environments/a',
+    'gh api "repos/a/b/actions/variables?per_page=100"',
     'gh pr ready 1',
     'gh pr comment 1 --body "@codex review"',
     'gh pr edit 1 --add-label "blocked by human"',
