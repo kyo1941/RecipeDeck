@@ -2,6 +2,7 @@
 
 const os = require('node:os');
 
+const { readPush } = require('./git-push.js');
 const { resolvePath } = require('./shell-commands.js');
 
 const HOME = [/~\w*|\$HOME|\$\{HOME\}|(?<=["'])/.source, os.homedir().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')].join('|');
@@ -22,8 +23,12 @@ const READING_ACTIONS = {
   variable: new Set(['list', 'ls', 'get']),
   ruleset: new Set(['list', 'ls', 'view', 'check']),
   rs: new Set(['list', 'ls', 'view', 'check']),
+  release: new Set(['list', 'ls', 'view', 'download', 'verify', 'verify-asset']),
 };
+// 名前だけではタグかブランチか分からないので、refs/tags/ を付けないものは、版の番号の形だけをタグと見る
+const RELEASE_TAG = /^(?:(?:refs\/)?tags\/[v$*]|v(?:\d+(?:\.\d|$)|\$))/;
 const GUARDED_ENDPOINTS = [
+  { endpoint: /\/releases(?!\/generate-notes$)(?:\/|$)/, work: 'リリースの変更' },
   { endpoint: /\/(?:pending_deployments|deployment_protection_rule)\b/, work: 'デプロイの承認と却下' },
   { endpoint: /\/(?:secrets|variables)(?:\/|$)/, work: 'GitHub の秘密と変数の変更' },
   { endpoint: /\/(?:environments\/|rulesets\b|branches\/(?:[^/]+\/){1,5}protection\b)/, work: 'Environment・ruleset・ブランチ保護の変更' },
@@ -52,9 +57,24 @@ function readsSecret({ program, args, redirects, directory }) {
   return files.some((file) => isSecretFile(file, directory));
 }
 
-function findHumanWork({ program, args: [group, action], request }) {
+function changesReleaseTag(push, request) {
+  if (push) {
+    return push.sendsAllTags || push.destinations.some((destination) => RELEASE_TAG.test(destination));
+  }
+  if (request?.kind !== 'rest' || !request.isChange) {
+    return false;
+  }
+  const [, ref = ''] = request.endpoint.split('/git/');
+  return RELEASE_TAG.test(ref) || (ref === 'refs' && /\brefs\/tags\/[v$]/.test(request.sent.text));
+}
+
+function findHumanWork(command) {
+  const { program, args: [group, action], request } = command;
   if (program === 'gh' && READING_ACTIONS[group] && /^\w/.test(action ?? '') && !READING_ACTIONS[group].has(action)) {
     return `gh ${group} での変更は、${HUMAN_REASON}`;
+  }
+  if (changesReleaseTag(readPush(command), request)) {
+    return `配布した版のタグの変更は、${HUMAN_REASON}`;
   }
   if (!request?.isChange) {
     return undefined;
