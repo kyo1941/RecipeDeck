@@ -15,7 +15,8 @@
       "Bash(pkill:*)",
       "Bash(killall:*)",
       "Bash(*gradle* *--stop*)",
-      "Bash(*gradlew *properties*)"
+      "Bash(*gradlew *properties*)",
+      "Bash(gradle *properties*)"
     ]
   }
 }
