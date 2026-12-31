@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val releaseKeystore = providers.gradleProperty("recipedeck.release.keystore")
 val trialId = providers.gradleProperty("recipedeck.trial.id")
 
 android {
@@ -21,17 +20,6 @@ android {
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
-    signingConfigs {
-        if (releaseKeystore.isPresent) {
-            create("release") {
-                storeFile = file(releaseKeystore.get())
-                storePassword = providers.gradleProperty("recipedeck.release.keystorePassword").get()
-                keyAlias = providers.gradleProperty("recipedeck.release.keyAlias").get()
-                keyPassword = providers.gradleProperty("recipedeck.release.keyPassword").get()
-            }
-        }
-    }
-
     buildTypes {
         debug {
             if (trialId.isPresent) {
@@ -40,7 +28,6 @@ android {
             }
         }
         release {
-            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = true
             }
