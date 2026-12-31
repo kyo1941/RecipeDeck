@@ -1,7 +1,5 @@
 package com.example.recipedeck.ui.shopping
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -24,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +64,6 @@ import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.IngredientAmountFields
 import com.example.recipedeck.ui.recipe.IngredientRow
-import com.example.recipedeck.ui.recipe.ListWithFoundItemsBand
 import com.example.recipedeck.ui.recipe.MAX_SHOWN_FOUND_ITEMS
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
@@ -232,7 +229,6 @@ internal fun SessionRecipeEditorForm(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SessionRecipeEditorForm(
     editor: SessionRecipeEditorUiState,
@@ -243,21 +239,12 @@ private fun SessionRecipeEditorForm(
     modifier: Modifier,
 ) {
     var focusedQuantityKey by remember { mutableStateOf<String?>(null) }
-    val fieldBringIntoViewSpec = LocalBringIntoViewSpec.current
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val extraKeysRequiringName = editor.extraIngredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
-    val foundItems = if (shownFoundItems != null && shownFoundItems.query.ingredientKey == focusedNameKey()) {
-        shownFoundItems.items.take(MAX_SHOWN_FOUND_ITEMS).toImmutableList()
-    } else {
-        persistentListOf()
-    }
 
-    ListWithFoundItemsBand(
-        foundItems = foundItems,
-        isIngredientNameFocused = { focusedNameKey() != null },
-        onItemSelect = { item -> focusedNameKey()?.let { actions.selectExtraItem(it, item) } },
-        modifier = modifier,
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (editor.saveStatus == SaveStatus.Failed) {
@@ -306,24 +293,27 @@ private fun SessionRecipeEditorForm(
         }
         items(editor.form.extraIngredients.rows, key = { "extra-${it.key}" }) { row ->
             val quantityKey = "extra-${row.key}"
-            // 一覧に効かせた帯の分の余白が、材料名の欄の中の横の送りにまで効かないようにする。
-            CompositionLocalProvider(LocalBringIntoViewSpec provides fieldBringIntoViewSpec) {
-                IngredientRow(
-                    ingredient = row.ingredient,
-                    isNameRequired = row.key in extraKeysRequiringName,
-                    isQuantityFocused = focusedQuantityKey == quantityKey,
-                    isEditable = isEditable,
-                    onNameFocusChange = { focused -> onNameFocusChange(row.key, focused) },
-                    onQuantityFocusChange = { focused ->
-                        focusedQuantityKey = if (focused) quantityKey else focusedQuantityKey.takeUnless { it == quantityKey }
-                    },
-                    onNameChange = { actions.changeExtraIngredientName(row.key, it) },
-                    onQuantityChange = { actions.changeExtraIngredientQuantity(row.key, it) },
-                    onFractionSlash = { actions.insertExtraIngredientFractionSlash(row.key) },
-                    onUnitChange = { actions.changeExtraIngredientUnit(row.key, it) },
-                    onRemove = { actions.removeExtraIngredient(row.key) },
-                )
-            }
+            IngredientRow(
+                ingredient = row.ingredient,
+                isNameRequired = row.key in extraKeysRequiringName,
+                foundItems = if (focusedNameKey() == row.key && shownFoundItems?.query?.ingredientKey == row.key) {
+                    shownFoundItems.items.take(MAX_SHOWN_FOUND_ITEMS).toImmutableList()
+                } else {
+                    persistentListOf()
+                },
+                isQuantityFocused = focusedQuantityKey == quantityKey,
+                isEditable = isEditable,
+                onNameFocusChange = { focused -> onNameFocusChange(row.key, focused) },
+                onQuantityFocusChange = { focused ->
+                    focusedQuantityKey = if (focused) quantityKey else focusedQuantityKey.takeUnless { it == quantityKey }
+                },
+                onNameChange = { actions.changeExtraIngredientName(row.key, it) },
+                onItemSelect = { actions.selectExtraItem(row.key, it) },
+                onQuantityChange = { actions.changeExtraIngredientQuantity(row.key, it) },
+                onFractionSlash = { actions.insertExtraIngredientFractionSlash(row.key) },
+                onUnitChange = { actions.changeExtraIngredientUnit(row.key, it) },
+                onRemove = { actions.removeExtraIngredient(row.key) },
+            )
         }
         item {
             TextButton(onClick = actions::addExtraIngredient, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp)) {
