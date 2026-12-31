@@ -78,33 +78,32 @@ private fun ChoiceButton(label: String, meaning: ConfirmationMeaning, onClick: (
 @Preview(widthDp = 360, heightDp = 400)
 @Composable
 private fun ConfirmationDialogNeutralConfirmationPreview() {
-    LongItemNamePreview(ConfirmationMeaning.NEUTRAL)
+    ItemMergeConfirmationPreview(ConfirmationMeaning.NEUTRAL)
 }
 
 @Preview(widthDp = 360, heightDp = 640, fontScale = 2f)
 @Composable
 private fun ConfirmationDialogLargeTextPreview() {
-    LongItemNamePreview(ConfirmationMeaning.NEGATIVE)
+    ItemMergeConfirmationPreview(ConfirmationMeaning.NEGATIVE)
 }
 
 @Preview(widthDp = 640, heightDp = 320, fontScale = 2f)
 @Composable
 private fun ConfirmationDialogShortScreenPreview() {
-    LongItemNamePreview(ConfirmationMeaning.NEGATIVE)
+    ItemMergeConfirmationPreview(ConfirmationMeaning.NEGATIVE)
 }
 
 @Composable
-private fun LongItemNamePreview(confirmMeaning: ConfirmationMeaning) {
-    val itemName = "北海道産の有機栽培じゃがいも（きたあかり・皮つきのまま使う小さめのもの）"
+private fun ItemMergeConfirmationPreview(confirmMeaning: ConfirmationMeaning) {
     ScreenPreview {
         ConfirmationDialog(
-            title = stringResource(Res.string.item_merge_title, itemName),
+            title = stringResource(Res.string.item_merge_title),
             confirmLabel = stringResource(Res.string.item_merge),
             cancelLabel = stringResource(Res.string.item_merge_cancel),
             confirmMeaning = confirmMeaning,
             onConfirm = {},
             onCancel = {},
-            message = { Text(stringResource(Res.string.item_merge_description, itemName)) },
+            message = { Text(stringResource(Res.string.item_merge_description)) },
         )
     }
 }

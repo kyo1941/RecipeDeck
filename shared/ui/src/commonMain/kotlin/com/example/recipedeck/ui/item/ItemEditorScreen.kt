@@ -119,7 +119,7 @@ fun RenameItemScreen(
         is RenameItemUiState.Editing -> RenameItemContent(title, uiState.editor, actions, modifier)
         is RenameItemUiState.ConfirmingMerge -> {
             RenameItemContent(title, uiState.editor, actions, modifier)
-            MergeConfirmation(uiState.itemToKeep, onMerge = onMerge, onCancel = onMergeCancel)
+            MergeConfirmation(onMerge = onMerge, onCancel = onMergeCancel)
         }
     }
 }
@@ -139,15 +139,15 @@ private fun RenameItemContent(title: String, editor: ItemEditorUiState, actions:
 }
 
 @Composable
-private fun MergeConfirmation(itemToKeep: Item, onMerge: () -> Unit, onCancel: () -> Unit) {
+private fun MergeConfirmation(onMerge: () -> Unit, onCancel: () -> Unit) {
     ConfirmationDialog(
-        title = stringResource(Res.string.item_merge_title, itemToKeep.displayName.value),
+        title = stringResource(Res.string.item_merge_title),
         confirmLabel = stringResource(Res.string.item_merge),
         cancelLabel = stringResource(Res.string.item_merge_cancel),
         confirmMeaning = ConfirmationMeaning.NEGATIVE,
         onConfirm = onMerge,
         onCancel = onCancel,
-        message = { Text(stringResource(Res.string.item_merge_description, itemToKeep.displayName.value)) },
+        message = { Text(stringResource(Res.string.item_merge_description)) },
     )
 }
 
