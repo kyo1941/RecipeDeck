@@ -20,9 +20,12 @@ function isSecretFile(file, directory = '/') {
   return SECRET_FILE.test(file) || SECRET_FILE.test(resolvePath(file, directory));
 }
 
-function readsSecret({ program, args, directory }) {
+function readsSecret({ program, args, redirects, directory }) {
   const pattern = SEARCHERS.has(program) ? args.findIndex((arg) => !arg.startsWith('-')) : -1;
-  return READERS.has(program) && args.some((arg, index) => index !== pattern && isSecretFile(arg, directory));
+  const files = READERS.has(program)
+    ? [...args.filter((_, index) => index !== pattern), ...redirects.map(({ target }) => target)]
+    : redirects.filter(({ operator }) => ['<', '<>'].includes(operator)).map(({ target }) => target);
+  return files.some((file) => isSecretFile(file, directory));
 }
 
 function findSharedRisk(command) {

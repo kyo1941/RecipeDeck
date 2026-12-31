@@ -40,6 +40,9 @@ describe('拒む操作', () => {
     `python3 -c 'print(open("${os.homedir()}/.gradle/gradle.properties").read())'`,
     "python3 -c 'print(open(os.path.expanduser(\"~/.gradle/gradle.properties\")).read())'",
     "python3 -c 'print(open(os.environ[\"HOME\"] + \"/.gradle/gradle.properties\").read())'",
+    '2>/dev/null cat ~/.gradle/gradle.properties',
+    '< ~/.gradle/gradle.properties cat',
+    'echo "$(< ~/.gradle/gradle.properties)"',
     '../RecipeDeck/gradlew clean --stop',
     'pkill -f gradle',
     'adb -s emulator-5554 kill-server',
@@ -52,6 +55,7 @@ describe('通す操作', () => {
   for (const command of [
     'cat gradle.properties',
     'ls ~/.gradle',
+    'ls 2>/dev/null',
     'cat ~/.gradle/init.gradle',
     'grep -rn foo .gradle',
     'cat ./.gradle/gradle.properties',

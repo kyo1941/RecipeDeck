@@ -10,9 +10,9 @@ const SHELLS = new Set(['bash', 'sh', 'zsh']);
 const OPTIONS_WITH_VALUE = { git: new Set(['-C', '-c']), gh: new Set(['-R', '--repo']) };
 
 function keepExecutedHeredocs(script) {
-  const heredoc = /([^\n]*)<<-?\s*(['"]?)(\w+)\2([^\n]*)\n([^]*?\n)??[ \t]*\3(?=\n|$)/g;
+  const heredoc = /^([^\n]*)(?<!<)<<-?\s*(['"]?)(\w+)\2([^\n]*)\n([^]*?\n)??[ \t]*\3(?![^\n])/gm;
   return script.replace(heredoc, (_, before, quote, name, after, body = '') => {
-    const isScript = /(?:^|[\s;&|(/])(?:bash|sh|zsh)(?:\s+-s)?\s*$/.test(before) || /\|\s*(?:bash|sh|zsh)\b/.test(after);
+    const isScript = /(?:^|[\s;&|(/])(?:bash|sh|zsh)(?:\s+-s)?(?:\s*\d*[<>]+&?\s*[^\s<>]+)*\s*$/.test(before) || /\|\s*(?:bash|sh|zsh)\b/.test(after);
     const executed = isScript
       ? [body]
       : quote ? [] : [...body.matchAll(/(?<!\\)(?:\$\(([^)]*)\)|`([^`]*)`)/g)].map(([, dollar, backtick]) => dollar ?? backtick);
@@ -22,19 +22,27 @@ function keepExecutedHeredocs(script) {
 
 // 引用符の中の文章（コミットの本文など）に出てくるコマンドの名前を、実行するものと取り違えないように、語に分けてから見る
 function splitCommands(script) {
-  const commands = [[]];
-  const token = /'([^']*)'|"((?:\\[^]|[^"\\])*)"|\\\n|\\([^])|([;&|\n()`]|\$\()|([ \t<>]+)|(#[^\n]*)|([^\s;&|()`'"\\#$<>]+|[$#])/g;
+  const commands = [{ words: [], redirects: [] }];
+  const token = /'([^']*)'|"((?:\\[^]|[^"\\])*)"|\\\n|\\([^])|\d*(&>>?|<<<|<<-?|[<>]&|<>|>>|>\||[<>])|([;&|\n()`]|\$\()|([ \t]+)|(#[^\n]*)|([^\s;&|()`'"\\#$<>]+|[$#])/g;
   let word = null;
+  let redirect = null;
   const finishWord = () => {
-    if (word !== null) {
-      commands.at(-1).push(word);
+    if (word !== null && redirect !== null) {
+      commands.at(-1).redirects.push({ operator: redirect, target: word });
+      redirect = null;
+    } else if (word !== null) {
+      commands.at(-1).words.push(word);
     }
     word = null;
   };
-  for (const [, single, double, escaped, separator, space, comment, plain] of keepExecutedHeredocs(script).matchAll(token)) {
-    if (separator !== undefined) {
+  for (const [, single, double, escaped, operator, separator, space, comment, plain] of keepExecutedHeredocs(script).matchAll(token)) {
+    if (operator !== undefined) {
       finishWord();
-      commands.push([]);
+      redirect = operator;
+    } else if (separator !== undefined) {
+      finishWord();
+      redirect = null;
+      commands.push({ words: [], redirects: [] });
     } else if (space !== undefined) {
       finishWord();
     } else if (comment !== undefined && word !== null) {
@@ -52,7 +60,7 @@ function splitCommands(script) {
     }
   }
   finishWord();
-  return commands.filter((words) => words.length > 0);
+  return commands.filter(({ words, redirects }) => words.length > 0 || redirects.length > 0);
 }
 
 function normalize(words) {
@@ -77,17 +85,28 @@ function resolvePath(file, directory) {
   return path.resolve(directory, file.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, os.homedir()));
 }
 
+function findInnerScripts({ program, args, redirects }) {
+  if (program === 'eval') {
+    return [args.join(' ')];
+  }
+  if (!SHELLS.has(program)) {
+    return [];
+  }
+  const argument = args[args.findIndex((arg) => /^-[a-z]*c$/.test(arg)) + 1] ?? '';
+  return [argument, ...redirects.filter(({ operator }) => operator === '<<<').map(({ target }) => target)];
+}
+
 function parseCommands(script, startDirectory) {
   let directory = startDirectory;
-  return splitCommands(script).flatMap((words) => {
+  return splitCommands(script).flatMap(({ words, redirects }) => {
     const [program, ...args] = normalize(words);
     if (program === 'cd') {
       directory = resolvePath(args[0] ?? '~', directory);
     }
-    const inner = SHELLS.has(program) ? args[args.findIndex((arg) => /^-[a-z]*c$/.test(arg)) + 1] : args.join(' ');
-    return (SHELLS.has(program) || program === 'eval') && inner && inner !== script
-      ? parseCommands(inner, directory)
-      : [{ program, args, directory }];
+    const command = { program, args, redirects, directory };
+    return [command, ...findInnerScripts(command)
+      .filter((inner) => inner !== script)
+      .flatMap((inner) => parseCommands(inner, directory))];
   });
 }
 
