@@ -3,7 +3,8 @@
 仕様は [docs/spec.md](docs/spec.md)、設計は [docs/architecture.md](docs/architecture.md) が正本です。
 作業の前に、関係する箇所を読んでください。
 コードを書くときとレビューするときは、[docs/coding-conventions.md](docs/coding-conventions.md) の規約を守ってください。
-PR を作るときと進めるときは、[docs/pull-requests.md](docs/pull-requests.md) に沿って、PR の大きさと分け方、レビューの受け方、マージしてよいかを決めてください。
+PR を作るときは、[docs/pull-requests.md](docs/pull-requests.md) の目安に沿って、PR の大きさと分け方を決めてください。
+PR を出してからマージするまでは、[advance-pr](.agents/skills/advance-pr/SKILL.md) のスキルに沿って進めてください。人から方針の OK をもらっても、マージしてよいという意味ではありません。
 新しい版を配布するときは、[docs/release.md](docs/release.md) の手順に沿ってください。
 
 - 未確定事項を「一般的にはこうだから」という理由で埋めない。実際の UseCase と最小の選択肢を示して相談する
