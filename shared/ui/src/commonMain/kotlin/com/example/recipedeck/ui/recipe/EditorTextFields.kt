@@ -102,7 +102,6 @@ internal fun MemoField(
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         onTextLayout = { textLayout = it },
         modifier = modifier
-            // 既定では欄の全体が見える位置を保つ対象になり、画面より長いメモでは、キーボードが出たときに打つ行が隠れたままになる。
             .focusProperties { cursorLine?.let { focusRect = it } }
             .bringIntoViewRequester(bringIntoViewRequester)
             .onFocusChanged { isFocused = it.isFocused },
