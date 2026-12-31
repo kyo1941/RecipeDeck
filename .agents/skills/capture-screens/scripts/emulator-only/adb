@@ -1,0 +1,36 @@
+#!/bin/bash
+# usage: export ANDROID_SERIAL=emulator-5554 PATH="<このディレクトリの絶対パス>:$PATH"
+set -euo pipefail
+
+deny() { echo "adb-guard: $*" >&2; exit 90; }
+
+args=("$@")
+# adb は環境変数でもサーバーの向き先を変えられ、同じ名前のエミュレータを別のマシンで操作しうる
+real=(env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS -u ANDROID_ADB_SERVER_PORT
+  "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb")
+
+case ${1:-} in
+  devices|version) exec "${real[@]}" "$@" ;;
+esac
+
+[[ ${ANDROID_SERIAL:-} =~ ^emulator-[0-9]+$ ]] \
+  || deny "ANDROID_SERIAL に、使うエミュレータ（emulator-5554 など）を入れる。今の値: ${ANDROID_SERIAL:-なし}"
+
+if [ "${1:-}" = -s ]; then
+  [ "${2:-}" = "$ANDROID_SERIAL" ] || deny "$ANDROID_SERIAL 以外は操作できない: ${2:-}"
+  shift 2
+  args=("$@")
+fi
+
+# wait-for-device の後ろには別のコマンドを続けられるので、続きも同じように確かめる
+while [[ ${1:-} == wait-for-* ]]; do
+  shift
+  [ $# -gt 0 ] || exec "${real[@]}" -s "$ANDROID_SERIAL" "${args[@]}"
+done
+
+case ${1:-} in
+  emu) [ "${2:-}" != kill ] || deny "emu kill は使えない。android emulator stop で止める" ;;
+  shell|exec-out|exec-in|install|uninstall|push|pull|logcat|get-state) ;;
+  *) deny "使えない操作: ${1:-（なし）}" ;;
+esac
+exec "${real[@]}" -s "$ANDROID_SERIAL" "${args[@]}"

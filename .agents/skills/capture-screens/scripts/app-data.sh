@@ -40,7 +40,8 @@ android() {
       fi
       adb exec-out run-as $P tar cf - "${present[@]}" > "$DIR/android-backup.tar"
       for d in "${present[@]}"; do
-        tar tf "$DIR/android-backup.tar" 2>/dev/null | grep -q "^$d/" || die "控えに $d が入っていない"
+        # grep -q は見つけた時点で読むのをやめ、書いている途中の tar が失敗扱いになるので使わない
+        tar tf "$DIR/android-backup.tar" 2>/dev/null | grep "^$d/" >/dev/null || die "控えに $d が入っていない"
       done ;;
     restore)
       need_dir; [ -e "$DIR/android-backup.tar" ] || die "$DIR/android-backup.tar がない"
