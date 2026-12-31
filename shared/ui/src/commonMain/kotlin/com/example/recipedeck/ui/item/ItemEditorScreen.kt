@@ -262,6 +262,14 @@ private fun CreateItemScreenDisplayNameRequiredPreview() {
 
 @Preview
 @Composable
+private fun CreateItemScreenConfirmingDiscardPreview() {
+    val editor = ItemEditorUiState.startingWith("").withDisplayNameChanged("玉ねぎ")
+    val confirming = checkNotNull((editor.closeRequested() as? ItemEditorStatus.InProgress)?.editor) { "変更があるときは、閉じる前に確認するはず" }
+    ScreenPreview { CreateItemScreen(CreateItemUiState.Editing(confirming), PreviewItemEditorActions) }
+}
+
+@Preview
+@Composable
 private fun RenameItemScreenEditingPreview() {
     RenameItemScreenPreview(RenameItemUiState.Editing(previewEditor))
 }
