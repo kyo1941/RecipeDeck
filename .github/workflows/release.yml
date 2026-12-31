@@ -1,0 +1,156 @@
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build the unsigned APK
+    if: |
+      github.event.pull_request.merged &&
+      contains(github.event.pull_request.labels.*.name, 'release')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          # 配布した版のタグと比べるため、タグと、その時点のファイルも取る。
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check the version
+        id: version
+        run: |
+          node .github/scripts/release-version.js check-version
+          echo "name=$(node .github/scripts/release-version.js name)" >> "$GITHUB_OUTPUT"
+      # 配布する APK に、ほかの実行が残したファイルを混ぜないため、キャッシュを使う setup-gradle は使わない。
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Build
+        env:
+          GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=7
+        run: ./gradlew :androidApp:assembleRelease
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-apk
+          path: androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mapping
+          path: androidApp/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+
+  # 鍵を渡すジョブなので、リポジトリのコードを取り出さず、runner にあるコマンドだけで済ませる。
+  sign:
+    name: Sign the APK
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned-apk
+      - name: Find apksigner
+        run: |
+          version="$(ls "$ANDROID_HOME/build-tools" | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -V | tail -n 1)"
+          test -x "$ANDROID_HOME/build-tools/$version/apksigner"
+          echo "$ANDROID_HOME/build-tools/$version" >> "$GITHUB_PATH"
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "::error title=署名の鍵がありません::Environment の release に、RELEASE_KEYSTORE_BASE64 と RELEASE_KEYSTORE_PASSWORD があるかを確かめてください。フォークからの PR には、登録してあっても渡りません。"
+            exit 1
+          fi
+          umask 077
+          keystore="$RUNNER_TEMP/release-keystore"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          unset KEYSTORE_BASE64
+          apksigner sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false \
+            --out signed.apk androidApp-release-unsigned.apk
+      # 違う鍵で配ると、上書きで更新できず、入れ直しで端末のデータが消えるため、配布した版の証明書と比べる。
+      - name: Check that the certificate is the one of the released versions
+        env:
+          RELEASED_CERTIFICATE: 3ae94c18bbe3050d79240df036c8bb6a8b3c2a47dad40a661afb5f2bff46769e
+        run: |
+          certificates="$(apksigner verify --print-certs signed.apk)"
+          echo "$certificates"
+          actual="$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$certificates" | sort -u)"
+          if [[ "$actual" != "$RELEASED_CERTIFICATE" ]]; then
+            echo "::error title=配布した版と違う鍵で署名しています::この APK を配ると、前の版に上書きで入れられません。Environment の release に登録した鍵を確かめてください。"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-apk
+          path: signed.apk
+          if-no-files-found: error
+
+  draft-release:
+    name: Create the draft release
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # 承認を待つ間に、ほかの版が公開されたり、下書きが作られたりするため、もう一度確かめる。
+      # 下書きは、contents: write がないと一覧に出ない。
+      - name: Check the version again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          node .github/scripts/release-version.js check-version
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
+            node .github/scripts/release-version.js check-releases
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-apk
+          path: release
+      - uses: actions/download-artifact@v8
+        with:
+          name: mapping
+          path: release
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.version }}
+          COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          mv release/signed.apk "release/RecipeDeck-$TAG.apk"
+          mv release/mapping.txt "release/mapping-$TAG.txt"
+          notes="開発中の版です。自分で使って確かめるために出しているもので、動作の保証はありません。
+
+          - Android 7.0 以上に対応しています。iOS 版は配っていません
+
+          \`RecipeDeck-$TAG.apk\` を端末にダウンロードして入れてください。\`mapping-$TAG.txt\` は不具合を調べるためのファイルで、入れる必要はありません。"
+          gh release create "$TAG" --draft --prerelease --target "$COMMIT" --title "$TAG" --notes "$notes" \
+            "release/RecipeDeck-$TAG.apk" "release/mapping-$TAG.txt"

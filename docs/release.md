@@ -6,33 +6,87 @@ iOS は、GitHub に置いた物を端末に入れられない（Apple の署名
 リリース用のブランチは作らない。`main` のコミットに `v0.1.0` の形のタグを付けて出す。
 配布した版だけを直して出し続ける場面がなく、直すときは次の版を出せばよいためである。
 
-## 署名の鍵
+## 流れ
 
-- すべての版を、同じ鍵で署名する。鍵が変わると上書きで更新できず、入れ直しで端末のデータが消える
-- 鍵とパスワードは、リポジトリにも GitHub の Secrets にも置かない。バックアップは、Mac が壊れても残る場所に、両方を置く
-- 別の Mac で APK を作るときは、鍵を作り直さず、バックアップから取り出して使う
+`release` ラベルの付いた PR を `main` にマージすると、GitHub Actions（`.github/workflows/release.yml`）が、マージしたコミットから次の順に進める。
 
-署名は、ビルドとは分けて、人がターミナルでパスワードを入力して行う。
-パスワードは、`~/.gradle/gradle.properties` などのファイルにも、キーチェーンにも置かない。Mac の中で取り出せる場所に置くと、同じ Mac で動く AI も読めてしまうためである。
-以前の手順で `~/.gradle/gradle.properties` に書いた `recipedeck.release.` で始まる行は消す。Gradle は使わない行があっても何も言わないので、消し忘れに気づけない。
-Gradle にも渡さないので、リリース用のビルドでできる APK は、いつも未署名（`androidApp-release-unsigned.apk`）で、そのままでは端末に入れられない。
+1. **ビルド**：版の番号を確かめ、未署名の APK と `mapping.txt` を作る
+2. **署名**：人が承認するまで待つ。承認されると、鍵を受け取って署名し、証明書が配布した版と同じかを確かめる
+3. **下書き**：APK と `mapping.txt` を付けた下書きの Pre-release を作る
+
+公開は人が行う。`v` で始まるタグは、公開したときに付く。
+
+- ジョブを分けるのは、鍵が渡る範囲を狭めるため。ビルドでは Gradle のプラグインなどの外部のコードが動くので、鍵を渡さない。署名のジョブでは、リポジトリのコードも動かさず、GitHub 公式の action と、runner にある `apksigner` だけを使う。リリースを書き換えられる権限は、下書きのジョブだけが持つ
+- 次のどれかに当たると、理由を出して止まる
+  - 同じ版のタグかリリースがある
+  - `versionCode` が、配布したどれかの版から増えていない
+  - iOS の `MARKETING_VERSION` が `versionName` と違う
+  - 公開していない下書きが残っている。確かめている途中の APK が替わらないように、自動では消さない。`versionCode` は公開した版のタグと比べるので、下書きの版と重なっても気づけない。そのため、違う版の下書きでも止める
 
 ## 版を出す手順
 
-1. 両 OS のバージョンを上げ、`main` に入れる
+1. 両 OS のバージョンを上げる PR を `main` 向けに作り、`release` ラベルを付けてからマージする
    - Android（`androidApp/build.gradle.kts`）：`versionName` と `versionCode`。`versionCode` は、配布するたびに1つ増やす
    - iOS（`iosApp/Configuration/Config.xcconfig`）：`MARKETING_VERSION` を、`versionName` と同じにする
-2. 出すコミットで `./gradlew :androidApp:assembleRelease` を流し、できた APK に、人がターミナルで署名する。パスワードを聞かれたら入力する。AI の会話の中では流さない
-
-   ```sh
-   cd androidApp/build/outputs/apk/release
-   ~/Library/Android/sdk/build-tools/<版>/apksigner sign --ks <鍵のファイル> --ks-key-alias <鍵の別名> \
-     --v4-signing-enabled false --out androidApp-release.apk androidApp-release-unsigned.apk
-   ```
-
-3. `androidApp/build/outputs/apk/release/androidApp-release.apk` を実機に入れ、動作を確かめる
+   - ラベルは、マージした時点のものだけを見る。付け忘れたときは、次にマージする PR に付ける。その PR で番号を変えていなくてもよい
+2. GitHub の Actions の画面で、その PR の Release の実行を開き、ビルドが通っていることを見て、`Review deployments` から `release` を承認する
+   - 自分が出した版でなければ、承認せずに拒む
+3. 下書きの APK を実機に入れ、動作を確かめる
    - 前の版が入っている端末に上書きで入れ、データが残っていることも確かめる
    - デバッグ版は署名が違うので、上書きできない。先に消すと、その端末のデータも消える
-4. そのコミットに `v` で始まるタグを付け、3 で確かめた APK と、同じビルドの `androidApp/build/outputs/mapping/release/mapping.txt` を付けて Pre-release を作る。説明に、開発中の版だと書く
-   - 配布した版のクラッシュの記録は、クラスや関数の名前が短く置き換わっていて、その版の `mapping.txt` がないと読み解けない。ビルドのたびに上書きされるので、2 の後に APK を作り直したら、署名からやり直す。署名した古い APK が残っていて、新しい `mapping.txt` と組みにしてしまうため
+   - 直すことが見つかったら、下書きを消し、直しの PR に `release` ラベルを付けてマージする。公開していない版なので、番号は上げなくてよい
+4. 下書きの説明に、この版で変わったことを書き足し、Pre-release のまま公開する
+   - 付いている `mapping.txt` は消さない。配布した版のクラッシュの記録は、クラスや関数の名前が短く置き換わっていて、その版の `mapping.txt` がないと読み解けない
    - 配布した版のスキーマの確認（[architecture.md](architecture.md#データ層の方針)）は、`v` で始まるタグを見る
+
+## 署名の鍵
+
+- すべての版を、同じ鍵で署名する。鍵が変わると上書きで更新できず、入れ直しで端末のデータが消える。配布した版の証明書の指紋は `release.yml` に書いてあり、違う鍵で署名すると止まる
+- 鍵とパスワードは、GitHub の Environment `release` に置く。人が承認したジョブにだけ渡る。リポジトリ全体の Secrets には置かない。承認なしで、ワークフローから読めるためである
+- Mac には、ファイルにもキーチェーンにも置かない。Mac の中で取り出せる場所に置くと、同じ Mac で動く AI も読めてしまうためである
+- GitHub に登録した値は、後から取り出せない。鍵とパスワードの両方のバックアップを、GitHub とも Mac とも別の場所に置く。なくすと、同じ鍵で更新を出せなくなる
+
+### Environment を用意する
+
+最初に1回だけ、リポジトリの Settings → Environments で、`release` という名前で作る。
+
+- `Required reviewers`：リポジトリの持ち主を入れる
+- `Prevent self-review`：外したままにする。入れると、自分がマージした版を自分で承認できない
+- `Allow administrators to bypass configured protection rules`：外す
+- `Deployment branches and tags`：`Selected branches and tags` にして、ブランチの `main` だけを足す
+
+これらを決めてから、次の秘密を登録する。順が逆だと、その間は承認なしで渡る。
+
+| 名前 | 値 |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | 鍵のファイルを base64 にしたもの |
+| `RELEASE_KEYSTORE_PASSWORD` | 鍵のファイルのパスワード |
+
+署名のジョブは、鍵の別名も、鍵だけの別のパスワードも受け取らない。鍵のファイルは、鍵が1つだけ入った PKCS12 にする。次の手順で作るとこの形になる。
+
+### パスワードを新しくして登録する
+
+AI の会話の中ではなく、自分で開いたターミナルで流す。パスワードは、聞かれたときに入力し、コマンドには書かない。
+
+1. パスワードを新しくした鍵のファイルを作る。新しいパスワードを2回、今のパスワードを1回聞かれる（鍵だけの別のパスワードがあれば、それも聞かれる）。鍵そのものは変わらない
+
+   ```sh
+   keytool -importkeystore -srckeystore <今の鍵のファイル> -destkeystore ~/recipedeck-release.p12 -deststoretype PKCS12
+   ```
+
+2. エントリが1つで、証明書の SHA256 が、`release.yml` の `RELEASED_CERTIFICATE` と同じことを確かめる（コロンの区切りと、大文字か小文字かの違いは無視する）
+
+   ```sh
+   keytool -list -v -keystore ~/recipedeck-release.p12
+   ```
+
+3. 登録する。2つ目のコマンドは、値を聞かれたら新しいパスワードを入力する
+
+   ```sh
+   base64 -i ~/recipedeck-release.p12 | gh secret set RELEASE_KEYSTORE_BASE64 --env release --repo kyo1941/RecipeDeck
+   gh secret set RELEASE_KEYSTORE_PASSWORD --env release --repo kyo1941/RecipeDeck
+   ```
+
+4. 新しい鍵のファイルとパスワードを、バックアップの場所に置く。そこから取り出したファイルで 2 をもう一度流し、開けることを確かめる
+5. 古いパスワードで開ける鍵のファイルを、バックアップも含めて消す。残っていると、古いパスワードを知っている人が使える
+6. Mac から、`~/recipedeck-release.p12` と、`~/.gradle/gradle.properties` の `recipedeck.release.` で始まる行を消す。Gradle は使わない行があっても何も言わないので、消し忘れに気づけない
