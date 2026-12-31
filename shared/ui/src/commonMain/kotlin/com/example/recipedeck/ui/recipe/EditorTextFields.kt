@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,9 +23,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -79,15 +87,23 @@ internal fun MemoField(
     var editedValue by remember { mutableStateOf(TextFieldValue(memo)) }
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var isFocused by remember { mutableStateOf(false) }
+    var viewportHeight by remember { mutableIntStateOf(0) }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val value = editedValue.copy(text = memo)
     val textStyle = MaterialTheme.typography.bodyLarge
     val colors = OutlinedTextFieldDefaults.colors()
     val textTop = with(LocalDensity.current) { UNFRAMED_FIELD_VERTICAL_PADDING.toPx() }
-    val cursorLine = textLayout?.run { getCursorRect(value.selection.end.coerceAtMost(layoutInput.text.length)).translate(0f, textTop) }
+    val cursorArea: () -> Rect? = {
+        textLayout?.run {
+            val cursor = getCursorRect(editedValue.selection.end.coerceAtMost(layoutInput.text.length))
+            Rect(cursor.left, cursor.top, cursor.right, cursor.bottom + cursor.height * CURSOR_BOTTOM_MARGIN_LINES)
+                .translate(0f, textTop)
+        }
+    }
+    val currentCursorArea = cursorArea()
 
-    LaunchedEffect(isFocused, cursorLine) {
-        if (isFocused && cursorLine != null) bringIntoViewRequester.bringIntoView(cursorLine)
+    LaunchedEffect(isFocused, currentCursorArea, viewportHeight) {
+        if (isFocused && currentCursorArea != null) bringIntoViewRequester.bringIntoView(currentCursorArea)
     }
 
     BasicTextField(
@@ -102,8 +118,10 @@ internal fun MemoField(
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         onTextLayout = { textLayout = it },
         modifier = modifier
-            .focusProperties { cursorLine?.let { focusRect = it } }
+            .focusProperties { currentCursorArea?.let { focusRect = it } }
             .bringIntoViewRequester(bringIntoViewRequester)
+            .redirectBringIntoView(cursorArea)
+            .onGloballyPositioned { viewportHeight = it.parentLayoutCoordinates?.size?.height ?: 0 }
             .onFocusChanged { isFocused = it.isFocused },
         decorationBox = { innerTextField ->
             UnframedDecoration(
@@ -187,10 +205,34 @@ internal fun FramedQuantityField(
     )
 }
 
+private fun Modifier.redirectBringIntoView(boundsProvider: () -> Rect?): Modifier =
+    this then RedirectBringIntoViewElement(boundsProvider)
+
+private data class RedirectBringIntoViewElement(val boundsProvider: () -> Rect?) : ModifierNodeElement<RedirectBringIntoViewNode>() {
+    override fun create() = RedirectBringIntoViewNode(boundsProvider)
+
+    override fun update(node: RedirectBringIntoViewNode) {
+        node.boundsProvider = boundsProvider
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "redirectBringIntoView"
+    }
+}
+
+private class RedirectBringIntoViewNode(var boundsProvider: () -> Rect?) :
+    Modifier.Node(),
+    BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) {
+        bringIntoView { this.boundsProvider() }
+    }
+}
+
 /**
  * 入力欄の中の要素に付ける。
  * 入力欄そのものに付けると、TalkBack の文字単位の移動が、入力した文字ではなく欄の名前を対象にし、カーソルが進まない。
  */
 private fun Modifier.fieldName(name: String) = semantics { contentDescription = name }
 
+private const val CURSOR_BOTTOM_MARGIN_LINES = 2
 private val UNFRAMED_FIELD_VERTICAL_PADDING = 8.dp
