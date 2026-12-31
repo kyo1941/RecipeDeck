@@ -123,6 +123,10 @@ describe('拒む操作', () => {
     'git push --tags',
     'git push origin HEAD --follow-tags',
     'git push --mirror',
+    'git push --tag',
+    'git push origin HEAD --follow',
+    'git push --mirr',
+    'git push --pus ci.skip origin v0.2.0',
     'git tag v0.2.0 && git push origin v0.2.0',
   ]) {
     it(command, () => assert.notEqual(findReason(command), undefined));
@@ -212,6 +216,9 @@ describe('通す操作', () => {
     'git push origin --delete feature/a',
     'git push --force-with-lease origin feature/a',
     'git push --no-follow-tags origin feature/a',
+    'git push --no-follow origin feature/a',
+    'git push --thin origin feature/a',
+    'git push --force-w=feature/a:abc origin feature/a',
     'git -C ../v0.2.0 push origin feature/a',
     'git fetch --tags',
     'git tag --list "v*"',
