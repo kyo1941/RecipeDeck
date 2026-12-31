@@ -32,6 +32,7 @@ PR の段階、人の OK の扱い、AI のレビューを頼むとき、PR に�
 - **作業者**：1つの issue を、専用の worktree で実装し、draft PR を出して、まとめ役に報告する。守ることは [worker.md](worker.md) に書いてある
 
 issue が1件なら、作業者を分けず、同じセッションが worker.md に沿って実装し、続けてまとめ役の仕事をする。
+worker.md で作業者に禁じている draft の解除・ラベル・レビューの依頼・PR のマージは、worker.md の 4. まで終えて、まとめ役に移ってから行う。
 
 ## 1. 読んで、並べ方を決める
 
@@ -58,6 +59,7 @@ issue ごとに worktree とブランチを、`origin/main` から作る。
 追跡先が `main` のままだと、push の行き先を間違えるので、`--no-track` を付ける。
 
 ```sh
+git fetch origin
 git worktree add --no-track -b <ブランチ> ../RecipeDeck-issue-<番号>-<作業の内容> origin/main
 cp local.properties ../RecipeDeck-issue-<番号>-<作業の内容>/
 ```
@@ -83,7 +85,7 @@ cp local.properties ../RecipeDeck-issue-<番号>-<作業の内容>/
 - 作業者が端末やビルドのために確かめられなかったこと。まとめ役が確かめられるものは、ここで確かめて PR に書く
 
 問題がなければ、`docs/pull-requests.md` の「進め方」に沿って進める。
-レビューの指摘への対応（[respond-to-review](../respond-to-review/SKILL.md)）は、中身を知っている作業者に頼んでよい。仕分けは、まとめ役が確かめる。
+レビューの指摘への対応（[respond-to-review](../respond-to-review/SKILL.md)）は、中身を知っている作業者に頼んでよい。頼むのは、直しと返信までにする。仕分けの確認、人への質問、issue の作成、再レビューの依頼は、まとめ役が行う。
 自分で直したときも、テストが通ったのを見てから push する。
 
 ## 5. 人に見てもらう
@@ -99,7 +101,7 @@ cp local.properties ../RecipeDeck-issue-<番号>-<作業の内容>/
 ## 6. マージして、次へ進む
 
 [merge-pr](../merge-pr/SKILL.md) に沿って、1つずつマージする。
-残っている PR が新しい `main` とコンフリクトするようになったら、作業者に `main` をマージして直してもらう。
+残っている PR が新しい `main` とコンフリクトするようになったら、作業者に、`origin/main` を作業ブランチにマージして直すよう頼む。
 
 全部終わったら、マージした PR、閉じた issue、残っていること、次の候補を短く報告する。
 
