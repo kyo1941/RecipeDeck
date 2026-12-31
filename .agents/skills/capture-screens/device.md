@@ -26,6 +26,9 @@ PR が対象にする画面の大きさ（タブレットなど）がほかに�
 
 ## 守ること
 
+- 端末を起動する前に、[端末の順番](#端末の順番)を取る。1人で作業するときも取る。ほかのセッションが動いているかは、自分からは分からないため
+- adb は、準備の `PATH` で先に見つかる [scripts/emulator-only/adb](scripts/emulator-only/adb) を通す。`ANDROID_SERIAL` のエミュレータ以外への操作と、`kill-server` など全体に効く操作を拒む。絶対パスで adb を呼ぶとすり抜けるので、呼ばない。拒まれた操作を、別の手段で通さない
+- このガードは、Android CLI と Gradle には効かない。`android layout` と `android input` には `--device` を付ける。実機がつながっている間は、`connectedAndroidDeviceTest` と `installDebug` を流さない
 - エミュレータとシミュレータを同時に動かさない。同時に動かすとエミュレータが落ちやすい。片方の OS を撮り終えて止めてから、もう片方を起動する
 - 撮る前にアプリのデータを控え、撮り終えたら戻す。確かめで足したデータが、次の確認や画像に写り込むため
 - アプリのデータを消す・書き換える操作は、[scripts/app-data.sh](scripts/app-data.sh) を通す。`rm` や `chmod` を手で組み立てない。スクリプトは触る先をこのアプリのデータに限っていて、Claude Code ではプロジェクトの設定で確認なしに動かせる。許可の規則は変数を展開する前の文字列と照らすので、repo のルートから、パスをそのまま書いて呼ぶ
@@ -33,10 +36,46 @@ PR が対象にする画面の大きさ（タブレットなど）がほかに�
 - 実装をコミットしてからビルドし、そのコミットのハッシュを控えて、PR に書く。rebase した後も、撮った時点の記録として書き換えない。同じ PR で撮った後に積んだコミットでは、動作や見た目が変わると見込む状態と、新しく増えた状態だけを撮り直す
 - 日本語を打つ手段はないので、確かめで入れる名前は英字にする
 
+## 端末の順番
+
+エミュレータとシミュレータは、合わせて1担当だけが使う。使っている担当は、同じ clone のすべての worktree から見える。
+担当の名前は、`issue-272` のように、作業を見分けられるものにする。
+
+```sh
+TURN=.agents/skills/capture-screens/scripts/device-turn.js
+node $TURN take <担当> $OUT        # 取る。使用中なら、今の担当を出して失敗する
+node $TURN show                    # 今の担当・取った時刻・作業場所・控えの場所を見る
+node $TURN release <担当>          # 返す。「片付ける」を最後まで済ませてから流す
+```
+
+取れなかったら、端末を使わない作業を先に進め、後でもう一度取る。
+
+### 止まった担当から引き取る
+
+時間が経っただけでは、止まったと決めない。
+`show` で出る作業場所と控えの場所に新しい変更がないかを見たうえで、その担当か、割り当てた人に、止まっていることを確かめる。確かめられなければ、引き取らずに待つ。
+
+1. `node $TURN take-over <止まった担当> <自分の担当>` で引き取る。控えの場所の記録は、止まった担当のものが残る。失敗したら、ほかの担当が先に引き取っているので、手を出さない
+2. `adb devices` と `xcrun simctl list devices booted` で、動いている端末を見る。録画が残っていれば止める
+3. 控えの場所に控えがあれば、「[片付ける](#片付ける)」の手順でデータを戻す。止まっている端末は、起動して戻す
+   - 控えがなければ、データを変える前に止まったのか、控えが消えたのかを区別できない。端末のデータを変えずに、割り当てた人に知らせる
+4. 端末を止め、`release <自分の担当>` で返す。自分が使うときは、自分の控えの場所で `take` し直す
+
+長く離れていた担当は、続ける前に `show` で、まだ自分の番かを確かめる。替わっていたら、端末に触らない。
+
+### ほかの AI に任せるとき
+
+端末の操作だけを任せるときも、順番は任せる側が取り、終わりを確かめてから返す。依頼の文には、次を書く。
+
+- 使うエミュレータの名前と、準備の `PATH` と `ANDROID_SERIAL` を、シェルが新しくなるたびに設定すること
+- adb を絶対パスで呼ばないこと。拒まれたら、別の手段で通さずに止まって知らせること
+- 実機に触らないこと。自分が起動したもの以外は止めないこと
+
 ## 準備
 
 ```sh
-export PATH="$PATH:$HOME/Library/Android/sdk/cmdline-tools/latest/bin:$HOME/Library/Android/sdk/platform-tools:$HOME/Library/Android/sdk/emulator"
+export PATH="$PWD/.agents/skills/capture-screens/scripts/emulator-only:$PATH:$HOME/Library/Android/sdk/cmdline-tools/latest/bin:$HOME/Library/Android/sdk/emulator"
+export ANDROID_SERIAL=emulator-5554               # 使うエミュレータ
 P=com.kyo1941.recipedeck                          # Android の applicationId と iOS の bundle ID
 AVD=${AVD:-Pixel_9_Pro}
 SIM=${SIM:-"iPhone 18 Pro"}
@@ -45,6 +84,9 @@ OUT=<撮ったものを置くディレクトリ>                     # repo の�
 ```
 
 ### Android
+
+起動する前に `adb devices` を見る。順番を取ったのに `emulator-` で始まる端末があれば、利用者などが使っているものなので、触らずに確かめる。
+起動した後に出た名前が `emulator-5554` でなければ、`ANDROID_SERIAL` をその名前に変える。
 
 ```sh
 ./gradlew :androidApp:assembleDebug
@@ -79,11 +121,11 @@ API 36 のエミュレータは描画がソフトウェア（SwiftShader）に�
 Android CLI で、文字を指定して押す。
 
 ```sh
-android layout --flat                          # 画面の要素（文字・座標）を JSON で出す
-android input tap "text=/^買い物リスト$/"         # 文字の要素を押す
+android layout --flat --device=$ANDROID_SERIAL              # 画面の要素（文字・座標）を JSON で出す
+android input --device=$ANDROID_SERIAL tap "text=/^買い物リスト$/"   # 文字の要素を押す
 ```
 
-- `android layout --flat` の出力は、ウィンドウごとに要素の配列を持つ JSON になる。文字から位置を探すときは `android layout --flat | grep -o '"text":"<文字>"[^}]*'` で、`center` を読む
+- `android layout --flat` の出力は、ウィンドウごとに要素の配列を持つ JSON になる。文字から位置を探すときは `android layout --flat --device=$ANDROID_SERIAL | grep -o '"text":"<文字>"[^}]*'` で、`center` を読む
 - `text=` は、大文字と小文字を区別しない部分一致になる。`text=tofu` は `Mapo Tofu` にも当たり、押さずに候補を返す。`/^…$/` で囲んで完全に一致させる
 - アプリを起動した直後（読み込み中）は、押しても効かないことがある。画面が出てから押す
 - `adb shell input text` で速く打つと、キーボードが出る途中の文字が欠ける。欄を押してから2秒ほど待つ
@@ -175,7 +217,7 @@ xcrun simctl launch $U $P
 ```
 
 - 数ブロックでも空きが残っていると、保存が成功する。システムは埋めた後にも空きを作るので、Android は押す直前にもう一度 `fill` を流す。`df` は KB で丸めて 0 と見せることがあるので、空きは `fill` の出力（ブロック数）で見る
-- Android は、空きが 0 の間は `android layout` などの uiautomator を使う操作が動かないことがある。押す位置は `fill` の前に `android layout --flat` で控え、`adb shell input tap <x> <y>` で押す
+- Android は、空きが 0 の間は `android layout` などの uiautomator を使う操作が動かないことがある。押す位置は `fill` の前に `android layout --flat --device=$ANDROID_SERIAL` で控え、`adb shell input tap <x> <y>` で押す
 - Android は、空きのブロックが 0 でも、1回目の保存が成功することがある（2つのエージェントの確認で、どちらも1回目に起きた。原因は調べていない）。Snackbar が出なければ、そのまま押し直さず、`unfill` → `restore` でデータを戻し、`fill` してから撮り直す（`restore` は、埋めたままだと止まる）。保存が成功したチェックが残り、次の動画に写り込むため
   - 保存の失敗が起きたかは、録画のコマのほかに `adb logcat -d | grep 'database or disk is full'` でも確かめられる
 - iOS は、シミュレータが Mac のディスクをそのまま使うので、Mac の空き容量を埋めない。`fill` は、ディスクイメージが重なっていないと止まる
@@ -221,6 +263,9 @@ git diff --stat <控えたハッシュ> HEAD   # rebase した後でも、実際
 
 ## 片付ける
 
+データを戻す → 変えた設定（ダークモードなど）を戻す → 端末を止める → 止まったことを確かめる → 順番を返す、の順に行う。
+止めるのは、自分が起動した端末だけにする。
+
 ```sh
 # Android
 .agents/skills/capture-screens/scripts/app-data.sh android unfill
@@ -233,7 +278,15 @@ android emulator stop $AVD
 xcrun simctl shutdown $U
 ```
 
-戻した後に一度アプリを開き、撮る前のデータが出ることを確かめる。
+戻した後、端末を止める前に一度アプリを開き、撮る前のデータが出ることを確かめる。
+
+```sh
+adb devices                           # 使ったエミュレータが出ない
+xcrun simctl list devices booted      # 使ったシミュレータが出ない
+node .agents/skills/capture-screens/scripts/device-turn.js release <担当>
+```
+
+途中で失敗して戻せなかったときは、返さずに、残っている状態と控えの場所を知らせる。
 
 ## 落ちたとき
 
