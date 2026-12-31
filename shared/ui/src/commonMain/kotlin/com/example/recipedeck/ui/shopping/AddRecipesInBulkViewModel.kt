@@ -313,17 +313,22 @@ sealed interface RecipeCartPreview {
 
     data class ItemInCart(val displayName: String, val combinedAmount: CombinedAmount)
 
-    data class ItemAfterShoppingListAddition(val displayName: String, val combinedAmount: CombinedAmount, val isPurchased: Boolean)
+    data class ItemAfterShoppingListAddition(val displayName: String, val combinedAmount: CombinedAmount, val status: ItemStatus)
+
+    enum class ItemStatus { ADDED_FROM_CART, UNPURCHASED, PURCHASED }
 }
 
 private fun GetPlannedShoppingListResult?.toPreview(): RecipeCartPreview = when (this) {
     null,
     GetPlannedShoppingListResult.NoRecipesToAdd,
     -> RecipeCartPreview.Empty
-    is GetPlannedShoppingListResult.Listed -> RecipeCartPreview.Shown(
-        itemsInCart = items.itemsInCart(sessionRecipeIds.toSet()),
-        itemsAfterShoppingListAddition = items.itemsAfterShoppingListAddition(),
-    )
+    is GetPlannedShoppingListResult.Listed -> {
+        val sessionRecipeIdsInCart = sessionRecipeIds.toSet()
+        RecipeCartPreview.Shown(
+            itemsInCart = items.itemsInCart(sessionRecipeIdsInCart),
+            itemsAfterShoppingListAddition = items.itemsAfterShoppingListAddition(sessionRecipeIdsInCart),
+        )
+    }
     is GetPlannedShoppingListResult.RecipeIsDraft,
     is GetPlannedShoppingListResult.RecipeNoLongerExists,
     is GetPlannedShoppingListResult.SelectedItemNoLongerExists,
@@ -334,16 +339,27 @@ private fun GetPlannedShoppingListResult?.toPreview(): RecipeCartPreview = when 
 
 private fun List<ShoppingListItem>.itemsInCart(sessionRecipeIdsInCart: Set<SessionRecipeId>): ImmutableList<RecipeCartPreview.ItemInCart> =
     mapNotNull { item ->
-        item.sourcesToBuy
-            .filter { it is ShoppingListItemSource.FromRecipe && it.sessionRecipeId in sessionRecipeIdsInCart }
+        item.sourcesToBuyFromCart(sessionRecipeIdsInCart)
             .takeIf { it.isNotEmpty() }
             ?.let { RecipeCartPreview.ItemInCart(item.displayName.value, CombinedAmount.of(it)) }
     }.toImmutableList()
 
-private fun List<ShoppingListItem>.itemsAfterShoppingListAddition(): ImmutableList<RecipeCartPreview.ItemAfterShoppingListAddition> =
+private fun List<ShoppingListItem>.itemsAfterShoppingListAddition(
+    sessionRecipeIdsInCart: Set<SessionRecipeId>,
+): ImmutableList<RecipeCartPreview.ItemAfterShoppingListAddition> =
     filter { it.sourcesToBuy.isNotEmpty() }
-        .map { RecipeCartPreview.ItemAfterShoppingListAddition(it.displayName.value, CombinedAmount.of(it.sourcesToBuy), it.isPurchased) }
+        .map { item ->
+            val status = when {
+                item.sourcesToBuyFromCart(sessionRecipeIdsInCart).isNotEmpty() -> RecipeCartPreview.ItemStatus.ADDED_FROM_CART
+                item.isPurchased -> RecipeCartPreview.ItemStatus.PURCHASED
+                else -> RecipeCartPreview.ItemStatus.UNPURCHASED
+            }
+            RecipeCartPreview.ItemAfterShoppingListAddition(item.displayName.value, CombinedAmount.of(item.sourcesToBuy), status)
+        }
         .toImmutableList()
+
+private fun ShoppingListItem.sourcesToBuyFromCart(sessionRecipeIdsInCart: Set<SessionRecipeId>): List<ShoppingListItemSource> =
+    sourcesToBuy.filter { it is ShoppingListItemSource.FromRecipe && it.sessionRecipeId in sessionRecipeIdsInCart }
 
 private fun GetRecipeListResult.toUiState(state: AddRecipesInBulkState, planned: GetPlannedShoppingListResult?): AddRecipesInBulkUiState {
     return when (this) {

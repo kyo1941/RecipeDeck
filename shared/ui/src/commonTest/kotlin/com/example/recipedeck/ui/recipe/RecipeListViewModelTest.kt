@@ -1,14 +1,17 @@
 package com.example.recipedeck.ui.recipe
 
 import com.example.recipedeck.domain.NotBlankString
+import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
+import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.testing.Situation
 import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.usecase.recipe.ObserveRecipeListResult
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,14 +41,20 @@ class RecipeListViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun recipe(id: String, name: String, status: RecipeStatus = RecipeStatus.READY) = Recipe(
+    private fun recipe(
+        id: String,
+        name: String,
+        status: RecipeStatus = RecipeStatus.READY,
+        ingredients: List<RecipeIngredient> = emptyList(),
+        createdAt: Instant = Instant.parse("2026-10-04T10:00:00Z"),
+    ) = Recipe(
         id = RecipeId(id),
-        createdAt = Instant.parse("2026-10-04T10:00:00Z"),
+        createdAt = createdAt,
         name = NotBlankString.of(name) ?: fail("名前が空白になっている"),
         status = status,
         photoRef = null,
         memo = null,
-        ingredients = persistentListOf(),
+        ingredients = ingredients.toImmutableList(),
     )
 
     private fun TestScope.subscribe(viewModel: RecipeListViewModel) {
@@ -86,19 +95,21 @@ class RecipeListViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun Recipeを名前の順に並べ名前が同じならIDの順に並べる() = runTest {
+    fun Recipeを作成日時の新しい順に並べ同じならIDの順に並べる() = runTest {
+        val older = Instant.parse("2026-10-04T10:00:00Z")
+        val newer = Instant.parse("2026-10-05T10:00:00Z")
         val recipes = persistentSetOf(
-            recipe("recipe-3", "生姜焼き"),
-            recipe("recipe-2", "サラダ"),
-            recipe("recipe-1", "生姜焼き"),
+            recipe("recipe-1", "サラダ", createdAt = older),
+            recipe("recipe-3", "麻婆豆腐", createdAt = newer),
+            recipe("recipe-2", "生姜焼き", createdAt = newer),
         )
         val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(recipes)) }, leftoverEdits = FakeLeftoverRecipeEditStore())
         subscribe(viewModel)
 
         val expected = persistentListOf(
-            RecipeListItem(RecipeId("recipe-2"), "サラダ", isDraft = false),
-            RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = false),
-            RecipeListItem(RecipeId("recipe-3"), "生姜焼き", isDraft = false),
+            RecipeListItem(RecipeId("recipe-2"), "生姜焼き", isDraft = false, ingredientCount = 0),
+            RecipeListItem(RecipeId("recipe-3"), "麻婆豆腐", isDraft = false, ingredientCount = 0),
+            RecipeListItem(RecipeId("recipe-1"), "サラダ", isDraft = false, ingredientCount = 0),
         )
         assertEquals(RecipeListUiState.Shown(expected), viewModel.uiState.value)
     }
@@ -111,9 +122,22 @@ class RecipeListViewModelTest {
         subscribe(viewModel)
 
         val expected = persistentListOf(
-            RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = true),
-            RecipeListItem(RecipeId("recipe-2"), "麻婆豆腐", isDraft = false),
+            RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = true, ingredientCount = 0),
+            RecipeListItem(RecipeId("recipe-2"), "麻婆豆腐", isDraft = false, ingredientCount = 0),
         )
+        assertEquals(RecipeListUiState.Shown(expected), viewModel.uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 材料の件数は同じItemの行もそれぞれ数える() = runTest {
+        val onion = RecipeIngredient(ItemId("item-1"), amount = null)
+        val ginger = RecipeIngredient(ItemId("item-2"), amount = null)
+        val recipes = persistentSetOf(recipe("recipe-1", "生姜焼き", ingredients = listOf(onion, ginger, onion)))
+        val viewModel = RecipeListViewModel(observeRecipeList = { flowOf(ObserveRecipeListResult.Listed(recipes)) }, leftoverEdits = FakeLeftoverRecipeEditStore())
+        subscribe(viewModel)
+
+        val expected = persistentListOf(RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = false, ingredientCount = 3))
         assertEquals(RecipeListUiState.Shown(expected), viewModel.uiState.value)
     }
 
@@ -134,7 +158,7 @@ class RecipeListViewModelTest {
         subscribe(viewModel)
 
         results.emit(ObserveRecipeListResult.Listed(persistentSetOf(recipe("recipe-1", "生姜焼き"))))
-        assertEquals(RecipeListUiState.Shown(persistentListOf(RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = false))), viewModel.uiState.value)
+        assertEquals(RecipeListUiState.Shown(persistentListOf(RecipeListItem(RecipeId("recipe-1"), "生姜焼き", isDraft = false, ingredientCount = 0))), viewModel.uiState.value)
 
         results.emit(ObserveRecipeListResult.Unexpected(IllegalStateException()))
         assertEquals(RecipeListUiState.LoadFailed, viewModel.uiState.value)

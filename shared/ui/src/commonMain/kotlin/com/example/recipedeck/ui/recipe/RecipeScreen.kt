@@ -1,13 +1,20 @@
 package com.example.recipedeck.ui.recipe
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -23,7 +30,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.AndroidUiModes
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.amount.Amount
 import com.example.recipedeck.domain.amount.AmountUnit
@@ -31,6 +42,8 @@ import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
@@ -167,13 +180,10 @@ private fun ShownRecipe(
     RecipeFrame(
         onBack = onBack,
         modifier = modifier,
-        title = { Text(state.name) },
         topBarActions = {
-            if (!state.isDraft) {
-                TextButton(onClick = onAddToShoppingListClick, enabled = isOperable) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
-            }
             TextButton(onClick = onEditClick, enabled = isOperable) { Text(stringResource(Res.string.recipe_edit)) }
         },
+        bottomBar = { if (!state.isDraft) AddToShoppingListButton(enabled = isOperable, onClick = onAddToShoppingListClick) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentModifier -> RecipeContent(state, isOperable, onDeletionRequest, contentModifier) }
 
@@ -184,12 +194,14 @@ private fun ShownRecipe(
 
 @Composable
 private fun RecipeDeletionConfirmationDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(Res.string.recipe_delete_title)) },
-        text = { Text(stringResource(Res.string.recipe_delete_message)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.recipe_delete_confirm)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.recipe_delete_cancel)) } },
+    ConfirmationDialog(
+        title = stringResource(Res.string.recipe_delete_title),
+        confirmLabel = stringResource(Res.string.recipe_delete_confirm),
+        cancelLabel = stringResource(Res.string.recipe_delete_cancel),
+        confirmMeaning = ConfirmationMeaning.NEGATIVE,
+        onConfirm = onConfirm,
+        onCancel = onCancel,
+        message = stringResource(Res.string.recipe_delete_message),
     )
 }
 
@@ -197,8 +209,8 @@ private fun RecipeDeletionConfirmationDialog(onCancel: () -> Unit, onConfirm: ()
 private fun RecipeFrame(
     onBack: () -> Unit,
     modifier: Modifier,
-    title: @Composable () -> Unit = {},
     topBarActions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
@@ -207,80 +219,181 @@ private fun RecipeFrame(
         snackbarHost = snackbarHost,
         topBar = {
             TopAppBar(
-                title = title,
+                title = {},
                 navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(Res.string.navigation_back)) } },
                 actions = topBarActions,
             )
         },
+        bottomBar = bottomBar,
     ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
 @Composable
+private fun AddToShoppingListButton(enabled: Boolean, onClick: () -> Unit) {
+    Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+        HorizontalDivider()
+        Button(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 48.dp),
+            enabled = enabled,
+            shape = MaterialTheme.shapes.medium,
+        ) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
+    }
+}
+
+@Composable
 private fun RecipeContent(state: RecipeUiState.Shown, isDeletable: Boolean, onDeletionRequest: () -> Unit, modifier: Modifier) {
-    LazyColumn(modifier.fillMaxSize()) {
-        if (state.isDraft) {
-            item { ListItem(headlineContent = { Text(stringResource(Res.string.recipe_draft)) }) }
-        }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { RecipeHeading(state.name, state.isDraft) }
         item { SectionTitle(stringResource(Res.string.recipe_ingredients)) }
         if (state.ingredients.isEmpty()) {
-            item { ListItem(headlineContent = { Text(stringResource(Res.string.recipe_no_ingredients)) }) }
+            item {
+                Text(
+                    stringResource(Res.string.recipe_no_ingredients),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
         }
-        items(state.ingredients) { ingredient ->
-            ListItem(
-                headlineContent = { Text(ingredient.name) },
-                trailingContent = ingredient.amount?.let { amount -> { Text(amountText(amount)) } },
-            )
-        }
+        items(state.ingredients) { ingredient -> RecipeIngredientContent(ingredient) }
         state.memo?.let { memo ->
             item { SectionTitle(stringResource(Res.string.recipe_memo)) }
-            item { ListItem(headlineContent = { Text(memo) }) }
+            item {
+                Text(
+                    memo,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp),
+                )
+            }
         }
         item {
-            TextButton(onClick = onDeletionRequest, enabled = isDeletable) { Text(stringResource(Res.string.recipe_delete)) }
+            TextButton(onClick = onDeletionRequest, modifier = Modifier.padding(start = 4.dp, top = 40.dp), enabled = isDeletable) {
+                Text(stringResource(Res.string.recipe_delete))
+            }
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    ListItem(headlineContent = { Text(text, style = MaterialTheme.typography.titleSmall) })
+private fun RecipeHeading(name: String, isDraft: Boolean) {
+    Column(
+        modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        if (isDraft) DraftLabel()
+    }
 }
 
+@Composable
+private fun DraftLabel() {
+    Text(
+        stringResource(Res.string.recipe_draft),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() }.padding(start = 16.dp, top = 24.dp, end = 16.dp),
+    )
+}
+
+@Composable
+private fun RecipeIngredientContent(ingredient: RecipeIngredientItem) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(ingredient.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).alignByBaseline())
+            ingredient.amount?.let { amount ->
+                Text(amountText(amount), style = MaterialTheme.typography.titleMedium, modifier = Modifier.alignByBaseline())
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 16.dp))
+    }
+}
+
+private fun previewAmount(numerator: Long, denominator: Long, notation: QuantityNotation, unit: AmountUnit?) =
+    Amount(checkNotNull(Quantity.of(numerator, denominator)) { "正の分数を渡している" }, notation, unit)
+
+private val previewIngredients = persistentListOf(
+    RecipeIngredientItem("豚こま肉", previewAmount(200, 1, QuantityNotation.DECIMAL, AmountUnit.GRAM)),
+    RecipeIngredientItem("玉ねぎ", previewAmount(1, 2, QuantityNotation.FRACTION, AmountUnit.PIECE)),
+    RecipeIngredientItem("生姜", null),
+)
+
+private const val PREVIEW_MEMO = "玉ねぎは薄切りにして、豚肉と一緒にたれに10分漬ける。\n強火で焼いて、玉ねぎがしんなりしたら火を止める。"
+
 @Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
 @Composable
 private fun RecipeScreenShownPreview() {
-    RecipeScreenShownPreview(isDraft = false)
+    RecipeScreenShownPreview(RecipeUiState.Shown("生姜焼き", isDraft = false, previewIngredients, PREVIEW_MEMO))
+}
+
+@Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
+@Composable
+private fun RecipeScreenLongNamesPreview() {
+    RecipeScreenShownPreview(
+        RecipeUiState.Shown(
+            name = "鶏むね肉とたっぷり野菜の甘酢あんかけ（作り置き・お弁当用）",
+            isDraft = false,
+            ingredients = persistentListOf(
+                RecipeIngredientItem("鶏むね肉（皮なし・ひと口大のそぎ切り）", previewAmount(600, 1, QuantityNotation.DECIMAL, AmountUnit.GRAM)),
+                RecipeIngredientItem("冷凍の揚げなす", previewAmount(1, 2, QuantityNotation.FRACTION, AmountUnit.KILOGRAM)),
+                RecipeIngredientItem("仕上げに散らす小ねぎと白いりごまと糸唐辛子", null),
+            ),
+            memo = PREVIEW_MEMO,
+        ),
+    )
+}
+
+@Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
+@Composable
+private fun RecipeScreenDraftPreview() {
+    RecipeScreenShownPreview(RecipeUiState.Shown("生姜焼き", isDraft = true, previewIngredients, PREVIEW_MEMO))
 }
 
 @Preview
 @Composable
-private fun RecipeScreenDraftPreview() {
-    RecipeScreenShownPreview(isDraft = true)
+private fun RecipeScreenNoIngredientsPreview() {
+    RecipeScreenShownPreview(RecipeUiState.Shown("生姜焼き", isDraft = false, persistentListOf(), memo = null))
 }
 
 @Preview
 @Composable
 private fun RecipeScreenConfirmingDeletionPreview() {
-    RecipeScreenShownPreview(isDraft = false, deletionStatus = RecipeDeletionStatus.CONFIRMING)
+    RecipeScreenShownPreview(
+        RecipeUiState.Shown("生姜焼き", isDraft = false, previewIngredients, PREVIEW_MEMO, deletionStatus = RecipeDeletionStatus.CONFIRMING),
+    )
+}
+
+@Preview
+@Composable
+private fun RecipeScreenDeletingPreview() {
+    RecipeScreenShownPreview(
+        RecipeUiState.Shown("生姜焼き", isDraft = false, previewIngredients, PREVIEW_MEMO, deletionStatus = RecipeDeletionStatus.DELETING),
+    )
 }
 
 @Composable
-private fun RecipeScreenShownPreview(isDraft: Boolean, deletionStatus: RecipeDeletionStatus = RecipeDeletionStatus.NOT_REQUESTED) {
+private fun RecipeScreenShownPreview(state: RecipeUiState.Shown) {
     ScreenPreview {
-        val halfPiece = Quantity.of(1, 2)?.let { Amount(it, QuantityNotation.FRACTION, AmountUnit.PIECE) }
-        val gram = Quantity.of(200)?.let { Amount(it, QuantityNotation.DECIMAL, AmountUnit.GRAM) }
         RecipeScreen(
-            uiState = RecipeUiState.Shown(
-                name = "生姜焼き",
-                isDraft = isDraft,
-                ingredients = persistentListOf(
-                    RecipeIngredientItem("豚こま肉", gram),
-                    RecipeIngredientItem("玉ねぎ", halfPiece),
-                    RecipeIngredientItem("生姜", null),
-                ),
-                memo = "強火で焼く",
-                deletionStatus = deletionStatus,
-            ),
+            uiState = state,
             onBack = {},
             onEditClick = {},
             onAddToShoppingListClick = {},

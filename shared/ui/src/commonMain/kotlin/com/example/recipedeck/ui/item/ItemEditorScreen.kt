@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,8 @@ import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.navigation.CloseBackHandler
@@ -129,7 +130,7 @@ fun RenameItemScreen(
         is RenameItemUiState.Editing -> RenameItemContent(title, uiState.editor, actions, modifier)
         is RenameItemUiState.ConfirmingMerge -> {
             RenameItemContent(title, uiState.editor, actions, modifier)
-            MergeConfirmation(uiState.itemToKeep, onMerge = onMerge, onCancel = onMergeCancel)
+            MergeConfirmation(onMerge = onMerge, onCancel = onMergeCancel)
         }
     }
 }
@@ -149,13 +150,15 @@ private fun RenameItemContent(title: String, editor: ItemEditorUiState, actions:
 }
 
 @Composable
-private fun MergeConfirmation(itemToKeep: Item, onMerge: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(Res.string.item_merge_title, itemToKeep.displayName.value)) },
-        text = { Text(stringResource(Res.string.item_merge_description, itemToKeep.displayName.value)) },
-        confirmButton = { TextButton(onClick = onMerge) { Text(stringResource(Res.string.item_merge)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.item_merge_cancel)) } },
+private fun MergeConfirmation(onMerge: () -> Unit, onCancel: () -> Unit) {
+    ConfirmationDialog(
+        title = stringResource(Res.string.item_merge_title),
+        confirmLabel = stringResource(Res.string.item_merge),
+        cancelLabel = stringResource(Res.string.item_merge_cancel),
+        confirmMeaning = ConfirmationMeaning.NEGATIVE,
+        onConfirm = onMerge,
+        onCancel = onCancel,
+        message = stringResource(Res.string.item_merge_description),
     )
 }
 
@@ -199,11 +202,13 @@ private fun ItemEditorContent(
     }
 
     if (editor.phase == ItemEditorPhase.ConfirmingDiscard) {
-        AlertDialog(
-            onDismissRequest = actions::keepEditing,
-            title = { Text(stringResource(Res.string.recipe_editor_discard_title)) },
-            confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },
-            dismissButton = { TextButton(onClick = actions::keepEditing) { Text(stringResource(Res.string.recipe_editor_keep_editing)) } },
+        ConfirmationDialog(
+            title = stringResource(Res.string.recipe_editor_discard_title),
+            confirmLabel = stringResource(Res.string.recipe_editor_discard),
+            cancelLabel = stringResource(Res.string.recipe_editor_keep_editing),
+            confirmMeaning = ConfirmationMeaning.NEGATIVE,
+            onConfirm = actions::discard,
+            onCancel = actions::keepEditing,
         )
     }
 }
@@ -312,6 +317,14 @@ private fun CreateItemScreenSaveFailedPreview() {
     ScreenPreview {
         CreateItemScreen(CreateItemUiState.Editing(previewEditor.saveFailed()), PreviewItemEditorActions)
     }
+}
+
+@Preview
+@Composable
+private fun CreateItemScreenConfirmingDiscardPreview() {
+    val editor = ItemEditorUiState.startingWith("").withDisplayNameChanged("玉ねぎ")
+    val confirming = checkNotNull((editor.closeRequested() as? ItemEditorStatus.InProgress)?.editor) { "変更があるときは、閉じる前に確認するはず" }
+    ScreenPreview { CreateItemScreen(CreateItemUiState.Editing(confirming), PreviewItemEditorActions) }
 }
 
 @Preview
