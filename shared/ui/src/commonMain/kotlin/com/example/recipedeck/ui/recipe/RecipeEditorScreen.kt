@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,12 +47,13 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.unitText
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
-import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.leftover_edit
 import com.example.recipedeck.ui.resources.leftover_reflect
@@ -91,7 +91,9 @@ fun CreateRecipeScreenHolder(viewModel: CreateRecipeViewModel, onClosed: () -> U
     LaunchedEffect(uiState) {
         if (uiState == CreateRecipeUiState.Closed) onClosed()
     }
-    CreateRecipeScreen(rememberShownUiState(uiState, closed = CreateRecipeUiState.Closed), actions = viewModel, modifier = modifier)
+    ShownUiState(uiState, closed = CreateRecipeUiState.Closed) { shownUiState ->
+        CreateRecipeScreen(shownUiState, actions = viewModel, modifier = modifier)
+    }
 }
 
 @Composable
@@ -114,7 +116,9 @@ fun EditRecipeScreenHolder(viewModel: EditRecipeViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == EditRecipeUiState.Closed) onClosed()
     }
-    EditRecipeScreen(rememberShownUiState(uiState, closed = EditRecipeUiState.Closed), actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    ShownUiState(uiState, closed = EditRecipeUiState.Closed) { shownUiState ->
+        EditRecipeScreen(shownUiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    }
 }
 
 @Composable
@@ -153,7 +157,7 @@ private fun RecipeEditorContent(title: String, editor: RecipeEditorUiState, acti
     ) { contentModifier -> RecipeEditorForm(editor, actions, contentModifier) }
 
     if (editor.isConfirmingDiscard) {
-        AlertDialog(
+        ConfirmationDialog(
             onDismissRequest = actions::keepEditing,
             title = { Text(stringResource(Res.string.recipe_editor_discard_title)) },
             confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },

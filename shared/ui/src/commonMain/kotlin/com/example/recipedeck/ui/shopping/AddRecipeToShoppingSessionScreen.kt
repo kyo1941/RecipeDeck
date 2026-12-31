@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -47,8 +46,10 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
@@ -56,7 +57,6 @@ import com.example.recipedeck.ui.recipe.IngredientAmountFields
 import com.example.recipedeck.ui.recipe.IngredientRow
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
-import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.recipe_editor_add_ingredient
 import com.example.recipedeck.ui.resources.recipe_editor_discard
@@ -92,13 +92,15 @@ fun AddRecipeToShoppingSessionScreenHolder(
     LaunchedEffect(uiState) {
         if (uiState == AddRecipeToShoppingSessionUiState.Closed) onClosed()
     }
-    AddRecipeToShoppingSessionScreen(
-        uiState = rememberShownUiState(uiState, closed = AddRecipeToShoppingSessionUiState.Closed),
-        actions = viewModel,
-        onSelectMultiplier = viewModel::selectMultiplier,
-        onRetry = viewModel::retry,
-        modifier = modifier,
-    )
+    ShownUiState(uiState, closed = AddRecipeToShoppingSessionUiState.Closed) { shownUiState ->
+        AddRecipeToShoppingSessionScreen(
+            uiState = shownUiState,
+            actions = viewModel,
+            onSelectMultiplier = viewModel::selectMultiplier,
+            onRetry = viewModel::retry,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -179,7 +181,7 @@ private fun AddRecipeToShoppingSessionFrame(
 
 @Composable
 internal fun SessionRecipeDiscardDialog(actions: SessionRecipeEditorActions) {
-    AlertDialog(
+    ConfirmationDialog(
         onDismissRequest = actions::keepEditing,
         title = { Text(stringResource(Res.string.session_recipe_editor_discard_title)) },
         confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },

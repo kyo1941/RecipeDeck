@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -58,15 +57,16 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
-import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_adjust
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease
@@ -117,7 +117,12 @@ fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed:
     LaunchedEffect(uiState) {
         if (uiState == AddRecipesInBulkUiState.Closed) onClosed()
     }
-    when (val current = rememberShownUiState(uiState, closed = AddRecipesInBulkUiState.Closed)) {
+    ShownUiState(uiState, closed = AddRecipesInBulkUiState.Closed) { shownUiState -> ShownPage(shownUiState, viewModel, modifier) }
+}
+
+@Composable
+private fun ShownPage(uiState: AddRecipesInBulkUiState, viewModel: AddRecipesInBulkViewModel, modifier: Modifier) {
+    when (uiState) {
         AddRecipesInBulkUiState.Closed -> Unit
         AddRecipesInBulkUiState.Loading -> LoadingPage(onCloseRequest = viewModel::requestClose, modifier = modifier)
         AddRecipesInBulkUiState.LoadFailed -> LoadFailedPage(
@@ -125,9 +130,9 @@ fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed:
             onCloseRequest = viewModel::requestClose,
             modifier = modifier,
         )
-        is AddRecipesInBulkUiState.Open -> when (val page = current.state.page) {
+        is AddRecipesInBulkUiState.Open -> when (val page = uiState.state.page) {
             is AddRecipesInBulkPage.Choosing -> ChoosingPage(
-                open = current,
+                open = uiState,
                 choosingPage = page,
                 onMultiplierIncrease = viewModel::increaseMultiplier,
                 onMultiplierDecrease = viewModel::decreaseMultiplier,
@@ -140,7 +145,7 @@ fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed:
                 modifier = modifier,
             )
             is AddRecipesInBulkPage.Cart -> CartPage(
-                open = current,
+                open = uiState,
                 cartPage = page,
                 onBackToChoosing = viewModel::backToChoosing,
                 onCartViewSelect = viewModel::selectView,
@@ -317,7 +322,7 @@ private fun ChoosingPage(
     }
 
     if (choosingPage.isConfirmingDiscard) {
-        AlertDialog(
+        ConfirmationDialog(
             onDismissRequest = onDiscardCancel,
             title = { Text(stringResource(Res.string.add_recipes_in_bulk_discard_title)) },
             confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(Res.string.add_recipes_in_bulk_discard)) } },
@@ -440,7 +445,7 @@ private fun CartPage(
     }
 
     if (cartPage.isConfirmingShoppingListAddition) {
-        AlertDialog(
+        ConfirmationDialog(
             onDismissRequest = onShoppingListAdditionCancel,
             title = { Text(stringResource(Res.string.recipe_cart_add_title)) },
             confirmButton = { TextButton(onClick = onShoppingListAdditionConfirm) { Text(stringResource(Res.string.recipe_cart_add_confirm)) } },

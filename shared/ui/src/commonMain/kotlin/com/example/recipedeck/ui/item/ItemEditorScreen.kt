@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -24,12 +23,13 @@ import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
-import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.item_create_title
 import com.example.recipedeck.ui.resources.item_editor_already_registered
@@ -57,7 +57,9 @@ fun CreateItemScreenHolder(viewModel: CreateItemViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == CreateItemUiState.Closed) onClosed()
     }
-    CreateItemScreen(rememberShownUiState(uiState, closed = CreateItemUiState.Closed), actions = viewModel, modifier = modifier)
+    ShownUiState(uiState, closed = CreateItemUiState.Closed) { shownUiState ->
+        CreateItemScreen(shownUiState, actions = viewModel, modifier = modifier)
+    }
 }
 
 @Composable
@@ -85,14 +87,16 @@ fun RenameItemScreenHolder(viewModel: RenameItemViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == RenameItemUiState.Closed) onClosed()
     }
-    RenameItemScreen(
-        uiState = rememberShownUiState(uiState, closed = RenameItemUiState.Closed),
-        actions = viewModel,
-        onRetry = viewModel::retry,
-        onMerge = viewModel::merge,
-        onMergeCancel = viewModel::cancelMerge,
-        modifier = modifier,
-    )
+    ShownUiState(uiState, closed = RenameItemUiState.Closed) { shownUiState ->
+        RenameItemScreen(
+            uiState = shownUiState,
+            actions = viewModel,
+            onRetry = viewModel::retry,
+            onMerge = viewModel::merge,
+            onMergeCancel = viewModel::cancelMerge,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -141,7 +145,7 @@ private fun RenameItemContent(title: String, editor: ItemEditorUiState, actions:
 
 @Composable
 private fun MergeConfirmation(itemToKeep: Item, onMerge: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
+    ConfirmationDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(Res.string.item_merge_title, itemToKeep.displayName.value)) },
         text = { Text(stringResource(Res.string.item_merge_description, itemToKeep.displayName.value)) },
@@ -192,7 +196,7 @@ private fun ItemEditorContent(
     }
 
     if (editor.phase == ItemEditorPhase.ConfirmingDiscard) {
-        AlertDialog(
+        ConfirmationDialog(
             onDismissRequest = actions::keepEditing,
             title = { Text(stringResource(Res.string.recipe_editor_discard_title)) },
             confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },

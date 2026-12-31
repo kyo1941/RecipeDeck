@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -43,10 +42,11 @@ import com.example.recipedeck.domain.amount.Quantity
 import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.amountText
-import com.example.recipedeck.ui.rememberShownUiState
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
 import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
@@ -87,20 +87,22 @@ fun RecipeScreenHolder(
     LaunchedEffect(uiState) {
         if (uiState == RecipeUiState.Closed) onBack()
     }
-    RecipeScreen(
-        rememberShownUiState(uiState, closed = RecipeUiState.Closed),
-        onBack = { if (uiState != RecipeUiState.Closed) onBack() },
-        onEditClick = onEditClick,
-        onAddToShoppingListClick = onAddToShoppingListClick,
-        onRetry = viewModel::retry,
-        onUndoAddition = viewModel::undoAddition,
-        onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
-        onDeletionRequest = viewModel::requestDeletion,
-        onDeletionCancel = viewModel::cancelDeletion,
-        onDeletionConfirm = viewModel::confirmDeletion,
-        onDeletionFailureNoticeFinished = viewModel::discardDeletionFailure,
-        modifier = modifier,
-    )
+    ShownUiState(uiState, closed = RecipeUiState.Closed) { shownUiState ->
+        RecipeScreen(
+            shownUiState,
+            onBack = { if (uiState != RecipeUiState.Closed) onBack() },
+            onEditClick = onEditClick,
+            onAddToShoppingListClick = onAddToShoppingListClick,
+            onRetry = viewModel::retry,
+            onUndoAddition = viewModel::undoAddition,
+            onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
+            onDeletionRequest = viewModel::requestDeletion,
+            onDeletionCancel = viewModel::cancelDeletion,
+            onDeletionConfirm = viewModel::confirmDeletion,
+            onDeletionFailureNoticeFinished = viewModel::discardDeletionFailure,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -195,7 +197,7 @@ private fun ShownRecipe(
 
 @Composable
 private fun RecipeDeletionConfirmationDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    ConfirmationDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(Res.string.recipe_delete_title)) },
         text = { Text(stringResource(Res.string.recipe_delete_message)) },
