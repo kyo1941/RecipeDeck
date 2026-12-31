@@ -57,13 +57,10 @@ internal fun UnframedTextField(
         keyboardOptions = keyboardOptions,
         textStyle = textStyle.copy(color = if (enabled) colors.unfocusedTextColor else colors.disabledTextColor),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        modifier = modifier.semantics {
-            contentDescription = label
-            if (errorMessage != null) error(errorMessage)
-        },
+        modifier = modifier.semantics { if (errorMessage != null) error(errorMessage) },
         decorationBox = { innerTextField ->
             Box(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp),
+                Modifier.fieldName(label).fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp),
                 contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
             ) {
                 if (value.isEmpty()) Text(placeholder, color = placeholderColor, style = textStyle, modifier = Modifier.clearAndSetSemantics {})
@@ -98,10 +95,11 @@ internal fun FramedQuantityField(
         keyboardOptions = keyboardOptions,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (enabled) colors.unfocusedTextColor else colors.disabledTextColor),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        modifier = modifier.onFocusChanged { isFocused = it.isFocused }.semantics { contentDescription = label },
+        modifier = modifier.onFocusChanged { isFocused = it.isFocused },
         decorationBox = { innerTextField ->
             Box(
                 Modifier
+                    .fieldName(label)
                     .border(if (isFocused) 2.dp else 1.dp, frameColor, MaterialTheme.shapes.small)
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 12.dp),
@@ -120,3 +118,9 @@ internal fun FramedQuantityField(
         },
     )
 }
+
+/**
+ * 入力欄の中の要素に付ける。
+ * 入力欄そのものに付けると、TalkBack の文字単位の移動が、入力した文字ではなく欄の名前を対象にし、カーソルが進まない。
+ */
+private fun Modifier.fieldName(name: String) = semantics { contentDescription = name }
