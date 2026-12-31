@@ -18,6 +18,8 @@ describe('作業者に拒む操作', () => {
     'git push origin +HEAD',
     'git push origin --delete feature/a',
     'git push origin :feature/a',
+    'git push -d origin feature/a',
+    'git push origin feature/a +feature/b',
     'git -C ../other push --force',
     'cd a && git push -f',
     'GIT_TRACE=1 git push --force',

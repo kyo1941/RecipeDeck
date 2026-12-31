@@ -1,9 +1,6 @@
 'use strict';
 
-function isForcePush(options) {
-  return options.some((option) =>
-    /^--(force|mirror|delete)/.test(option) || /^-[a-z]*[fd]/.test(option) || /^[+:]./.test(option));
-}
+const { readPush } = require('./git-push.js');
 
 function findRequestWork({ kind, endpoint, sent, isChange }) {
   const isReviewReply = kind === 'rest' && /\/pulls\/\d+\/comments\/\d+\/replies$/.test(endpoint);
@@ -19,11 +16,11 @@ function findRequestWork({ kind, endpoint, sent, isChange }) {
   return undefined;
 }
 
-function findCoordinatorWork({ program, args: [command, action, ...options], request }) {
-  if (program === 'git') {
-    if (command === 'push' && isForcePush([action ?? '', ...options])) {
-      return 'force push と、リモートのブランチの削除はしない';
-    }
+function findCoordinatorWork(shellCommand) {
+  const { program, args: [command, action, ...options], request } = shellCommand;
+  const push = readPush(shellCommand);
+  if (push?.isForced || push?.isDeleting) {
+    return 'force push と、リモートのブランチの削除はしない';
   }
   if (program === 'gh') {
     if (command === 'stack') {
