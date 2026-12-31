@@ -75,9 +75,37 @@ describe('findVersionProblems', () => {
     assert.deepEqual(findVersionProblems(directory), ['versionName（0.2.0; echo）が 0.1.0 の形ではありません。']);
   });
 
-  it('versionCode を読み取れなければ止める', () => {
+  it('今の versionCode を読み取れなければ、理由を出して止める', () => {
     commitVersion({ name: '0.2.0', code: 'nextCode()' });
-    assert.throws(() => findVersionProblems(directory), /versionCode を1つに決められません/);
+    assert.deepEqual(findVersionProblems(directory), [
+      'androidApp/build.gradle.kts の versionCode を1つに決められません（見つかった数：0）。',
+    ]);
+  });
+
+  it('版を書いたファイルがなければ、理由を出して止める', () => {
+    fs.rmSync(path.join(directory, 'iosApp'), { recursive: true });
+    assert.deepEqual(findVersionProblems(directory), ['iosApp/Configuration/Config.xcconfig を読めません。']);
+  });
+
+  it('配布した版の形ではないタグとは比べない', () => {
+    commitVersion({ name: '0.2.0', code: 2 });
+    git('tag', 'v0.2.0-test');
+    git('tag', 'vnext');
+    assert.deepEqual(findVersionProblems(directory), []);
+  });
+
+  it('配布した版の versionCode を読み取れなければ、ほかの理由と一緒に出して止める', () => {
+    commitVersion({ name: '0.2.0', code: 'nextCode()' });
+    git('tag', 'v0.2.0');
+    git('rm', '-qr', 'androidApp');
+    git('-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'test');
+    git('tag', 'v0.3.0');
+    commitVersion({ name: '0.4.0', code: 1 });
+    assert.deepEqual(findVersionProblems(directory), [
+      'versionCode（1）が、v0.1.0 の 1 から増えていません。',
+      'v0.2.0 の versionCode を1つに決められません（見つかった数：0）。',
+      'v0.3.0 の androidApp/build.gradle.kts を読めません。',
+    ]);
   });
 });
 
