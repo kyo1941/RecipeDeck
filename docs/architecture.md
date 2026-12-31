@@ -332,6 +332,9 @@ erDiagram
   - 導出の元にしかならない値は private にし、使う側が導出される値を読むことをコンパイラで守る
   - 1回だけ起こす処理（保存、読み込み、閉じるときの残った編集の確定）は、ViewModel の関数が data class の関数の結果を見て直接起こす。今の状態に追いかけて合わせたいもの（編集中の残った編集の書き込み、Item の候補の検索）だけを `StateFlow` の監視で動かす。`StateFlow` は今の状態を持つものなので、1回だけの出来事を運ぶと、続けて変わった値がまとめられて落ちる（保存できない入力の直後に同じ入力で保存を押すと、保存が始まらなかった）
   - 画面を抜けることは、UiState の `Closed` で表し、画面がそれを見て遷移の関数を呼ぶ。ViewModel から画面への1回だけの出来事は、通知ではなく状態で渡す（[UI events](https://developer.android.com/topic/architecture/ui-layer/events)）。通知では、画面が受け取れない間の出来事が失われうるためである
+    - `Closed` になってから閉じる動きが終わるまでは、最後に見せていた状態を描き続ける（`ShownUiState`）。覚えるのは画面の側で、`〜ScreenHolder` が `〜Screen` に渡す前に、すべての画面で同じ部品を通す。`Closed` に中身を持たせないのは、閉じる間に何を描くかはデータにも操作の規則にも効かず、持たせると、閉じる処理のある ViewModel ごとに最後の中身を渡す処理が要るためである
+    - 確認ダイアログだけは、閉じる間は出さない（`ConfirmationDialog`）。ダイアログは画面とは別のウィンドウで、画面より後に閉じるので、出し続けると、戻った先の画面の上に残るためである。最後に見せていた状態は、確認中のことがある（破棄を選んだときと、削除が速く終わって削除中を描かなかったとき）。閉じる間かどうかは `ShownUiState` が `LocalIsClosing` で伝え、ダイアログの部品が自分で読む。画面ごとに確認中の状態を取り除く形にすると、ダイアログを出す条件を2か所に持つことになるためである
+    - ViewModel の状態は `Closed` なので、描き続けている中身から保存や入力の操作をしても、ViewModel は受け付けない。Recipe の画面で追加を元に戻す操作だけは、閉じる間も受け付ける。Session に追加した Recipe は元の Recipe を削除しても残るので、元に戻す意味が変わらず、押せる見た目のまま無視すると、戻せたと取り違えるためである。ViewModel を通らずに遷移を呼ぶ操作（Recipe の画面の戻る・編集・追加の遷移）は、`〜ScreenHolder` が `Closed` の間は呼ばない
 - UseCase は `invoke` を1つだけ持つ fun interface とし、同じファイルに、同じ名前の組み立てる関数を置いて、中身はその関数の中に書く。ViewModel はこの型で受け取るので、同じ型の引数（`name` と `memo` など）を引数の名前で呼び分けられ、同じ UseCase を受け取る ViewModel ごとに引数の並びを書き直さずに型の名前で受け取れる。`:shared:app` は組み立てた UseCase をそのまま渡し、テストは結果を返すラムダを渡す
   - Recipe の ID のように画面を開くときに決まる値は、ViewModel が受け取って UseCase に渡す。`:shared:app` で UseCase に束ねると、ViewModel のテストでは渡す値を確かめられないため
 - 画面が ViewModel を受け取る口は、`:shared:ui` の `ScreenViewModels` に置き、`AppGraph` が継ぐ。`:shared:ui` からグラフは見えないためである（「モジュール構成」）。画面は `viewModel { viewModels.… }` で受けるので、ViewModel を作るのはストアに無いときだけになる。Android の画面の回転でも作り直されない
@@ -670,6 +673,7 @@ Session の品目のつながりの付け替えは `ShoppingSession.withItemLink
 - 削除がどこまで進んだか（`RecipeDeletionStatus`）は、買い物を終える操作（`FinishShoppingStatus`）と同じ理由で、1つの enum で持ち、`RecipeUiState.Shown` にだけ入れる
 - 削除は、画面より長く生きるスコープ（`AppGraph` の `applicationScope`）で動かす。Recipe が消えると、残った編集（「UI の方針」）を消す前に画面が閉じうるためである。UseCase を呼び、結果を振り分けるのは、ほかの操作と同じく ViewModel が行い、外から渡すのはスコープだけにする
   - `viewModelScope` で動かし、残った編集を先に消す形は採らない。画面が閉じると後ろの処理が止まることを知らないと、順番の意味が読み取れないためである
+  - Recipe の画面で追加を元に戻す処理も、同じスコープで動かす。閉じる間も受け付ける（「UI の方針」）ので、`viewModelScope` では、閉じ終わったときに途中で止まりうるためである
 - 監視から Recipe がないと届いたら（`RecipeNoLongerExists`）、この画面で削除を始めていれば（`RecipeDeletionStatus.DELETING`）画面を閉じ（`Closed`）、そうでなければ見つからないことを示す（`NoLongerExists`）。見つからないことを示すのは、削除の直後にアプリが終わって画面が復元されたときなどである
   - 閉じるのは、削除の結果を受けたときではなく、監視から届いたときにする。監視のほうが先に届きうるので、結果を待つと、自分で削除したのに見つからないと一瞬示すことがあるためである
 

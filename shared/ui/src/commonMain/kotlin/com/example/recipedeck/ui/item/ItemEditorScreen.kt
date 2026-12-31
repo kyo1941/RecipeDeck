@@ -29,6 +29,7 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
@@ -59,7 +60,9 @@ fun CreateItemScreenHolder(viewModel: CreateItemViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == CreateItemUiState.Closed) onClosed()
     }
-    CreateItemScreen(uiState, actions = viewModel, modifier = modifier)
+    ShownUiState(uiState, closed = CreateItemUiState.Closed) { shownUiState ->
+        CreateItemScreen(shownUiState, actions = viewModel, modifier = modifier)
+    }
 }
 
 @Composable
@@ -76,7 +79,7 @@ fun CreateItemScreen(uiState: CreateItemUiState, actions: ItemEditorActions, mod
             actions = actions,
             modifier = modifier,
         )
-        CreateItemUiState.Closed -> ItemEditorFrame(title, actions, modifier) {}
+        CreateItemUiState.Closed -> Unit
     }
 }
 
@@ -87,14 +90,16 @@ fun RenameItemScreenHolder(viewModel: RenameItemViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == RenameItemUiState.Closed) onClosed()
     }
-    RenameItemScreen(
-        uiState = uiState,
-        actions = viewModel,
-        onRetry = viewModel::retry,
-        onMerge = viewModel::merge,
-        onMergeCancel = viewModel::cancelMerge,
-        modifier = modifier,
-    )
+    ShownUiState(uiState, closed = RenameItemUiState.Closed) { shownUiState ->
+        RenameItemScreen(
+            uiState = shownUiState,
+            actions = viewModel,
+            onRetry = viewModel::retry,
+            onMerge = viewModel::merge,
+            onMergeCancel = viewModel::cancelMerge,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -109,7 +114,8 @@ fun RenameItemScreen(
     val title = stringResource(Res.string.item_rename_title)
 
     when (uiState) {
-        RenameItemUiState.Loading, RenameItemUiState.Closed -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
+        RenameItemUiState.Closed -> Unit
+        RenameItemUiState.Loading -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         RenameItemUiState.LoadFailed -> ItemEditorFrame(title, actions, modifier) { contentModifier ->

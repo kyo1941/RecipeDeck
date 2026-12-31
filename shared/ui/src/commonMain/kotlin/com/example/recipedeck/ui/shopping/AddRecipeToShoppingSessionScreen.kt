@@ -50,6 +50,7 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
@@ -92,13 +93,15 @@ fun AddRecipeToShoppingSessionScreenHolder(
     LaunchedEffect(uiState) {
         if (uiState == AddRecipeToShoppingSessionUiState.Closed) onClosed()
     }
-    AddRecipeToShoppingSessionScreen(
-        uiState = uiState,
-        actions = viewModel,
-        onSelectMultiplier = viewModel::selectMultiplier,
-        onRetry = viewModel::retry,
-        modifier = modifier,
-    )
+    ShownUiState(uiState, closed = AddRecipeToShoppingSessionUiState.Closed) { shownUiState ->
+        AddRecipeToShoppingSessionScreen(
+            uiState = shownUiState,
+            actions = viewModel,
+            onSelectMultiplier = viewModel::selectMultiplier,
+            onRetry = viewModel::retry,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -110,7 +113,8 @@ fun AddRecipeToShoppingSessionScreen(
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
-        AddRecipeToShoppingSessionUiState.Loading, AddRecipeToShoppingSessionUiState.Closed ->
+        AddRecipeToShoppingSessionUiState.Closed -> Unit
+        AddRecipeToShoppingSessionUiState.Loading ->
             AddRecipeToShoppingSessionFrame(actions, modifier) { contentModifier ->
                 CenteredContent(contentModifier) { CircularProgressIndicator() }
             }
