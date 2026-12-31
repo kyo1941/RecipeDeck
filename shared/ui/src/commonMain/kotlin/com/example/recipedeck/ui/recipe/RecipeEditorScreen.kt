@@ -51,6 +51,7 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.unitText
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
@@ -91,7 +92,9 @@ fun CreateRecipeScreenHolder(viewModel: CreateRecipeViewModel, onClosed: () -> U
     LaunchedEffect(uiState) {
         if (uiState == CreateRecipeUiState.Closed) onClosed()
     }
-    CreateRecipeScreen(uiState, actions = viewModel, modifier = modifier)
+    ShownUiState(uiState, closed = CreateRecipeUiState.Closed) { shownUiState ->
+        CreateRecipeScreen(shownUiState, actions = viewModel, modifier = modifier)
+    }
 }
 
 @Composable
@@ -99,7 +102,8 @@ fun CreateRecipeScreen(uiState: CreateRecipeUiState, actions: RecipeEditorAction
     val title = stringResource(Res.string.recipe_editor_title_create)
 
     when (uiState) {
-        CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+        CreateRecipeUiState.Closed -> Unit
+        CreateRecipeUiState.Loading -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         is CreateRecipeUiState.Editing -> RecipeEditorContent(title, uiState.editor, actions, modifier)
@@ -113,7 +117,9 @@ fun EditRecipeScreenHolder(viewModel: EditRecipeViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == EditRecipeUiState.Closed) onClosed()
     }
-    EditRecipeScreen(uiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    ShownUiState(uiState, closed = EditRecipeUiState.Closed) { shownUiState ->
+        EditRecipeScreen(shownUiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    }
 }
 
 @Composable
@@ -121,7 +127,8 @@ fun EditRecipeScreen(uiState: EditRecipeUiState, actions: RecipeEditorActions, o
     val title = stringResource(Res.string.recipe_editor_title_edit)
 
     when (uiState) {
-        EditRecipeUiState.Loading, EditRecipeUiState.Closed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+        EditRecipeUiState.Closed -> Unit
+        EditRecipeUiState.Loading -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         EditRecipeUiState.LoadFailed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
