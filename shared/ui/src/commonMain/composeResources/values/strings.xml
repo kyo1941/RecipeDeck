@@ -135,11 +135,12 @@
     <string name="item_no_longer_exists">この品目は見つかりません</string>
     <string name="item_create_title">品目を作る</string>
     <string name="item_rename_title">品目の名前を変える</string>
-    <string name="item_editor_already_registered">「%1$s」は登録済みです</string>
-    <string name="item_rename_already_registered">「%1$s」は登録済みです。保存を押すと、1つにまとめるかを確認します</string>
-    <string name="item_rename_affects_all_recipes">この品目を使うすべてのレシピで名前が変わります</string>
-    <string name="item_merge_title">品目をまとめますか？</string>
-    <string name="item_merge_description">同じ名前の品目が登録済みです\n編集中の品目は削除されます\nレシピの材料も置き換わります\n元に戻せません</string>
-    <string name="item_merge">削除してまとめる</string>
-    <string name="item_merge_cancel">まとめない</string>
+    <string name="item_editor_already_registered">同じ名前の品目が登録済みです。</string>
+    <string name="item_rename_effects">この品目を使うすべてのレシピで名前が変わります。\n同じ名前の品目がある場合は統合されます。</string>
+    <string name="item_merge_title">品目を統合しますか？</string>
+    <string name="item_merge_description">同じ名前の品目に統合されます。</string>
+    <string name="item_merge_before_label">変更前</string>
+    <string name="item_merge_target_label">統合先</string>
+    <string name="item_merge">統合する</string>
+    <string name="item_merge_cancel">統合しない</string>
 </resources>

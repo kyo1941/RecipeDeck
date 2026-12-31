@@ -1,5 +1,7 @@
 package com.example.recipedeck.ui.item
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.AndroidUiModes
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,12 +45,13 @@ import com.example.recipedeck.ui.resources.item_create_title
 import com.example.recipedeck.ui.resources.item_editor_already_registered
 import com.example.recipedeck.ui.resources.item_load_failed
 import com.example.recipedeck.ui.resources.item_merge
+import com.example.recipedeck.ui.resources.item_merge_before_label
 import com.example.recipedeck.ui.resources.item_merge_cancel
 import com.example.recipedeck.ui.resources.item_merge_description
+import com.example.recipedeck.ui.resources.item_merge_target_label
 import com.example.recipedeck.ui.resources.item_merge_title
 import com.example.recipedeck.ui.resources.item_no_longer_exists
-import com.example.recipedeck.ui.resources.item_rename_affects_all_recipes
-import com.example.recipedeck.ui.resources.item_rename_already_registered
+import com.example.recipedeck.ui.resources.item_rename_effects
 import com.example.recipedeck.ui.resources.item_rename_title
 import com.example.recipedeck.ui.resources.recipe_editor_discard
 import com.example.recipedeck.ui.resources.recipe_editor_discard_title
@@ -76,8 +81,8 @@ fun CreateItemScreen(uiState: CreateItemUiState, actions: ItemEditorActions, mod
         is CreateItemUiState.Editing -> ItemEditorContent(
             title = title,
             editor = uiState.editor,
-            alreadyRegisteredMessage = uiState.editor.registeredItem?.let {
-                stringResource(Res.string.item_editor_already_registered, it.displayName.value)
+            alreadyRegisteredFeedback = uiState.editor.registeredItem?.let {
+                DisplayNameFeedback.Error(stringResource(Res.string.item_editor_already_registered))
             },
             actions = actions,
             modifier = modifier,
@@ -130,7 +135,12 @@ fun RenameItemScreen(
         is RenameItemUiState.Editing -> RenameItemContent(title, uiState.editor, actions, modifier)
         is RenameItemUiState.ConfirmingMerge -> {
             RenameItemContent(title, uiState.editor, actions, modifier)
-            MergeConfirmation(onMerge = onMerge, onCancel = onMergeCancel)
+            MergeConfirmation(
+                beforeDisplayName = uiState.editor.initialDisplayName,
+                targetDisplayName = uiState.itemToKeep.displayName.value,
+                onMerge = onMerge,
+                onCancel = onMergeCancel,
+            )
         }
     }
 }
@@ -140,17 +150,17 @@ private fun RenameItemContent(title: String, editor: ItemEditorUiState, actions:
     ItemEditorContent(
         title = title,
         editor = editor,
-        alreadyRegisteredMessage = editor.registeredItem?.let {
-            stringResource(Res.string.item_rename_already_registered, it.displayName.value)
+        alreadyRegisteredFeedback = editor.registeredItem?.let {
+            DisplayNameFeedback.Notice(stringResource(Res.string.item_editor_already_registered))
         },
         actions = actions,
         modifier = modifier,
-        note = stringResource(Res.string.item_rename_affects_all_recipes),
+        note = stringResource(Res.string.item_rename_effects),
     )
 }
 
 @Composable
-private fun MergeConfirmation(onMerge: () -> Unit, onCancel: () -> Unit) {
+private fun MergeConfirmation(beforeDisplayName: String, targetDisplayName: String, onMerge: () -> Unit, onCancel: () -> Unit) {
     ConfirmationDialog(
         title = stringResource(Res.string.item_merge_title),
         confirmLabel = stringResource(Res.string.item_merge),
@@ -159,23 +169,59 @@ private fun MergeConfirmation(onMerge: () -> Unit, onCancel: () -> Unit) {
         onConfirm = onMerge,
         onCancel = onCancel,
         message = stringResource(Res.string.item_merge_description),
+        content = { MergeComparison(beforeDisplayName = beforeDisplayName, targetDisplayName = targetDisplayName) },
     )
+}
+
+@Composable
+private fun MergeComparison(beforeDisplayName: String, targetDisplayName: String) {
+    val colorScheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(colorScheme.surfaceVariant)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(Res.string.item_merge_before_label), color = colorScheme.onSurfaceVariant, style = typography.labelSmall)
+            Text(beforeDisplayName, color = colorScheme.onSurfaceVariant, style = typography.bodyMedium)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 10.dp), color = colorScheme.outlineVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(Res.string.item_merge_target_label), color = colorScheme.onSurfaceVariant, style = typography.labelSmall)
+            Text(
+                targetDisplayName,
+                color = colorScheme.onSurface,
+                style = typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
+    }
+}
+
+private sealed interface DisplayNameFeedback {
+    val text: String
+
+    data class Error(override val text: String) : DisplayNameFeedback
+    data class Notice(override val text: String) : DisplayNameFeedback
 }
 
 @Composable
 private fun ItemEditorContent(
     title: String,
     editor: ItemEditorUiState,
-    alreadyRegisteredMessage: String?,
+    alreadyRegisteredFeedback: DisplayNameFeedback?,
     actions: ItemEditorActions,
     modifier: Modifier,
     note: String? = null,
 ) {
     val isSaving = editor.phase == ItemEditorPhase.Saving
-    val errorMessage = if (editor.phase == ItemEditorPhase.DisplayNameRequired) {
-        stringResource(Res.string.recipe_editor_name_required)
+    val feedback = if (editor.phase == ItemEditorPhase.DisplayNameRequired) {
+        DisplayNameFeedback.Error(stringResource(Res.string.recipe_editor_name_required))
     } else {
-        alreadyRegisteredMessage
+        alreadyRegisteredFeedback
     }
 
     ItemEditorFrame(
@@ -189,7 +235,7 @@ private fun ItemEditorContent(
     ) { contentModifier ->
         Column(contentModifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             if (editor.phase == ItemEditorPhase.SaveFailed) SaveFailedMessage()
-            DisplayNameField(editor.displayName, errorMessage, isEditable = !isSaving, onDisplayNameChange = actions::changeDisplayName)
+            DisplayNameField(editor.displayName, feedback, isEditable = !isSaving, onDisplayNameChange = actions::changeDisplayName)
             if (note != null) {
                 Text(
                     note,
@@ -214,9 +260,14 @@ private fun ItemEditorContent(
 }
 
 @Composable
-private fun DisplayNameField(displayName: String, errorMessage: String?, isEditable: Boolean, onDisplayNameChange: (String) -> Unit) {
+private fun DisplayNameField(displayName: String, feedback: DisplayNameFeedback?, isEditable: Boolean, onDisplayNameChange: (String) -> Unit) {
     val label = stringResource(Res.string.recipe_editor_name)
+    val errorMessage = (feedback as? DisplayNameFeedback.Error)?.text
     val labelColor = if (errorMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val feedbackColor = when (feedback) {
+        is DisplayNameFeedback.Error -> MaterialTheme.colorScheme.error
+        is DisplayNameFeedback.Notice, null -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Column {
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 4.dp)) {
@@ -231,8 +282,8 @@ private fun DisplayNameField(displayName: String, errorMessage: String?, isEdita
                 placeholder = "",
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (errorMessage != null) {
-                Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (feedback != null) {
+                Text(feedback.text, color = feedbackColor, style = MaterialTheme.typography.bodySmall)
             }
         }
         HorizontalDivider(Modifier.padding(start = 20.dp))
@@ -364,8 +415,27 @@ private fun RenameItemScreenAlreadyRegisteredPreview() {
 }
 
 @Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
 @Composable
 private fun RenameItemScreenConfirmingMergePreview() {
+    previewItem?.let { RenameItemScreenPreview(RenameItemUiState.ConfirmingMerge(previewEditor.typedRegisteredName(), it)) }
+}
+
+@Preview
+@Composable
+private fun RenameItemScreenConfirmingMergeLongNamePreview() {
+    val target = NotBlankString.of("冷凍讃岐うどん")?.let { Item(ItemId("item-3"), it) }
+    target?.let {
+        val editor = ItemEditorUiState.startingWith(PREVIEW_LONG_DISPLAY_NAME)
+            .withDisplayNameChanged(it.displayName.value)
+            .alreadyRegistered(it)
+        RenameItemScreenPreview(RenameItemUiState.ConfirmingMerge(editor, it))
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 640, fontScale = 2f)
+@Composable
+private fun RenameItemScreenConfirmingMergeLargeTextPreview() {
     previewItem?.let { RenameItemScreenPreview(RenameItemUiState.ConfirmingMerge(previewEditor.typedRegisteredName(), it)) }
 }
 
