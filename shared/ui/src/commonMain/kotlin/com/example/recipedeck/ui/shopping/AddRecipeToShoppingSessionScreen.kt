@@ -47,6 +47,7 @@ import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
@@ -182,10 +183,12 @@ private fun AddRecipeToShoppingSessionFrame(
 @Composable
 internal fun SessionRecipeDiscardDialog(actions: SessionRecipeEditorActions) {
     ConfirmationDialog(
-        onDismissRequest = actions::keepEditing,
-        title = { Text(stringResource(Res.string.session_recipe_editor_discard_title)) },
-        confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },
-        dismissButton = { TextButton(onClick = actions::keepEditing) { Text(stringResource(Res.string.recipe_editor_keep_editing)) } },
+        title = stringResource(Res.string.session_recipe_editor_discard_title),
+        confirmLabel = stringResource(Res.string.recipe_editor_discard),
+        cancelLabel = stringResource(Res.string.recipe_editor_keep_editing),
+        confirmMeaning = ConfirmationMeaning.NEGATIVE,
+        onConfirm = actions::discard,
+        onCancel = actions::keepEditing,
     )
 }
 

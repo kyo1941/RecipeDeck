@@ -43,6 +43,7 @@ import com.example.recipedeck.domain.amount.QuantityNotation
 import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
@@ -198,11 +199,13 @@ private fun ShownRecipe(
 @Composable
 private fun RecipeDeletionConfirmationDialog(onCancel: () -> Unit, onConfirm: () -> Unit) {
     ConfirmationDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(Res.string.recipe_delete_title)) },
-        text = { Text(stringResource(Res.string.recipe_delete_message)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.recipe_delete_confirm)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.recipe_delete_cancel)) } },
+        title = stringResource(Res.string.recipe_delete_title),
+        confirmLabel = stringResource(Res.string.recipe_delete_confirm),
+        cancelLabel = stringResource(Res.string.recipe_delete_cancel),
+        confirmMeaning = ConfirmationMeaning.NEGATIVE,
+        onConfirm = onConfirm,
+        onCancel = onCancel,
+        message = stringResource(Res.string.recipe_delete_message),
     )
 }
 

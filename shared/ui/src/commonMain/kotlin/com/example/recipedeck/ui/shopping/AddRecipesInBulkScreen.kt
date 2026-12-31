@@ -58,6 +58,7 @@ import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
@@ -323,10 +324,12 @@ private fun ChoosingPage(
 
     if (choosingPage.isConfirmingDiscard) {
         ConfirmationDialog(
-            onDismissRequest = onDiscardCancel,
-            title = { Text(stringResource(Res.string.add_recipes_in_bulk_discard_title)) },
-            confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(Res.string.add_recipes_in_bulk_discard)) } },
-            dismissButton = { TextButton(onClick = onDiscardCancel) { Text(stringResource(Res.string.add_recipes_in_bulk_do_nothing)) } },
+            title = stringResource(Res.string.add_recipes_in_bulk_discard_title),
+            confirmLabel = stringResource(Res.string.add_recipes_in_bulk_discard),
+            cancelLabel = stringResource(Res.string.add_recipes_in_bulk_do_nothing),
+            confirmMeaning = ConfirmationMeaning.NEGATIVE,
+            onConfirm = onDiscard,
+            onCancel = onDiscardCancel,
         )
     }
 }
@@ -446,10 +449,12 @@ private fun CartPage(
 
     if (cartPage.isConfirmingShoppingListAddition) {
         ConfirmationDialog(
-            onDismissRequest = onShoppingListAdditionCancel,
-            title = { Text(stringResource(Res.string.recipe_cart_add_title)) },
-            confirmButton = { TextButton(onClick = onShoppingListAdditionConfirm) { Text(stringResource(Res.string.recipe_cart_add_confirm)) } },
-            dismissButton = { TextButton(onClick = onShoppingListAdditionCancel) { Text(stringResource(Res.string.add_recipes_in_bulk_do_nothing)) } },
+            title = stringResource(Res.string.recipe_cart_add_title),
+            confirmLabel = stringResource(Res.string.recipe_cart_add_confirm),
+            cancelLabel = stringResource(Res.string.add_recipes_in_bulk_do_nothing),
+            confirmMeaning = ConfirmationMeaning.POSITIVE,
+            onConfirm = onShoppingListAdditionConfirm,
+            onCancel = onShoppingListAdditionCancel,
         )
     }
 }

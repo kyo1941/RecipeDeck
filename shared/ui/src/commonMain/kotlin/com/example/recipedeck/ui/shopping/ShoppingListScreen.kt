@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,6 +65,8 @@ import com.example.recipedeck.domain.shopping.SessionRecipeId
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
@@ -96,7 +97,9 @@ import com.example.recipedeck.ui.resources.shopping_list_removed_item
 import com.example.recipedeck.ui.resources.shopping_list_removed_part_of_item
 import com.example.recipedeck.ui.resources.shopping_list_unpurchased_item_count
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -217,23 +220,15 @@ fun ShoppingListScreen(
 
 @Composable
 private fun FinishShoppingConfirmationDialog(hasUnpurchasedItems: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(Res.string.shopping_list_finish_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.shopping_list_finish_message), color = MaterialTheme.colorScheme.onSurface)
-                if (hasUnpurchasedItems) {
-                    Text(
-                        stringResource(Res.string.shopping_list_finish_unpurchased_items),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.shopping_list_finish_confirm)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.shopping_list_finish_cancel)) } },
+    ConfirmationDialog(
+        title = stringResource(Res.string.shopping_list_finish_title),
+        confirmLabel = stringResource(Res.string.shopping_list_finish_confirm),
+        cancelLabel = stringResource(Res.string.shopping_list_finish_cancel),
+        confirmMeaning = ConfirmationMeaning.POSITIVE,
+        onConfirm = onConfirm,
+        onCancel = onCancel,
+        message = stringResource(Res.string.shopping_list_finish_message),
+        note = if (hasUnpurchasedItems) stringResource(Res.string.shopping_list_finish_unpurchased_items) else null,
     )
 }
 
@@ -590,9 +585,20 @@ private fun ShoppingListScreenListedPreview() {
 @Preview
 @Composable
 private fun ShoppingListScreenConfirmingFinishPreview() {
+    ConfirmingFinishPreview(previewItems)
+}
+
+@Preview
+@Composable
+private fun ShoppingListScreenConfirmingFinishAllPurchasedPreview() {
+    ConfirmingFinishPreview(previewItems.map { it.copy(isPurchased = true) }.toImmutableList())
+}
+
+@Composable
+private fun ConfirmingFinishPreview(items: ImmutableList<ShoppingListItemUiModel>) {
     ScreenPreview {
         ShoppingListScreen(
-            uiState = ShoppingListUiState.Shown(previewItems, FinishShoppingStatus.CONFIRMING),
+            uiState = ShoppingListUiState.Shown(items, FinishShoppingStatus.CONFIRMING),
             showsPurchaseSaveFailure = false,
             showsRemovalFailure = false,
             undoTarget = null,

@@ -1,27 +1,104 @@
 package com.example.recipedeck.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.recipedeck.ui.resources.Res
+import com.example.recipedeck.ui.resources.item_merge
+import com.example.recipedeck.ui.resources.item_merge_cancel
+import com.example.recipedeck.ui.resources.item_merge_description
+import com.example.recipedeck.ui.resources.item_merge_title
+import org.jetbrains.compose.resources.stringResource
 
-/**
- * 画面が閉じる間は出さない。
- * ダイアログは画面とは別に閉じるので、最後に見せていた状態のまま出し続けると、画面が閉じた後まで残るため。
- */
+internal enum class ConfirmationMeaning { POSITIVE, NEGATIVE }
+
 @Composable
 internal fun ConfirmationDialog(
-    onDismissRequest: () -> Unit,
-    title: @Composable () -> Unit,
-    confirmButton: @Composable () -> Unit,
-    dismissButton: @Composable () -> Unit,
-    text: @Composable (() -> Unit)? = null,
+    title: String,
+    confirmLabel: String,
+    cancelLabel: String,
+    confirmMeaning: ConfirmationMeaning,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    message: String? = null,
+    note: String? = null,
 ) {
     if (LocalIsClosing.current) return
 
+    val colorScheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val confirmColors = when (confirmMeaning) {
+        ConfirmationMeaning.POSITIVE -> ButtonDefaults.buttonColors(colorScheme.primary, colorScheme.onPrimary)
+        ConfirmationMeaning.NEGATIVE -> ButtonDefaults.buttonColors(colorScheme.error, colorScheme.onError)
+    }
+
     AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = title,
-        text = text,
-        confirmButton = confirmButton,
-        dismissButton = dismissButton,
+        onDismissRequest = onCancel,
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(title, color = colorScheme.onSurface, style = typography.headlineSmall)
+                if (message != null) Text(message, Modifier.padding(top = 16.dp))
+                if (note != null) Text(note, Modifier.padding(top = 8.dp), style = typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceButton(confirmLabel, confirmColors, onConfirm)
+                ChoiceButton(cancelLabel, ButtonDefaults.textButtonColors(contentColor = colorScheme.primary), onCancel)
+            }
+        },
     )
+}
+
+@Composable
+private fun ChoiceButton(label: String, colors: ButtonColors, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = colors,
+        elevation = null,
+    ) { Text(label, textAlign = TextAlign.Center) }
+}
+
+@Preview(widthDp = 360, heightDp = 640, fontScale = 2f)
+@Composable
+private fun ConfirmationDialogLargeTextPreview() {
+    ItemMergeConfirmationPreview()
+}
+
+@Preview(widthDp = 640, heightDp = 320, fontScale = 2f)
+@Composable
+private fun ConfirmationDialogShortScreenPreview() {
+    ItemMergeConfirmationPreview()
+}
+
+@Composable
+private fun ItemMergeConfirmationPreview() {
+    ScreenPreview {
+        ConfirmationDialog(
+            title = stringResource(Res.string.item_merge_title),
+            confirmLabel = stringResource(Res.string.item_merge),
+            cancelLabel = stringResource(Res.string.item_merge_cancel),
+            confirmMeaning = ConfirmationMeaning.NEGATIVE,
+            onConfirm = {},
+            onCancel = {},
+            message = stringResource(Res.string.item_merge_description),
+        )
+    }
 }
