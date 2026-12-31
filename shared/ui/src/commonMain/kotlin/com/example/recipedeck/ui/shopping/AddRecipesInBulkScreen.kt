@@ -16,6 +16,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -34,7 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +55,8 @@ import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeIngredient
 import com.example.recipedeck.domain.recipe.RecipeStatus
+import com.example.recipedeck.domain.shopping.ShoppingListItemSource
+import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
@@ -80,6 +87,8 @@ import com.example.recipedeck.ui.resources.recipe_cart_edit
 import com.example.recipedeck.ui.resources.recipe_cart_empty
 import com.example.recipedeck.ui.resources.recipe_cart_includes_current_list
 import com.example.recipedeck.ui.resources.recipe_cart_ingredient
+import com.example.recipedeck.ui.resources.recipe_cart_item_added_from_cart
+import com.example.recipedeck.ui.resources.recipe_cart_item_purchased
 import com.example.recipedeck.ui.resources.recipe_cart_place
 import com.example.recipedeck.ui.resources.recipe_cart_preview_failed
 import com.example.recipedeck.ui.resources.recipe_cart_remove
@@ -494,10 +503,23 @@ private fun ItemInCartContent(item: RecipeCartPreview.ItemInCart) {
 
 @Composable
 private fun ItemAfterShoppingListAdditionContent(item: RecipeCartPreview.ItemAfterShoppingListAddition) {
+    val addedFromCartStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+    val purchasedNameStyle = TextStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
+    val (nameStyle, amountStyle) = when (item.status) {
+        RecipeCartPreview.ItemStatus.ADDED_FROM_CART -> addedFromCartStyle to addedFromCartStyle
+        RecipeCartPreview.ItemStatus.UNPURCHASED -> TextStyle.Default to TextStyle.Default
+        RecipeCartPreview.ItemStatus.PURCHASED -> purchasedNameStyle to TextStyle.Default
+    }
+    val spokenStatus = when (item.status) {
+        RecipeCartPreview.ItemStatus.ADDED_FROM_CART -> stringResource(Res.string.recipe_cart_item_added_from_cart)
+        RecipeCartPreview.ItemStatus.UNPURCHASED -> null
+        RecipeCartPreview.ItemStatus.PURCHASED -> stringResource(Res.string.recipe_cart_item_purchased)
+    }
+
     ListItem(
-        leadingContent = { Checkbox(checked = item.isPurchased, onCheckedChange = null, enabled = false) },
-        headlineContent = { Text(item.displayName) },
-        trailingContent = { Text(combinedAmountText(item.combinedAmount)) },
+        modifier = Modifier.semantics { if (spokenStatus != null) stateDescription = spokenStatus },
+        headlineContent = { Text(item.displayName, style = LocalTextStyle.current.merge(nameStyle)) },
+        trailingContent = { Text(combinedAmountText(item.combinedAmount), style = LocalTextStyle.current.merge(amountStyle)) },
     )
 }
 
@@ -591,14 +613,20 @@ private fun CartPageItemsPreview() {
 @Preview
 @Composable
 private fun CartPageItemsAfterShoppingListAdditionPreview() {
-    val combined = CombinedAmount.of(emptyList())
+    val (onePiece, grams) = previewRecipeFound().ingredients.map { it.amount }
+    fun combined(vararg amounts: Amount?) =
+        CombinedAmount.of(amounts.map { ShoppingListItemSource.Manual(ShoppingListItemSourceId("preview"), it, isPurchased = false) })
     CartPagePreview(
         state = previewState.cartOpened().copy(view = RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION),
         preview = RecipeCartPreview.Shown(
             itemsInCart = persistentListOf(),
             itemsAfterShoppingListAddition = persistentListOf(
-                RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined, isPurchased = false),
-                RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined, isPurchased = true),
+                RecipeCartPreview.ItemAfterShoppingListAddition("長ネギ", combined(onePiece), RecipeCartPreview.ItemStatus.UNPURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚ひき肉", combined(grams), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豆腐", combined(onePiece, onePiece), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("豚バラ肉（薄切り・しゃぶしゃぶ用・国産）", combined(grams), RecipeCartPreview.ItemStatus.ADDED_FROM_CART),
+                RecipeCartPreview.ItemAfterShoppingListAddition("しょうゆ", combined(null), RecipeCartPreview.ItemStatus.PURCHASED),
+                RecipeCartPreview.ItemAfterShoppingListAddition("有機栽培のカットトマト缶（食塩不使用・4個パック）", combined(grams), RecipeCartPreview.ItemStatus.PURCHASED),
             ),
         ),
     )
