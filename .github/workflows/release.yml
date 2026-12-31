@@ -108,6 +108,12 @@ jobs:
   draft-release:
     name: Create the draft release
     needs: [build, sign]
+    # 2つの実行が同時に進むと、どちらも下書きがないと判断して、2つ作ってしまうため、1つずつ進める。
+    # 既定では、待っている実行が後から来た実行に取り消されるため、すべて順番に待たせる。
+    concurrency:
+      group: draft-release
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
