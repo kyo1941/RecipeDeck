@@ -302,7 +302,7 @@ function cleanUp(directory, number, currentDirectory, pause) {
       ...removeLocalBranch(directory, pullRequest, currentDirectory),
       ...forgetRemoteBranch(directory, pullRequest.headRefName, pause),
     ],
-    others: describeOthers(directory, pullRequest),
+    merged: pullRequest,
   };
 }
 
@@ -341,10 +341,10 @@ function main([command, number, commit, ...rest], currentDirectory = process.cwd
   }
   console.log(`#${number} は${isMerged ? 'すでにマージ済み' : 'マージした'}`);
 
-  const { closedIssues, left, others } = cleanUp(directory, number, currentDirectory, pause);
+  const { closedIssues, left, merged } = cleanUp(directory, number, currentDirectory, pause);
   printList('閉じた issue', closedIssues);
   printList('片付けで残ったもの', left);
-  printList('開いている PR', others);
+  printList('開いている PR', describeOthers(directory, merged));
   return left.length === 0;
 }
 

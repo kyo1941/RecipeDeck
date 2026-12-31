@@ -183,6 +183,13 @@ describe('merge-pr', () => {
     assert.match(output, /閉じた issue:\n- #10/);
   });
 
+  it('残りの PR を調べられなくても、片付けの結果を伝える', () => {
+    openPullRequest(2, 'feature/other', 'other.txt', 'other');
+    changeGithub((github) => { github.repository.pullRequests.nodes[0].headRefOid = OTHER_COMMIT; });
+    assert.throws(() => run('merge'), /コンフリクトを調べられません/);
+    assert.match(output, /片付けで残ったもの:\n- なし/);
+  });
+
   it('確かめるだけなら、マージしない', () => {
     assert.equal(run('check'), true, output);
     assert.deepEqual(readGithub().merges, []);
