@@ -14,7 +14,8 @@
       "Bash(adb kill-server:*)",
       "Bash(pkill:*)",
       "Bash(killall:*)",
-      "Bash(./gradlew --stop:*)"
+      "Bash(*gradle* *--stop*)",
+      "Bash(*gradlew *properties*)"
     ]
   }
 }
