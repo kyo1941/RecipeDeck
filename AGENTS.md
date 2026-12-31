@@ -31,6 +31,11 @@ node .github/scripts/test-cases.js
 
 ## 確認コマンド
 
+Gradle と xcodebuild は、1台の Mac で同時に1つを目安にし、多くても合わせて2つまでにする。エミュレータかシミュレータを使っている間は1つにする。
+
+- xcodebuild も中で Gradle を呼ぶので、1つと数える
+- メモリ 24GB・10 コアの Mac での実測による。Gradle のデーモンは、`gradle.properties` のヒープの上限（2GB）を超えて最大 5.5GB を使い、2つ重なるとコアをほぼ使い切った。エミュレータは 2.5GB を使った
+
 ```sh
 ./gradlew :shared:domain:jvmTest :shared:domain:iosSimulatorArm64Test
 ./gradlew :shared:usecase:jvmTest :shared:usecase:iosSimulatorArm64Test
