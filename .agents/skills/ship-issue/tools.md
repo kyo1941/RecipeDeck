@@ -9,12 +9,11 @@
 
 ## ほかの AI に任せるとき
 
-Codex や Antigravity などには、Claude Code の拒む設定と仕組みが効かない。
-依頼の文に、[worker.md](worker.md) を読むことと、次のことをしないことを書く。
+秘密の入ったファイルを読む操作と、ほかの作業のプログラムまで止める操作は、[deny-shared-risks.js](../../hooks/deny-shared-risks.js) が Codex と Antigravity でも拒む。
+Codex では、人が `/hooks` で一度信頼するまで動かず、中身が変わると信頼し直すまで動かない。
 
-- force push、PR のマージ、draft の解除、ラベルと issue の変更、レビューの依頼
-- `adb kill-server`、`gradlew --stop`、`pkill`、`killall`
-- 秘密の入ったファイル（`~/.gradle/gradle.properties`、鍵）を開くこと
+まとめ役の仕事に当たるコマンドは、Claude Code の作業者にしか拒まれない。
+依頼の文に、[worker.md](worker.md) を読むことと、force push、PR のマージ、draft の解除、ラベルと issue の変更、レビューの依頼をしないことを書く。
 
 終わったら、報告だけでなく `git status`・差分・プロセスを自分で見る。
 

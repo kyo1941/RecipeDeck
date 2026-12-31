@@ -4,13 +4,20 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
 const WRAPPERS = new Set([
-  'command', 'env', 'exec', 'nohup', 'time', 'if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{',
+  'command', 'env', 'exec', 'nohup', 'time', 'if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{', 'timeout', 'xargs',
 ]);
 const SHELLS = new Set(['bash', 'sh', 'zsh']);
 const OPTIONS_WITH_VALUE = { git: new Set(['-C', '-c']), gh: new Set(['-R', '--repo']) };
 
-function removeHeredocBodies(script) {
-  return script.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[^]*?\n)??[ \t]*\2(?=\n|$)/g, ' $3');
+function keepExecutedHeredocs(script) {
+  const heredoc = /([^\n]*)<<-?\s*(['"]?)(\w+)\2([^\n]*)\n([^]*?\n)??[ \t]*\3(?=\n|$)/g;
+  return script.replace(heredoc, (_, before, quote, name, after, body = '') => {
+    const isScript = /(?:^|[\s;&|(/])(?:bash|sh|zsh)(?:\s+-s)?\s*$/.test(before) || /\|\s*(?:bash|sh|zsh)\b/.test(after);
+    const executed = isScript
+      ? [body]
+      : quote ? [] : [...body.matchAll(/(?<!\\)(?:\$\(([^)]*)\)|`([^`]*)`)/g)].map(([, dollar, backtick]) => dollar ?? backtick);
+    return [before + after, ...executed].join('\n');
+  });
 }
 
 // 引用符の中の文章（コミットの本文など）に出てくるコマンドの名前を、実行するものと取り違えないように、語に分けてから見る
@@ -24,7 +31,7 @@ function splitCommands(script) {
     }
     word = null;
   };
-  for (const [, single, double, escaped, separator, space, comment, plain] of removeHeredocBodies(script).matchAll(token)) {
+  for (const [, single, double, escaped, separator, space, comment, plain] of keepExecutedHeredocs(script).matchAll(token)) {
     if (separator !== undefined) {
       finishWord();
       commands.push([]);
@@ -51,7 +58,12 @@ function splitCommands(script) {
 function normalize(words) {
   let start = 0;
   while (start < words.length && (/^\w+=/.test(words[start]) || WRAPPERS.has(words[start]))) {
+    const isTimeout = words[start] === 'timeout';
     start += 1;
+    while (words[start]?.startsWith('-')) {
+      start += /^-[skIn]$/.test(words[start]) ? 2 : 1;
+    }
+    start += isTimeout ? 1 : 0;
   }
   const program = (words[start] ?? '').split('/').at(-1);
   const rest = words.slice(start + 1);
@@ -109,7 +121,7 @@ function findReason([program, command, action, ...options], script, directory) {
     if (command === 'pr' && ['merge', 'ready', 'close', 'reopen', 'review', 'lock', 'unlock'].includes(action)) {
       return `gh pr ${action} は、まとめ役が行う`;
     }
-    if (command === 'pr' && options.some((option) => /^(--(add-|remove-)?label\b|-l)/.test(option))) {
+    if (command === 'pr' && ['create', 'edit'].includes(action) && options.some((option) => /^(--(add-|remove-)?label\b|-l)/.test(option))) {
       return 'ラベルの変更は、まとめ役が行う';
     }
     if (command === 'pr' && action === 'create' && !options.some((option) => /^(--draft(=true)?|-d)$/.test(option))) {
@@ -119,6 +131,12 @@ function findReason([program, command, action, ...options], script, directory) {
     const mentionsReviewer = action === 'comment'
       && /@(claude|codex)\b/.test([...options, readBodyFile(options, directory), options.some((option) => /^(--body-file|-F)/.test(option)) ? script : ''].join('\n'));
     if (command === 'pr' && (requestsReviewer || mentionsReviewer)) {
+      return 'AI のレビューの依頼は、まとめ役が行う';
+    }
+    const apiInput = options[options.indexOf('--input') + 1] ?? '';
+    const apiFiles = [...options.join(' ').matchAll(/=@(\S+)/g)].map(([, file]) => file).concat(options.includes('--input') ? apiInput : []);
+    const apiBodies = apiFiles.map((file) => readBodyFile(['--body-file', file], directory));
+    if (command === 'api' && /@(claude|codex)\b/.test([...options, ...apiBodies].join('\n'))) {
       return 'AI のレビューの依頼は、まとめ役が行う';
     }
     if (command === 'api' && changesByApi([action ?? '', ...options])) {
