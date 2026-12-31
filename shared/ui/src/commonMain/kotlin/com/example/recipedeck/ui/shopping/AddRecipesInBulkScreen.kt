@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -58,6 +57,8 @@ import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.ShoppingListItemSource
 import com.example.recipedeck.domain.shopping.ShoppingListItemSourceId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.amountText
@@ -315,11 +316,13 @@ private fun ChoosingPage(
     }
 
     if (choosingPage.isConfirmingDiscard) {
-        AlertDialog(
-            onDismissRequest = onDiscardCancel,
-            title = { Text(stringResource(Res.string.add_recipes_in_bulk_discard_title)) },
-            confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(Res.string.add_recipes_in_bulk_discard)) } },
-            dismissButton = { TextButton(onClick = onDiscardCancel) { Text(stringResource(Res.string.add_recipes_in_bulk_do_nothing)) } },
+        ConfirmationDialog(
+            title = stringResource(Res.string.add_recipes_in_bulk_discard_title),
+            confirmLabel = stringResource(Res.string.add_recipes_in_bulk_discard),
+            cancelLabel = stringResource(Res.string.add_recipes_in_bulk_do_nothing),
+            confirmMeaning = ConfirmationMeaning.NEGATIVE,
+            onConfirm = onDiscard,
+            onCancel = onDiscardCancel,
         )
     }
 }
@@ -438,11 +441,13 @@ private fun CartPage(
     }
 
     if (cartPage.isConfirmingShoppingListAddition) {
-        AlertDialog(
-            onDismissRequest = onShoppingListAdditionCancel,
-            title = { Text(stringResource(Res.string.recipe_cart_add_title)) },
-            confirmButton = { TextButton(onClick = onShoppingListAdditionConfirm) { Text(stringResource(Res.string.recipe_cart_add_confirm)) } },
-            dismissButton = { TextButton(onClick = onShoppingListAdditionCancel) { Text(stringResource(Res.string.add_recipes_in_bulk_do_nothing)) } },
+        ConfirmationDialog(
+            title = stringResource(Res.string.recipe_cart_add_title),
+            confirmLabel = stringResource(Res.string.recipe_cart_add_confirm),
+            cancelLabel = stringResource(Res.string.add_recipes_in_bulk_do_nothing),
+            confirmMeaning = ConfirmationMeaning.POSITIVE,
+            onConfirm = onShoppingListAdditionConfirm,
+            onCancel = onShoppingListAdditionCancel,
         )
     }
 }
