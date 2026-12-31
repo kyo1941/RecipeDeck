@@ -34,7 +34,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -363,12 +362,6 @@ internal fun IngredientRow(
     val nameErrorMessage = if (isNameRequired) stringResource(Res.string.recipe_editor_ingredient_name_required) else null
     var editedName by remember { mutableStateOf(TextFieldValue(ingredient.name)) }
     val nameValue = editedName.copy(text = ingredient.name)
-
-    SideEffect {
-        if (nameValue.selection != editedName.selection || nameValue.composition != editedName.composition) {
-            editedName = nameValue
-        }
-    }
 
     Column {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {

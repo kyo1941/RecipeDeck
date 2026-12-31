@@ -40,10 +40,13 @@ class MemoFieldTest {
         return layouts.single().getCursorRect(cursor).translate(0f, node.positionInRoot.y)
     }
 
-    private fun ComposeUiTest.isVisibleIn(heightDp: Int, bottomMarginLines: Int = 0): Boolean {
+    private fun ComposeUiTest.isVisibleIn(heightDp: Int, bottomMarginLines: Int = 0, expectScrolled: Boolean = false): Boolean {
+        val field = onNode(hasSetTextAction())
+        val node = field.fetchSemanticsNode()
         val rect = cursorLineRect()
         val heightPx = heightDp * density.density
-        return rect.top >= 0f && rect.bottom + rect.height * bottomMarginLines <= heightPx
+        val stayedScrolled = !expectScrolled || (node.positionInRoot.y < 0f && node.config[SemanticsProperties.TextSelectionRange].end > 0)
+        return stayedScrolled && rect.top >= 0f && rect.bottom + rect.height * bottomMarginLines <= heightPx
     }
 
     @Test
@@ -82,7 +85,7 @@ class MemoFieldTest {
         onRoot().performTouchInput { click(Offset(40f, 500f * density)) }
         waitForIdle()
 
-        assertTrue(isVisibleIn(heightDp = 600, bottomMarginLines = 2))
+        assertTrue(isVisibleIn(heightDp = 600, bottomMarginLines = 2, expectScrolled = true))
     }
 
     @Test
@@ -104,7 +107,7 @@ class MemoFieldTest {
         height = 300.dp
         waitForIdle()
 
-        assertTrue(isVisibleIn(heightDp = 300, bottomMarginLines = 2))
+        assertTrue(isVisibleIn(heightDp = 300, bottomMarginLines = 2, expectScrolled = true))
     }
 
     @Test

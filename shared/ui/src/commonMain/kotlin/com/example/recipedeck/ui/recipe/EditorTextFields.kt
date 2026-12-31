@@ -155,6 +155,7 @@ internal fun MemoField(
             .focusProperties { currentCursorArea?.let { focusRect = it } }
             .bringIntoViewRequester(bringIntoViewRequester)
             .redirectBringIntoView(cursorArea)
+            // LazyColumn の item 直下に置く前提。キーボード表示で縮む親のビューポート高さを追うため。
             .onGloballyPositioned { viewportHeight = it.parentLayoutCoordinates?.size?.height ?: 0 }
             .onFocusChanged { isFocused = it.isFocused },
         decorationBox = { innerTextField ->
