@@ -32,6 +32,9 @@ function findCoordinatorWork(shellCommand) {
     if (command === 'label' && action !== 'list') {
       return 'ラベルの変更は、まとめ役が行う';
     }
+    if (command === 'release' && !['view', 'list', 'ls', 'download', 'verify', 'verify-asset'].includes(action)) {
+      return 'リリースの変更は、まとめ役が行う';
+    }
     if (command === 'pr' && ['merge', 'ready', 'close', 'reopen', 'review', 'lock', 'unlock'].includes(action)) {
       return `gh pr ${action} は、まとめ役が行う`;
     }

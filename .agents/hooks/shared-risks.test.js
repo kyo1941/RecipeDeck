@@ -90,16 +90,7 @@ describe('拒む操作', () => {
     'gh api "repos/a/b/actions/variables?x=1" -f name=X -f value=y',
     'gh api -X PUT "repos/a/b/environments/release?x=/contents/" --input body.json',
     "bash -euo pipefail <<'EOF'\ngh secret delete KEY\nEOF",
-    'gh release create v0.2.0 --draft',
-    'gh release edit v0.2.0 --draft=false',
     'gh release -R o/r delete v0.1.0 --yes --cleanup-tag',
-    'gh release delete-asset v0.1.0 mapping.txt',
-    'gh release upload v0.1.0 a.apk --clobber',
-    'gh api repos/a/b/releases -f tag_name=v0.2.0',
-    'gh api -X PATCH repos/a/b/releases/1 -F draft=false',
-    'gh api -X DELETE "repos/$REPOSITORY/releases/1"',
-    'gh api -X DELETE repos/a/b/releases/assets/1',
-    'gh api "https://uploads.github.com/repos/a/b/releases/1/assets?name=a.apk" --input a.apk',
     'gh api repos/a/b/git/refs -f ref=refs/tags/v0.2.0 -f sha=abc',
     "gh api repos/a/b/git/refs --input - <<'EOF'\n{\"ref\": \"refs/tags/v0.2.0\", \"sha\": \"abc\"}\nEOF",
     'gh api -X PATCH repos/a/b/git/refs/tags/v0.1.0 -f sha=abc',
@@ -193,14 +184,10 @@ describe('通す操作', () => {
     'gh pr comment 1 --body "approveDeployments の mutation は使わない"',
     'gh pr comment 1 --body "$(cat r.md)"',
     'git commit -m "docs: gh secret set は人が行う"',
-    'gh release list',
-    'gh release -R o/r view v0.1.0',
-    'gh release download v0.1.0 --pattern "*.apk"',
-    'gh release verify v0.1.0',
-    'gh release verify-asset v0.1.0 a.apk',
-    'gh api repos/a/b/releases',
-    'gh api repos/a/b/releases/tags/v0.1.0 --jq .id',
-    'gh api repos/a/b/releases/generate-notes -f tag_name=v0.2.0',
+    'gh release edit v0.2.0 --draft=false',
+    'gh release edit v0.2.0 --title v0.2.0 --notes-file notes.md',
+    'gh release delete v0.2.0 --yes',
+    'gh api -X PATCH repos/a/b/releases/1 -F draft=false',
     'gh api repos/a/b/git/refs/tags/v0.1.0',
     'gh api repos/a/b/git/refs -f ref=refs/heads/feature/a -f sha=abc',
     'gh api -X DELETE repos/a/b/git/refs/heads/feature/v0.2.0',
@@ -252,6 +239,10 @@ describe('長いコマンド', () => {
 
 it('人が行う操作を拒む理由に、GitHub の画面で行うと書く', () => {
   assert.match(findReason('gh secret set KEY'), /人が GitHub の画面で行う/);
+});
+
+it('配布した版のタグを拒む理由に、公開したときに付くと書く', () => {
+  assert.match(findReason('git push origin v0.2.0'), /リリースを公開したときに付く/);
 });
 
 it('Claude Code と Codex に、拒む形で返す', () => {

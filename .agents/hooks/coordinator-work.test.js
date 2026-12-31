@@ -104,6 +104,16 @@ describe('作業者に拒む操作', () => {
     'gh pr -R o/r create --title x',
     'gh api --silent -X PUT repos/a/b/pulls/1/merge',
     'gh secret set X --body y',
+    'gh release create v0.2.0 --draft',
+    'gh release edit v0.2.0 --draft=false',
+    'gh release edit v0.2.0 --notes-file notes.md',
+    'gh release -R o/r delete v0.2.0 --yes',
+    'gh release delete-asset v0.1.0 mapping.txt',
+    'gh release upload v0.1.0 a.apk --clobber',
+    'gh api -X PATCH repos/a/b/releases/1 -F draft=false',
+    'gh api -X DELETE repos/a/b/releases/assets/1',
+    'gh api "https://uploads.github.com/repos/a/b/releases/1/assets?name=a.apk" --input a.apk',
+    'git push origin v0.2.0',
   ]) {
     it(command, () => assert.notEqual(findDenial(command), undefined));
   }
@@ -157,6 +167,12 @@ describe('作業者に通す操作', () => {
     'gh issue -R o/r view 1',
     'gh label -R o/r list',
     'gh api --paginate repos/a/b/pulls/1/comments',
+    'gh release list',
+    'gh release -R o/r view v0.1.0',
+    'gh release download v0.1.0 --pattern "*.apk"',
+    'gh release verify v0.1.0',
+    'gh release verify-asset v0.1.0 a.apk',
+    'gh api repos/a/b/releases/tags/v0.1.0 --jq .id',
   ]) {
     it(command, () => assert.equal(findDenial(command), undefined));
   }

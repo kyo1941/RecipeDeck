@@ -23,12 +23,10 @@ const READING_ACTIONS = {
   variable: new Set(['list', 'ls', 'get']),
   ruleset: new Set(['list', 'ls', 'view', 'check']),
   rs: new Set(['list', 'ls', 'view', 'check']),
-  release: new Set(['list', 'ls', 'view', 'download', 'verify', 'verify-asset']),
 };
 // 名前だけではタグかブランチか分からないので、refs/tags/ を付けないものは、版の番号の形だけをタグと見る
 const RELEASE_TAG = /^(?:(?:refs\/)?tags\/[v$*]|v(?:\d+(?:\.\d|$)|\$))/;
 const GUARDED_ENDPOINTS = [
-  { endpoint: /\/releases(?!\/generate-notes$)(?:\/|$)/, work: 'リリースの変更' },
   { endpoint: /\/(?:pending_deployments|deployment_protection_rule)\b/, work: 'デプロイの承認と却下' },
   { endpoint: /\/(?:secrets|variables)(?:\/|$)/, work: 'GitHub の秘密と変数の変更' },
   { endpoint: /\/(?:environments\/|rulesets\b|branches\/(?:[^/]+\/){1,5}protection\b)/, work: 'Environment・ruleset・ブランチ保護の変更' },
@@ -57,9 +55,14 @@ function readsSecret({ program, args, redirects, directory }) {
   return files.some((file) => isSecretFile(file, directory));
 }
 
-function changesReleaseTag(push, request) {
+function changesReleaseTag(command) {
+  const { program, args: [group, ...options], request } = command;
+  const push = readPush(command);
   if (push) {
     return push.sendsAllTags || push.destinations.some((destination) => RELEASE_TAG.test(destination));
+  }
+  if (program === 'gh' && group === 'release') {
+    return options.some((option) => /^--cleanup-tag(?:=true)?$/.test(option));
   }
   if (request?.kind !== 'rest' || !request.isChange) {
     return false;
@@ -68,13 +71,9 @@ function changesReleaseTag(push, request) {
   return RELEASE_TAG.test(ref) || (ref === 'refs' && /\brefs\/tags\/[v$]/.test(request.sent.text));
 }
 
-function findHumanWork(command) {
-  const { program, args: [group, action], request } = command;
+function findHumanWork({ program, args: [group, action], request }) {
   if (program === 'gh' && READING_ACTIONS[group] && /^\w/.test(action ?? '') && !READING_ACTIONS[group].has(action)) {
     return `gh ${group} での変更は、${HUMAN_REASON}`;
-  }
-  if (changesReleaseTag(readPush(command), request)) {
-    return `配布した版のタグの変更は、${HUMAN_REASON}`;
   }
   if (!request?.isChange) {
     return undefined;
@@ -101,6 +100,9 @@ function findSharedRisk(command) {
     || (program === 'adb' && args.includes('kill-server'))
     || (isGradle && args.includes('--stop'))) {
     return 'ほかの作業のプログラムまで止まるので使わない。自分が起動したものだけを、プロセスの番号で止める';
+  }
+  if (changesReleaseTag(command)) {
+    return '配布した版のタグは、リリースを公開したときに付くので、手で足したり消したりしない';
   }
   return findHumanWork(command);
 }
