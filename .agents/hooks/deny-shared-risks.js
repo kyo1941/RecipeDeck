@@ -24,8 +24,8 @@ function findReason(command) {
   return undefined;
 }
 
-function findDenial({ tool_input: codexInput, toolCall }) {
-  const { command, CommandLine, Path } = codexInput ?? toolCall?.args ?? {};
+function findDenial({ tool_input: toolInput, toolCall }) {
+  const { command, CommandLine, Path } = toolInput ?? toolCall?.args ?? {};
   const line = command ?? CommandLine;
   if (typeof line === 'string') {
     return findReason(line);

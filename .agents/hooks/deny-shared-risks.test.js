@@ -50,7 +50,7 @@ describe('通す操作', () => {
   }
 });
 
-it('Codex に、拒む形で返す', () => {
+it('Claude Code と Codex に、拒む形で返す', () => {
   const output = runHook('codex', { tool_name: 'Bash', tool_input: { command: 'pkill a' } });
   assert.equal(output.hookSpecificOutput.permissionDecision, 'deny');
 });
