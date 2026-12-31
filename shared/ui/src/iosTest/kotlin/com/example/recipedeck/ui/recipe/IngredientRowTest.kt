@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -20,8 +21,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.recipedeck.domain.NotBlankString
@@ -30,6 +34,7 @@ import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.testing.Situation
 import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.ScreenPreview
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,6 +84,71 @@ class IngredientRowTest {
         onNodeWithText("豚こま肉", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
 
         assertTrue(layouts.single().getLineBottom(0) <= onNodeWithText("豚こま肉").fetchSemanticsNode().size.height)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 候補を選ぶと材料名のカーソルが末尾へ移る() = runComposeUiTest {
+        var name by mutableStateOf("")
+        setContent {
+            SingleIngredientRow(
+                name = name,
+                foundItems = if (name == "豚") persistentListOf(pork) else persistentListOf(),
+                onNameChange = { name = it },
+                onItemSelect = { name = it.displayName.value },
+            )
+        }
+        onAllNodes(hasSetTextAction())[0].performClick()
+        onAllNodes(hasSetTextAction())[0].performTextInput("豚")
+
+        onNodeWithText("豚こま肉").performClick()
+
+        assertEquals(
+            TextRange("豚こま肉".length),
+            nameField("豚こま肉").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange],
+        )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 材料名の途中で文字を打ってもカーソルが末尾へ飛ばない() = runComposeUiTest {
+        var name by mutableStateOf("豚肉")
+        setContent { SingleIngredientRow(name = name, onNameChange = { name = it }) }
+        nameField("豚肉").performClick()
+        nameField("豚肉").performTextInputSelection(TextRange(1))
+
+        nameField("豚肉").performTextInput("こま")
+
+        assertEquals(
+            TextRange(3),
+            nameField("豚こま肉").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange],
+        )
+    }
+
+    @Composable
+    private fun SingleIngredientRow(
+        name: String,
+        foundItems: ImmutableList<Item> = persistentListOf(),
+        onNameChange: (String) -> Unit = {},
+        onItemSelect: (Item) -> Unit = {},
+    ) {
+        ScreenPreview {
+            IngredientRow(
+                ingredient = IngredientForm.empty().withName(name),
+                isNameRequired = false,
+                isQuantityFocused = false,
+                isEditable = true,
+                onNameFocusChange = {},
+                onQuantityFocusChange = {},
+                onNameChange = onNameChange,
+                onQuantityChange = {},
+                onFractionSlash = {},
+                onUnitChange = {},
+                onRemove = {},
+                foundItems = foundItems,
+                onItemSelect = onItemSelect,
+            )
+        }
     }
 
     @Composable

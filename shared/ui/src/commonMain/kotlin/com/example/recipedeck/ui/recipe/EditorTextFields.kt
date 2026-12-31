@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,11 +56,7 @@ internal fun UnframedTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     val colors = OutlinedTextFieldDefaults.colors()
-    val placeholderColor = when {
-        !enabled -> colors.disabledPlaceholderColor
-        errorMessage != null -> MaterialTheme.colorScheme.error
-        else -> colors.unfocusedPlaceholderColor
-    }
+    val placeholderColor = placeholderColor(colors, enabled, errorMessage)
 
     BasicTextField(
         value = value,
@@ -74,6 +71,43 @@ internal fun UnframedTextField(
             UnframedDecoration(label, value.isEmpty(), placeholder, placeholderColor, textStyle, Alignment.CenterStart, innerTextField)
         },
     )
+}
+
+@Composable
+internal fun UnframedTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    textStyle: TextStyle = MaterialTheme.typography.titleMedium,
+    errorMessage: String? = null,
+    placeholder: String = label,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    val colors = OutlinedTextFieldDefaults.colors()
+    val placeholderColor = placeholderColor(colors, enabled, errorMessage)
+
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        singleLine = true,
+        keyboardOptions = keyboardOptions,
+        textStyle = textStyle.copy(color = if (enabled) colors.unfocusedTextColor else colors.disabledTextColor),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        modifier = modifier.semantics { if (errorMessage != null) error(errorMessage) },
+        decorationBox = { innerTextField ->
+            UnframedDecoration(label, value.text.isEmpty(), placeholder, placeholderColor, textStyle, Alignment.CenterStart, innerTextField)
+        },
+    )
+}
+
+@Composable
+private fun placeholderColor(colors: TextFieldColors, enabled: Boolean, errorMessage: String?): Color = when {
+    !enabled -> colors.disabledPlaceholderColor
+    errorMessage != null -> MaterialTheme.colorScheme.error
+    else -> colors.unfocusedPlaceholderColor
 }
 
 @Composable

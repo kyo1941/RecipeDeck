@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -359,14 +361,33 @@ internal fun IngredientRow(
     onItemSelect: (Item) -> Unit = {},
 ) {
     val nameErrorMessage = if (isNameRequired) stringResource(Res.string.recipe_editor_ingredient_name_required) else null
+    var editedName by remember { mutableStateOf(TextFieldValue(ingredient.name)) }
+    val nameValue = editedName.copy(text = ingredient.name)
+
+    SideEffect {
+        if (nameValue.selection != editedName.selection || nameValue.composition != editedName.composition) {
+            editedName = nameValue
+        }
+    }
 
     Column {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
-            FoundItemsAboveName(foundItems, ingredient.name, onItemSelect) {
+            FoundItemsAboveName(
+                foundItems = foundItems,
+                name = ingredient.name,
+                onItemSelect = { item ->
+                    val selectedName = item.displayName.value
+                    editedName = TextFieldValue(selectedName, TextRange(selectedName.length))
+                    onItemSelect(item)
+                },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     UnframedTextField(
-                        value = ingredient.name,
-                        onValueChange = onNameChange,
+                        value = nameValue,
+                        onValueChange = {
+                            editedName = it
+                            if (it.text != ingredient.name) onNameChange(it.text)
+                        },
                         label = stringResource(Res.string.recipe_editor_ingredient_name),
                         enabled = isEditable,
                         errorMessage = nameErrorMessage,
