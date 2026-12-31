@@ -2,6 +2,7 @@
 
 const os = require('node:os');
 
+const { readPush } = require('./git-push.js');
 const { resolvePath } = require('./shell-commands.js');
 
 const HOME = [/~\w*|\$HOME|\$\{HOME\}|(?<=["'])/.source, os.homedir().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')].join('|');
@@ -23,6 +24,8 @@ const READING_ACTIONS = {
   ruleset: new Set(['list', 'ls', 'view', 'check']),
   rs: new Set(['list', 'ls', 'view', 'check']),
 };
+// 名前だけではタグかブランチか分からないので、refs/tags/ を付けないものは、版の番号の形だけをタグと見る
+const RELEASE_TAG = /^(?:(?:refs\/)?tags\/[v$*]|v(?:\d+(?:\.\d|$)|\$))/;
 const GUARDED_ENDPOINTS = [
   { endpoint: /\/(?:pending_deployments|deployment_protection_rule)\b/, work: 'デプロイの承認と却下' },
   { endpoint: /\/(?:secrets|variables)(?:\/|$)/, work: 'GitHub の秘密と変数の変更' },
@@ -50,6 +53,22 @@ function readsSecret({ program, args, redirects, directory }) {
     ? [...operands, ...redirects.filter(({ operator }) => operator !== '<<').map(({ target }) => target)]
     : redirects.filter(({ operator }) => ['<', '<>'].includes(operator)).map(({ target }) => target);
   return files.some((file) => isSecretFile(file, directory));
+}
+
+function changesReleaseTag(command) {
+  const { program, args: [group, ...options], request } = command;
+  const push = readPush(command);
+  if (push) {
+    return push.sendsAllTags || push.destinations.some((destination) => RELEASE_TAG.test(destination));
+  }
+  if (program === 'gh' && group === 'release') {
+    return options.some((option) => /^--cleanup-tag(?:=true)?$/.test(option));
+  }
+  if (request?.kind !== 'rest' || !request.isChange) {
+    return false;
+  }
+  const [, ref = ''] = request.endpoint.split('/git/');
+  return RELEASE_TAG.test(ref) || (ref === 'refs' && /\brefs\/tags\/[v$]/.test(request.sent.text));
 }
 
 function findHumanWork({ program, args: [group, action], request }) {
@@ -81,6 +100,9 @@ function findSharedRisk(command) {
     || (program === 'adb' && args.includes('kill-server'))
     || (isGradle && args.includes('--stop'))) {
     return 'ほかの作業のプログラムまで止まるので使わない。自分が起動したものだけを、プロセスの番号で止める';
+  }
+  if (changesReleaseTag(command)) {
+    return '配布した版のタグは、リリースを公開したときに付くので、手で足したり消したりしない';
   }
   return findHumanWork(command);
 }
