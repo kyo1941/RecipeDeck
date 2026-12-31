@@ -280,7 +280,12 @@ private fun SessionRecipeEditorForm(
                 actions = actions,
             )
         }
-        item { SectionTitle(stringResource(Res.string.session_recipe_editor_extra_ingredients)) }
+        item {
+            SectionTitle(
+                stringResource(Res.string.session_recipe_editor_extra_ingredients),
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
         if (multiplierSelection != null) {
             item {
                 Text(
@@ -324,8 +329,8 @@ private fun SessionRecipeEditorForm(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 20.dp))
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = modifier.padding(horizontal = 20.dp))
 }
 
 @Composable
