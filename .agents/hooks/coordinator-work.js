@@ -1,9 +1,6 @@
 'use strict';
 
-function isForcePush(options) {
-  return options.some((option) =>
-    /^--(force|mirror|delete)/.test(option) || /^-[a-z]*[fd]/.test(option) || /^[+:]./.test(option));
-}
+const { readPush } = require('./git-push.js');
 
 function findRequestWork({ kind, endpoint, sent, isChange }) {
   const isReviewReply = kind === 'rest' && /\/pulls\/\d+\/comments\/\d+\/replies$/.test(endpoint);
@@ -19,11 +16,11 @@ function findRequestWork({ kind, endpoint, sent, isChange }) {
   return undefined;
 }
 
-function findCoordinatorWork({ program, args: [command, action, ...options], request }) {
-  if (program === 'git') {
-    if (command === 'push' && isForcePush([action ?? '', ...options])) {
-      return 'force push と、リモートのブランチの削除はしない';
-    }
+function findCoordinatorWork(shellCommand) {
+  const { program, args: [command, action, ...options], request } = shellCommand;
+  const push = readPush(shellCommand);
+  if (push?.isForced || push?.isDeleting) {
+    return 'force push と、リモートのブランチの削除はしない';
   }
   if (program === 'gh') {
     if (command === 'stack') {
@@ -34,6 +31,9 @@ function findCoordinatorWork({ program, args: [command, action, ...options], req
     }
     if (command === 'label' && action !== 'list') {
       return 'ラベルの変更は、まとめ役が行う';
+    }
+    if (command === 'release' && !['view', 'list', 'ls', 'download', 'verify', 'verify-asset'].includes(action)) {
+      return 'リリースの変更は、まとめ役が行う';
     }
     if (command === 'pr' && ['merge', 'ready', 'close', 'reopen', 'review', 'lock', 'unlock'].includes(action)) {
       return `gh pr ${action} は、まとめ役が行う`;

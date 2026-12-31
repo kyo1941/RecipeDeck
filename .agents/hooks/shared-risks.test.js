@@ -90,6 +90,35 @@ describe('拒む操作', () => {
     'gh api "repos/a/b/actions/variables?x=1" -f name=X -f value=y',
     'gh api -X PUT "repos/a/b/environments/release?x=/contents/" --input body.json',
     "bash -euo pipefail <<'EOF'\ngh secret delete KEY\nEOF",
+    'gh release -R o/r delete v0.1.0 --yes --cleanup-tag',
+    'gh api repos/a/b/git/refs -f ref=refs/tags/v0.2.0 -f sha=abc',
+    "gh api repos/a/b/git/refs --input - <<'EOF'\n{\"ref\": \"refs/tags/v0.2.0\", \"sha\": \"abc\"}\nEOF",
+    'gh api -X PATCH repos/a/b/git/refs/tags/v0.1.0 -f sha=abc',
+    'gh api -X DELETE "repos/$REPOSITORY/git/refs/tags/$TAG"',
+    'git push origin v0.2.0',
+    'git push origin v0.2.0-rc1',
+    'git push origin feature/a v0.2.0',
+    'git push -o ci.skip origin v0.2.0',
+    'git -C ../other push origin v0.2.0',
+    'git push origin "v$VERSION"',
+    'git push origin refs/tags/v0.2.0',
+    'git push origin tags/v0.2.0',
+    'git push origin tag v0.2.0',
+    'git push origin HEAD:refs/tags/v0.2.0',
+    'git push origin +v0.1.0',
+    'git push origin :v0.1.0',
+    'git push origin :refs/tags/v0.1.0',
+    'git push origin --delete v0.1.0',
+    'git push -d origin v0.1.0',
+    'git push origin "refs/tags/*"',
+    'git push --tags',
+    'git push origin HEAD --follow-tags',
+    'git push --mirror',
+    'git push --tag',
+    'git push origin HEAD --follow',
+    'git push --mirr',
+    'git push --pus ci.skip origin v0.2.0',
+    'git tag v0.2.0 && git push origin v0.2.0',
   ]) {
     it(command, () => assert.notEqual(findReason(command), undefined));
   }
@@ -155,6 +184,36 @@ describe('通す操作', () => {
     'gh pr comment 1 --body "approveDeployments の mutation は使わない"',
     'gh pr comment 1 --body "$(cat r.md)"',
     'git commit -m "docs: gh secret set は人が行う"',
+    'gh release edit v0.2.0 --draft=false',
+    'gh release edit v0.2.0 --title v0.2.0 --notes-file notes.md',
+    'gh release delete v0.2.0 --yes',
+    'gh api -X PATCH repos/a/b/releases/1 -F draft=false',
+    'gh api repos/a/b/git/refs/tags/v0.1.0',
+    'gh api repos/a/b/git/refs -f ref=refs/heads/feature/a -f sha=abc',
+    'gh api -X DELETE repos/a/b/git/refs/heads/feature/v0.2.0',
+    'gh api -X PUT repos/a/b/contents/releases/a.md --input body.json',
+    'git push',
+    'git push origin feature/a',
+    'git push -u origin HEAD',
+    'git push origin feature/v0.2.0',
+    'git push origin video',
+    'git push origin v2-layout',
+    'git push origin refs/heads/v0.2.0',
+    'git push origin v0.1.0:refs/heads/fix/a',
+    'git push origin --delete feature/a',
+    'git push --force-with-lease origin feature/a',
+    'git push --no-follow-tags origin feature/a',
+    'git push --no-follow origin feature/a',
+    'git push --thin origin feature/a',
+    'git push --force-w=feature/a:abc origin feature/a',
+    'git -C ../v0.2.0 push origin feature/a',
+    'git fetch --tags',
+    'git tag --list "v*"',
+    'git tag v0.2.0',
+    'git tag -d v0.2.0',
+    'git show v0.1.0',
+    'git commit -m "docs: git push origin v0.2.0 は使わない"',
+    'node .agents/skills/merge-pr/scripts/merge-pr.js merge 1 abc',
   ]) {
     it(command, () => assert.equal(findReason(command), undefined));
   }
@@ -180,6 +239,10 @@ describe('長いコマンド', () => {
 
 it('人が行う操作を拒む理由に、GitHub の画面で行うと書く', () => {
   assert.match(findReason('gh secret set KEY'), /人が GitHub の画面で行う/);
+});
+
+it('配布した版のタグを拒む理由に、公開したときに付くと書く', () => {
+  assert.match(findReason('git push origin v0.2.0'), /リリースを公開したときに付く/);
 });
 
 it('Claude Code と Codex に、拒む形で返す', () => {
