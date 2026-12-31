@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -24,6 +23,8 @@ import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.navigation.CloseBackHandler
@@ -139,12 +140,14 @@ private fun RenameItemContent(title: String, editor: ItemEditorUiState, actions:
 
 @Composable
 private fun MergeConfirmation(itemToKeep: Item, onMerge: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(Res.string.item_merge_title, itemToKeep.displayName.value)) },
-        text = { Text(stringResource(Res.string.item_merge_description, itemToKeep.displayName.value)) },
-        confirmButton = { TextButton(onClick = onMerge) { Text(stringResource(Res.string.item_merge)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.item_merge_cancel)) } },
+    ConfirmationDialog(
+        title = stringResource(Res.string.item_merge_title, itemToKeep.displayName.value),
+        confirmLabel = stringResource(Res.string.item_merge),
+        cancelLabel = stringResource(Res.string.item_merge_cancel),
+        confirmMeaning = ConfirmationMeaning.NEGATIVE,
+        onConfirm = onMerge,
+        onCancel = onCancel,
+        message = { Text(stringResource(Res.string.item_merge_description, itemToKeep.displayName.value)) },
     )
 }
 
@@ -190,11 +193,13 @@ private fun ItemEditorContent(
     }
 
     if (editor.phase == ItemEditorPhase.ConfirmingDiscard) {
-        AlertDialog(
-            onDismissRequest = actions::keepEditing,
-            title = { Text(stringResource(Res.string.recipe_editor_discard_title)) },
-            confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },
-            dismissButton = { TextButton(onClick = actions::keepEditing) { Text(stringResource(Res.string.recipe_editor_keep_editing)) } },
+        ConfirmationDialog(
+            title = stringResource(Res.string.recipe_editor_discard_title),
+            confirmLabel = stringResource(Res.string.recipe_editor_discard),
+            cancelLabel = stringResource(Res.string.recipe_editor_keep_editing),
+            confirmMeaning = ConfirmationMeaning.NEGATIVE,
+            onConfirm = actions::discard,
+            onCancel = actions::keepEditing,
         )
     }
 }

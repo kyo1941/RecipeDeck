@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,6 +47,8 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.unitText
@@ -150,11 +151,13 @@ private fun RecipeEditorContent(title: String, editor: RecipeEditorUiState, acti
     ) { contentModifier -> RecipeEditorForm(editor, actions, contentModifier) }
 
     if (editor.isConfirmingDiscard) {
-        AlertDialog(
-            onDismissRequest = actions::keepEditing,
-            title = { Text(stringResource(Res.string.recipe_editor_discard_title)) },
-            confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },
-            dismissButton = { TextButton(onClick = actions::keepEditing) { Text(stringResource(Res.string.recipe_editor_keep_editing)) } },
+        ConfirmationDialog(
+            title = stringResource(Res.string.recipe_editor_discard_title),
+            confirmLabel = stringResource(Res.string.recipe_editor_discard),
+            cancelLabel = stringResource(Res.string.recipe_editor_keep_editing),
+            confirmMeaning = ConfirmationMeaning.NEGATIVE,
+            onConfirm = actions::discard,
+            onCancel = actions::keepEditing,
         )
     }
 }
