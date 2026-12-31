@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui.item
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,7 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.tooling.preview.AndroidUiModes
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +35,7 @@ import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
+import com.example.recipedeck.ui.recipe.UnframedTextField
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.item_create_title
 import com.example.recipedeck.ui.resources.item_editor_already_registered
@@ -184,19 +187,17 @@ private fun ItemEditorContent(
             TextButton(onClick = actions::save, enabled = !isSaving) { Text(stringResource(Res.string.recipe_editor_save)) }
         },
     ) { contentModifier ->
-        Column(contentModifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(contentModifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             if (editor.phase == ItemEditorPhase.SaveFailed) SaveFailedMessage()
-            OutlinedTextField(
-                value = editor.displayName,
-                onValueChange = actions::changeDisplayName,
-                enabled = !isSaving,
-                label = { Text(stringResource(Res.string.recipe_editor_name)) },
-                isError = errorMessage != null,
-                supportingText = errorMessage?.let { { Text(it) } },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-            if (note != null) Text(note, modifier = Modifier.padding(horizontal = 16.dp))
+            DisplayNameField(editor.displayName, errorMessage, isEditable = !isSaving, onDisplayNameChange = actions::changeDisplayName)
+            if (note != null) {
+                Text(
+                    note,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 
@@ -213,6 +214,32 @@ private fun ItemEditorContent(
 }
 
 @Composable
+private fun DisplayNameField(displayName: String, errorMessage: String?, isEditable: Boolean, onDisplayNameChange: (String) -> Unit) {
+    val label = stringResource(Res.string.recipe_editor_name)
+    val labelColor = if (errorMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column {
+        Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 4.dp)) {
+            Text(label, color = labelColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clearAndSetSemantics {})
+            UnframedTextField(
+                value = displayName,
+                onValueChange = onDisplayNameChange,
+                label = label,
+                enabled = isEditable,
+                textStyle = MaterialTheme.typography.headlineSmall,
+                errorMessage = errorMessage,
+                placeholder = "",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (errorMessage != null) {
+                Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 20.dp))
+    }
+}
+
+@Composable
 private fun ItemEditorFrame(
     title: String,
     actions: ItemEditorActions,
@@ -225,11 +252,14 @@ private fun ItemEditorFrame(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
-                actions = topBarActions,
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(title) },
+                    navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
+                    actions = topBarActions,
+                )
+                HorizontalDivider()
+            }
         },
     ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
@@ -245,6 +275,8 @@ private object PreviewItemEditorActions : ItemEditorActions {
 private val previewItem = NotBlankString.of("玉ねぎ")?.let { Item(ItemId("item-1"), it) }
 
 private val previewEditor = ItemEditorUiState.startingWith("玉ねき")
+
+private const val PREVIEW_LONG_DISPLAY_NAME = "国産小麦を使った、もちもち食感の冷凍讃岐うどん（5食入り）"
 
 private fun ItemEditorUiState.typedRegisteredName(): ItemEditorUiState {
     val typed = withDisplayNameChanged("玉ねぎ")
@@ -275,6 +307,14 @@ private fun CreateItemScreenDisplayNameRequiredPreview() {
 
 @Preview
 @Composable
+private fun CreateItemScreenSaveFailedPreview() {
+    ScreenPreview {
+        CreateItemScreen(CreateItemUiState.Editing(previewEditor.saveFailed()), PreviewItemEditorActions)
+    }
+}
+
+@Preview
+@Composable
 private fun CreateItemScreenConfirmingDiscardPreview() {
     val editor = ItemEditorUiState.startingWith("").withDisplayNameChanged("玉ねぎ")
     val confirming = checkNotNull((editor.closeRequested() as? ItemEditorStatus.InProgress)?.editor) { "変更があるときは、閉じる前に確認するはず" }
@@ -283,11 +323,41 @@ private fun CreateItemScreenConfirmingDiscardPreview() {
 
 @Preview
 @Composable
+private fun RenameItemScreenLoadingPreview() {
+    RenameItemScreenPreview(RenameItemUiState.Loading)
+}
+
+@Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
+@Composable
 private fun RenameItemScreenEditingPreview() {
     RenameItemScreenPreview(RenameItemUiState.Editing(previewEditor))
 }
 
 @Preview
+@Composable
+private fun RenameItemScreenLongDisplayNamePreview() {
+    val item = NotBlankString.of(PREVIEW_LONG_DISPLAY_NAME)?.let { Item(ItemId("item-2"), it) }
+    item?.let {
+        RenameItemScreenPreview(RenameItemUiState.Editing(ItemEditorUiState.startingWith(PREVIEW_LONG_DISPLAY_NAME).alreadyRegistered(it)))
+    }
+}
+
+@Preview
+@Composable
+private fun RenameItemScreenSavingPreview() {
+    previewEditor.saveRequested()?.let { RenameItemScreenPreview(RenameItemUiState.Editing(it)) }
+}
+
+@Preview
+@Composable
+private fun RenameItemScreenConfirmingDiscardPreview() {
+    val confirming = previewEditor.withDisplayNameChanged("玉ねぎ").closeRequested()
+    if (confirming is ItemEditorStatus.InProgress) RenameItemScreenPreview(RenameItemUiState.Editing(confirming.editor))
+}
+
+@Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
 @Composable
 private fun RenameItemScreenAlreadyRegisteredPreview() {
     RenameItemScreenPreview(RenameItemUiState.Editing(previewEditor.typedRegisteredName()))
