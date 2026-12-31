@@ -39,6 +39,7 @@ kotlin {
         commonTest.dependencies {
             implementation(project(":shared:testing"))
             implementation(libs.kotlin.test)
+            implementation(libs.compose.ui.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.kotlinx.serialization.json)
         }

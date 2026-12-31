@@ -8,10 +8,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 internal val LocalIsClosing = staticCompositionLocalOf { false }
 
-/**
- * 画面が閉じる動きの間も描かれ続けるので、[closed] になった後は、最後に見せていた状態を [content] に渡す。
- * まだ何も見せていなければ [closed] を渡す。
- */
 @Composable
 internal fun <UiState : Any> ShownUiState(uiState: UiState, closed: UiState, content: @Composable (UiState) -> Unit) {
     val lastShown = remember { LastShown(uiState) }
