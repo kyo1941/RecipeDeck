@@ -78,10 +78,9 @@ function isForcePush(options) {
     /^--(force|mirror|delete)/.test(option) || /^-[a-z]*[fd]/.test(option) || /^[+:]./.test(option));
 }
 
-function changesByApi(args) {
-  const isGraphql = args[0] === 'graphql';
-  if (isGraphql) {
-    return args.some((arg) => /\bmutation\b/.test(arg));
+function changesByApi(args, payload) {
+  if (args.includes('graphql')) {
+    return /\bmutation\b/.test(payload);
   }
   const method = args.join(' ').match(/(?:^| )(?:-X|--method)[ =]?(\w+)/)?.[1].toUpperCase();
   const sendsFields = args.some((arg) => /^(-f|-F|--field|--raw-field|--input)/.test(arg));
@@ -100,6 +99,12 @@ function readBodyFile(options, directory) {
   } catch {
     return '';
   }
+}
+
+function readApiPayload(args, script, directory) {
+  const files = args.flatMap((arg, index) => (args[index - 1] === '--input' ? [arg] : arg.match(/=@(.+)/)?.[1] ?? []));
+  const contents = files.map((file) => (file === '-' ? script : readBodyFile(['--body-file', file], directory)));
+  return [...args, ...contents].join('\n');
 }
 
 function findReason([program, command, action, ...options], script, directory) {
@@ -133,13 +138,11 @@ function findReason([program, command, action, ...options], script, directory) {
     if (command === 'pr' && (requestsReviewer || mentionsReviewer)) {
       return 'AI のレビューの依頼は、まとめ役が行う';
     }
-    const apiInput = options[options.indexOf('--input') + 1] ?? '';
-    const apiFiles = [...options.join(' ').matchAll(/=@(\S+)/g)].map(([, file]) => file).concat(options.includes('--input') ? apiInput : []);
-    const apiBodies = apiFiles.map((file) => readBodyFile(['--body-file', file], directory));
-    if (command === 'api' && /@(claude|codex)\b/.test([...options, ...apiBodies].join('\n'))) {
+    const payload = command === 'api' ? readApiPayload([action ?? '', ...options], script, directory) : '';
+    if (/@(claude|codex)\b/.test(payload)) {
       return 'AI のレビューの依頼は、まとめ役が行う';
     }
-    if (command === 'api' && changesByApi([action ?? '', ...options])) {
+    if (command === 'api' && changesByApi([action ?? '', ...options], payload)) {
       return 'gh api で変えてよいのは、レビューの指摘への返信だけ';
     }
   }

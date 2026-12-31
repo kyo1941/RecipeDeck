@@ -41,6 +41,9 @@ describe('作業者に拒む操作', () => {
     'for n in 1 2; do git push --force; done',
     'bash -c "gh pr merge 1"',
     'timeout 60 gh pr merge 1',
+    "gh api repos/a/b/pulls/1/comments/2/replies -F body=@- <<'EOF'\n@claude 見て\nEOF",
+    'echo "@codex review" | gh api repos/a/b/pulls/1/comments/2/replies --input -',
+    "gh api graphql -F query=@- <<'EOF'\nmutation { mergePullRequest }\nEOF",
     'timeout -s KILL 60 gh pr merge 1',
     'echo 1 | xargs gh pr merge',
     'cat <<EOF\n$(gh pr merge 1)\nEOF',
@@ -69,6 +72,7 @@ describe('作業者に通す操作', () => {
     'gh pr view 1 --json labels',
     'gh pr checks 1',
     'gh pr list --label x',
+    "gh api repos/a/b/pulls/1/comments/2/replies -F body=@- <<'EOF'\n直しました\nEOF",
     'timeout 60 gh pr checks 1',
     'env',
     'gh pr create --draft=true --title x',
@@ -106,4 +110,10 @@ it('コメントの本文のファイルに書いた、レビューの依頼も�
 it('コマンドを読み取れないときは拒む', () => {
   const { status } = spawnSync(process.execPath, [path.join(__dirname, 'deny-coordinator-commands.js')], { input: '{}' });
   assert.equal(status, 2);
+});
+
+it('ファイルに書いた GraphQL の変更も拒む', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'deny-coordinator-commands-'));
+  writeFileSync(path.join(directory, 'q.graphql'), 'mutation { mergePullRequest }');
+  assert.notEqual(findDenial('gh api graphql -F query=@q.graphql', directory), undefined);
 });
