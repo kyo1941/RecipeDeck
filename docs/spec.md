@@ -438,6 +438,8 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
   - iOS：[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) は、タブバーを隠してよいのはモーダルが覆うときだけとしている。[HIG の Modality](https://developer.apple.com/design/human-interface-guidelines/modality) は、込み入った作業や編集にフルスクリーンダイアログを挙げている
   - Android：Material の全画面ダイアログ（[Material Components for Android の Dialog](https://github.com/material-components/material-components-android/blob/master/docs/components/Dialog.md) の Full-screen dialog）にあたる。下層の画面でナビゲーションバーを出すか隠すかは、Android の公式のガイドでは決まっていない
   - 閲覧だけの画面を作るときは、フッターを出したまま積む（HIG の Tab bars）
+- Recipe の作成・編集では、名前・材料名・メモの入力欄に枠を付けず、分量の欄と単位を選ぶボタンだけに枠を付ける。材料の行ごとに枠が並ぶと、どこまでが1つの材料かが見分けにくいためである。行の区切りは線で示す
+- 保存や追加ができなかったことは、画面の上部に赤い帯で示す（Recipe の作成・編集、Session への追加、カート、Item の作成と rename）。入力欄の誤りの赤い文字と見分けられるようにするためである
 - Recipe の画面は、見る状態と編集の状態を持つ1つの画面にする。一覧の行を押すと、見る状態をフッターを出したまま積む。見る状態から編集の操作をすると、編集の状態をフルスクリーンダイアログで開き、保存か破棄で閉じると見る状態に戻る。Recipe の作成は、編集の状態のフルスクリーンダイアログを直接開く
 - Recipe の画面の見る状態は、台所や買い物の前に材料とメモを読む場面に合わせ、名前、材料、メモ、「レシピを削除」の順に上から並べる
   - 名前は上部のバーではなく中身の先頭に置き、中身と一緒に流す。バーの「戻る」と「編集」に挟むと、長い名前が収まらないためである

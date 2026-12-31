@@ -65,6 +65,7 @@
     <string name="recipe_editor_ingredient_name">材料名</string>
     <string name="recipe_editor_ingredient_name_required">分量を入れたときは材料名も入力してください</string>
     <string name="recipe_editor_quantity">分量</string>
+    <string name="recipe_editor_unit_selector">%1$s ▾</string>
     <string name="recipe_editor_fraction_slash">/</string>
     <string name="recipe_editor_unit_none">単位なし</string>
     <string name="recipe_editor_add_ingredient">＋ 材料を足す</string>
