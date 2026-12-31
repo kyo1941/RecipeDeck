@@ -34,7 +34,12 @@ describe('拒む操作', () => {
     'cd ~/.gradle && cat gradle.properties',
     'cat ~/.gradle/*.properties',
     'cat < ~/.gradle/gradle.properties',
-    "python3 -c 'print(open(\"/a/.gradle/gradle.properties\").read())'",
+    `cat ${os.homedir()}/.gradle/gradle.properties`,
+    'cat ${HOME}/.gradle/gradle.properties',
+    'cd ~ && cat .gradle/gradle.properties',
+    `python3 -c 'print(open("${os.homedir()}/.gradle/gradle.properties").read())'`,
+    "python3 -c 'print(open(os.path.expanduser(\"~/.gradle/gradle.properties\")).read())'",
+    "python3 -c 'print(open(os.environ[\"HOME\"] + \"/.gradle/gradle.properties\").read())'",
     '../RecipeDeck/gradlew clean --stop',
     'pkill -f gradle',
     'adb -s emulator-5554 kill-server',
@@ -47,6 +52,11 @@ describe('通す操作', () => {
   for (const command of [
     'cat gradle.properties',
     'ls ~/.gradle',
+    'cat ~/.gradle/init.gradle',
+    'grep -rn foo .gradle',
+    'cat ./.gradle/gradle.properties',
+    'cat /a/.gradle/gradle.properties',
+    'cat ~/a/.gradle/gradle.properties',
     './gradlew :androidApp:assembleDebug -Pa.properties=1',
     'adb -s emulator-5554 shell ls',
     'kill 123',
@@ -73,7 +83,7 @@ it('Antigravity に、拒む形で返す', () => {
 });
 
 it('Antigravity がファイルを読む道具で開くのも拒む', () => {
-  const output = runHook('antigravity', { toolCall: { name: 'read_file', args: { Path: '/a/.gradle/gradle.properties' } } });
+  const output = runHook('antigravity', { toolCall: { name: 'read_file', args: { Path: path.join(os.homedir(), '.gradle/gradle.properties') } } });
   assert.equal(output.decision, 'deny');
 });
 

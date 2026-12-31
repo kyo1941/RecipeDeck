@@ -1,8 +1,14 @@
 'use strict';
 
+const os = require('node:os');
+
 const { resolvePath } = require('./shell-commands.js');
 
-const SECRET_FILE = /(?:\/\.gradle(?:\/(?:gradle\.properties|[^/\s"']*\*[^/\s"']*)?)?|\.(?:jks|keystore|p12))(?=["'\s;|&)<>]|$)/;
+const HOME = [/~\w*|\$HOME|\$\{HOME\}|(?<=["'])/.source, os.homedir().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')].join('|');
+const GRADLE_SETTINGS = /\/\.gradle(?:\/(?:gradle\.properties|[^/\s"']*\*[^/\s"']*)?)?/.source;
+const SIGNING_KEY = /\.(?:jks|keystore|p12)/.source;
+const END_OF_PATH = /(?=["'\s;|&)<>]|$)/.source;
+const SECRET_FILE = new RegExp(`(?:(?:${HOME})${GRADLE_SETTINGS}|${SIGNING_KEY})${END_OF_PATH}`);
 const SEARCHERS = new Set(['grep', 'egrep', 'rg']);
 const READERS = new Set([
   ...SEARCHERS, 'cat', 'head', 'tail', 'less', 'more', 'sed', 'awk', 'strings', 'xxd', 'od', 'hexdump', 'base64',
