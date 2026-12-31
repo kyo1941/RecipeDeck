@@ -24,7 +24,12 @@ describe('利用者に PR の判断を頼んでいる返答', () => {
     ['PR #12 と PR #13 をマージしてよいですか？', [12, 13]],
     ['PR #12・#13・#14 は、指摘がなければマージしてよいですか？', [12, 13, 14]],
     ['この順番で、PR #12（一覧）、PR #13（詳細）の順にマージしてよいですか？', [12, 13]],
-    ['PR #12 の指摘を直してから、PR #13 をマージしてよいですか？', [13]],
+    ['PR #12（#13 の続き）をマージしてよいですか？', [12]],
+    ['PR #12 をマージしてよいか教えてください（PR #13 はレビュー待ちです）。', [12]],
+    ['PR #12 (PR #13 の続き) の確認をお願いします。', [12]],
+    ['kyo1941/RecipeDeck#12 をマージしてよいですか？', [12]],
+    [`${link(12)} の CI が通りました。PR #12 の画像も載せました。\n\nこの内容でマージしてよいですか？`, [12]],
+    ['次の PR をマージしてよいですか？\n\n- PR #12：PR #11 の続き\n- PR #13（#11 の続き）', [13]],
     ['PR #12 は、案 B で進めてよいですか？', [12]],
     ['PR #12 は、この2点でよいですか？', [12]],
     ['PR #12 を見て、どちらの案にするか決めてください。', [12]],
@@ -64,6 +69,17 @@ describe('利用者に PR の判断を頼んでいない返答', () => {
     'PR #12 と PR #13 を直しました。マージしてよいですか？',
     'PR #12 のレビュー対応を進めています。終わったらお知らせします。',
     '詳しくは PR #12 の本文を見てください。',
+    'PR #12 はマージ済みですが、PR #13 の変更をマージしてよいですか？',
+    'PR #12 の指摘を直してから、PR #13 をマージしてよいですか？',
+    'PR #12 は CI 待ちで、PR #13 の確認をお願いします。',
+    'PR #12 に合わせて直しました。残りも、PR #12 に続けてマージしてよいですか？',
+    'この PR（PR #12 の続き）をマージしてよいですか？',
+    'PR #12 を直しました（PR #13 も同じ直し）。マージしてよいですか？',
+    'https://github.com/other/project/pull/12 をマージしてよいですか？',
+    '[外部の PR](https://github.com/other/project/pull/12) の確認をお願いします。',
+    'other/project#12 をマージしてよいですか？',
+    'https://github.com/other/project/pull/12 をマージしてよいですか？ PR #13 はレビュー待ちです。',
+    'PR #13 を直しました。https://github.com/other/project/pull/12 も直しました。\n\nマージしてよいですか？',
     '',
   ]) {
     it(reply || '（文章なし）', () => assert.deepEqual(findNumbers(reply), []));
@@ -73,7 +89,13 @@ describe('利用者に PR の判断を頼んでいない返答', () => {
 it('返答が長くても、1秒以内に判定する', () => {
   const startedAt = performance.now();
   findNumbers('PR #12、'.repeat(20_000));
+  findNumbers('a'.repeat(100_000));
   assert.ok(performance.now() - startedAt < 1_000);
+});
+
+it('読み込んだだけでは、hook として動かない', () => {
+  const script = `require(${JSON.stringify(path.join(__dirname, 'check-reply.js'))}); process.stdin.on('data', (input) => process.stdout.write(input));`;
+  assert.equal(spawnSync(process.execPath, ['-e', script], { input: '入力', encoding: 'utf8' }).stdout, '入力');
 });
 
 describe('返答の終わりの hook', () => {

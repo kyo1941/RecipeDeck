@@ -1,8 +1,8 @@
 'use strict';
 
-const NUMBER = /#(\d+)/g;
-const PULL_REQUEST = /(?:PR\s*)?#\d+(?:\s*（[^（）]*）)?/.source;
-const SUBJECT = new RegExp(`${PULL_REQUEST}(?:\\s*(?:と|や|・|、|,)\\s*${PULL_REQUEST})*）?\\s*(は|も|を|の順|の|[：:])?`, 'g');
+const REPOSITORY = 'kyo1941/RecipeDeck';
+const MENTION = /(?:[\w.-]{1,39}\/[\w.-]{1,100})?#\d+/.source;
+const SUBJECT = new RegExp(`${MENTION}(?:\\s*(?:と|や|・|、|,)\\s*(?:PR\\s*)?${MENTION})*\\s*(は|も|を|の順|の|[：:|])?`, 'g');
 const PERMITTED = /も?(?:(?:よい|良い|いい|よろしい|大丈夫)(?:です|でしょう)か|構いませんか|問題(?:ない(?:です|でしょう)か|ありませんか))/.source;
 const PLEASE = /(?:ください|下さい|いただけますか|もらえますか)/.source;
 const MERGE_QUESTION = new RegExp([
@@ -29,51 +29,56 @@ function readProse(reply) {
     .replace(/^\s*(```|~~~)[^]*?^\s*\1/gm, '')
     .replace(/^\s*>.*$/gm, '')
     .replace(/`[^`\n]*`/g, '')
-    .replace(/\[[^[\]\n]*\]\(https:\/\/github\.com\/[^\s()]+\/pull\/(\d+)[^\s()]*\)/g, 'PR #$1')
-    .replace(/https:\/\/github\.com\/[^\s()]+\/pull\/(\d+)[^\s()、。]*/g, 'PR #$1')
+    .replace(/\[[^[\]\n]*\]\((https:\/\/github\.com\/[^\s()]+)\)/g, '$1 ')
+    .replace(/https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)[\w/#?=&.-]*/g, 'PR $1#$2')
+    .replaceAll(`${REPOSITORY}#`, '#')
     .replace(/\[([^[\]\n]*)\]\([^()\n]*\)/g, '$1')
     .replace(/「[^「」\n]*」/g, '')
     .replace(/\*\*/g, '')
     .replace(/issue\s*#\d+/gi, 'issue');
 }
 
-function listNumbers(text) {
-  return [...new Set([...text.matchAll(NUMBER)].map(([, number]) => Number(number)))];
+function dropAsides(text) {
+  return text.replace(/\([^()\n]*\)/g, '').replace(/（[^（）\n]*）/g, '');
 }
 
-function findSubjects(sentence) {
-  return [...sentence.matchAll(SUBJECT)]
-    .filter(([, particle]) => particle)
-    .map((match) => ({
-      numbers: listNumbers(match[0]),
-      particle: match[1],
-      rest: sentence.slice(match.index + match[0].length).replace(/^[、\s]+/, ''),
-    }));
+function listMentions(text) {
+  return [...new Set(text.match(new RegExp(MENTION, 'g')))];
 }
 
-function findMergeTargets(sentence, line, listedNumbers, repliedNumbers) {
-  const subjects = findSubjects(sentence);
-  const subject = subjects.findLast(({ particle }) => particle !== 'の') ?? subjects.at(-1);
-  if (subject) {
-    return subject.numbers;
+function findOnlySubject(text) {
+  const main = dropAsides(text);
+  const subjects = [...main.matchAll(SUBJECT)];
+  if (subjects.length !== 1) {
+    return undefined;
   }
-  if (/(?:次|以下)の/.test(sentence) && listedNumbers.length > 0) {
-    return listedNumbers;
+  const [{ 0: subject, 1: particle, index }] = subjects;
+  return { mentions: listMentions(subject), particle, rest: main.slice(index + subject.length).replace(/^[、\s]+/, '') };
+}
+
+function findOnlyMention(text) {
+  const mentions = listMentions(text);
+  return mentions.length === 1 && dropAsides(text).includes(mentions[0]) ? mentions : [];
+}
+
+function findMergeTargets(sentence, line, listItems, prose) {
+  if (listMentions(sentence).length > 0) {
+    const subject = findOnlySubject(sentence);
+    return subject?.particle ? subject.mentions : [];
   }
-  const mentioned = [listNumbers(sentence), listNumbers(line), repliedNumbers].find((numbers) => numbers.length > 0);
-  return mentioned?.length === 1 ? mentioned : [];
+  const listed = /(?:次|以下)の/.test(sentence) ? listItems.flatMap((item) => findOnlySubject(item)?.mentions ?? []) : [];
+  return listed.length > 0 ? listed : findOnlyMention(listMentions(line).length > 0 ? line : prose);
 }
 
 function findReviewTargets(sentence) {
-  const subject = findSubjects(sentence).at(-1);
-  if (!subject) {
+  const { mentions, particle, rest } = findOnlySubject(sentence) ?? {};
+  if (!particle) {
     return [];
   }
-  const { numbers, particle, rest } = subject;
   const isTopic = ['は', 'も', '：', ':'].includes(particle);
   const asksDirection = isTopic && DIRECTION_QUESTION.test(rest);
   const asksReview = REQUESTS[isTopic ? 'は' : particle]?.test(rest) && !LATER.test(sentence);
-  return asksDirection || asksReview ? numbers : [];
+  return asksDirection || asksReview ? mentions : [];
 }
 
 function findListAfter(lines, index) {
@@ -81,20 +86,20 @@ function findListAfter(lines, index) {
   const start = following.findIndex((line) => line.trim() !== '');
   const items = start === -1 ? [] : following.slice(start);
   const end = items.findIndex((line) => !LIST_ITEM.test(line));
-  return items.slice(0, end === -1 ? undefined : end).join('\n');
+  return items.slice(0, end === -1 ? undefined : end);
 }
 
 function findAwaitedPullRequests(reply) {
   const prose = readProse(reply);
-  const repliedNumbers = listNumbers(prose);
   const lines = prose.split('\n');
   const awaited = new Map();
   lines.forEach((line, index) => {
     for (const sentence of line.split(/(?<=[。？?！!])/)) {
       const asksMerge = MERGE_QUESTION.test(sentence) || (MERGE_REQUEST.test(sentence) && !LATER.test(sentence));
-      const numbers = asksMerge
-        ? findMergeTargets(sentence, line, listNumbers(findListAfter(lines, index)), repliedNumbers)
+      const mentions = asksMerge
+        ? findMergeTargets(sentence, line, findListAfter(lines, index), prose)
         : findReviewTargets(sentence);
+      const numbers = mentions.filter((mention) => mention.startsWith('#')).map((mention) => Number(mention.slice(1)));
       numbers.forEach((number) => awaited.set(number, { number, sentence: sentence.trim() }));
     }
   });

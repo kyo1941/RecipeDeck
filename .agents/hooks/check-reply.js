@@ -48,7 +48,9 @@ function checkReply() {
   }
 }
 
-const forgotten = checkReply();
-if (forgotten.length > 0) {
-  console.log(JSON.stringify({ decision: 'block', reason: describeForgottenLabels(forgotten) }));
+if (require.main === module) {
+  const forgotten = checkReply();
+  if (forgotten.length > 0) {
+    console.log(JSON.stringify({ decision: 'block', reason: describeForgottenLabels(forgotten) }));
+  }
 }
