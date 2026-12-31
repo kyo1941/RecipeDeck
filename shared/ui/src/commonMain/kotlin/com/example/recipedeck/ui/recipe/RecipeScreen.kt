@@ -92,8 +92,8 @@ fun RecipeScreenHolder(
         RecipeScreen(
             shownUiState,
             onBack = { if (uiState != RecipeUiState.Closed) onBack() },
-            onEditClick = onEditClick,
-            onAddToShoppingListClick = onAddToShoppingListClick,
+            onEditClick = { if (uiState != RecipeUiState.Closed) onEditClick() },
+            onAddToShoppingListClick = { if (uiState != RecipeUiState.Closed) onAddToShoppingListClick() },
             onRetry = viewModel::retry,
             onUndoAddition = viewModel::undoAddition,
             onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
