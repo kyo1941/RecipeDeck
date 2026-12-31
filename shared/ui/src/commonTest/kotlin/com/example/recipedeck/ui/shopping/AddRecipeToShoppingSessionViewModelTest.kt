@@ -149,6 +149,17 @@ class AddRecipeToShoppingSessionViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
+    fun 選んでいる倍率を手で直した分量に掛けた後の分量を示す() = runTest {
+        val viewModel = viewModel()
+        viewModel.changeRecipeIngredientQuantity(viewModel.editor.form.recipeIngredients.first().key, TextFieldValue("5"))
+
+        viewModel.selectMultiplier(multiplier(3))
+
+        assertEquals(listOf(quantity(15), quantity(3, 2)), viewModel.editing.multipliedRecipeAmounts.values.map { it?.quantity })
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 倍率と材料の最終形を渡し今回だけ足す材料には倍率を掛けない() = runTest {
         val viewModel = viewModel()
         viewModel.selectMultiplier(multiplier(2))

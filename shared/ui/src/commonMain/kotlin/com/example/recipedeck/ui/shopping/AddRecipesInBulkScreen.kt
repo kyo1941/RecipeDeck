@@ -190,7 +190,7 @@ private fun EditingPage(
             }
             is AddRecipesInBulkEditorLoad.Loaded -> EditorContent(
                 editor = load.editor,
-                multiplierSelection = MultiplierSelection(load.multiplier.multiplierToApply, onEditorMultiplierSelect),
+                multiplierSelection = MultiplierSelection(load.multiplier.multiplierToApply, load.multipliedRecipeAmounts, onEditorMultiplierSelect),
                 confirmLabel = stringResource(Res.string.recipe_cart_place),
                 actions = editorActions,
                 modifier = modifier,

@@ -282,7 +282,7 @@ class SessionRecipeFormTest {
         assertEquals("120000", integerRow.withQuantity(TextFieldValue("1000000")).quantity.text)
         assertEquals(
             Amount(quantity(999999), QuantityNotation.DECIMAL, AmountUnit.GRAM),
-            integerRow.withQuantity(TextFieldValue("999999")).confirmedAmount,
+            integerRow.withQuantity(TextFieldValue("999999")).confirmedAmount(),
         )
 
         val largeDecimal = formFromCart(Amount(quantity(1234567, 2000), QuantityNotation.DECIMAL, AmountUnit.GRAM))
@@ -290,7 +290,7 @@ class SessionRecipeFormTest {
         assertEquals("617.2835", decimalRow.quantity.text)
         assertEquals(
             Amount(quantity(700), QuantityNotation.DECIMAL, AmountUnit.GRAM),
-            decimalRow.withQuantity(TextFieldValue("700")).confirmedAmount,
+            decimalRow.withQuantity(TextFieldValue("700")).confirmedAmount(),
         )
 
         val largeFraction = formFromCart(Amount(quantity(15000, 7), QuantityNotation.FRACTION, AmountUnit.GRAM))
@@ -301,7 +301,7 @@ class SessionRecipeFormTest {
         assertEquals("15000/", erasedDenominator.withQuantity(TextFieldValue("15000/10000")).quantity.text)
         assertEquals(
             Amount(quantity(15000, 8), QuantityNotation.FRACTION, AmountUnit.GRAM),
-            erasedDenominator.withQuantity(TextFieldValue("15000/8")).confirmedAmount,
+            erasedDenominator.withQuantity(TextFieldValue("15000/8")).confirmedAmount(),
         )
     }
 
@@ -332,7 +332,7 @@ class SessionRecipeFormTest {
         assertEquals("120000/", withTrailingSlash.recipeIngredients.single().quantity.text)
         assertEquals(
             Amount(quantity(60000), QuantityNotation.FRACTION, AmountUnit.GRAM),
-            withTrailingSlash.recipeIngredients.single().withQuantity(TextFieldValue("120000/2")).confirmedAmount,
+            withTrailingSlash.recipeIngredients.single().withQuantity(TextFieldValue("120000/2")).confirmedAmount(),
         )
 
         val confirmed = withTrailingSlash.toCartEntry(recipeId, multiplier(1))
@@ -363,7 +363,7 @@ class SessionRecipeFormTest {
             assertEquals("", reopenedRow.withQuantity(TextFieldValue("10000")).quantity.text, unfinishedText)
             assertEquals(
                 Amount(quantity(250), QuantityNotation.DECIMAL, AmountUnit.GRAM),
-                reopenedRow.withQuantity(TextFieldValue("250")).withUnit(AmountUnit.GRAM).confirmedAmount,
+                reopenedRow.withQuantity(TextFieldValue("250")).withUnit(AmountUnit.GRAM).confirmedAmount(),
                 unfinishedText,
             )
         }
@@ -384,7 +384,7 @@ class SessionRecipeFormTest {
         assertEquals(maxText, restored.withQuantity(TextFieldValue("9999999999999999999/")).quantity.text)
         assertEquals(
             Amount(quantity(Long.MAX_VALUE), QuantityNotation.DECIMAL, AmountUnit.GRAM),
-            restored.withQuantity(TextFieldValue("9223372036854775808")).confirmedAmount,
+            restored.withQuantity(TextFieldValue("9223372036854775808")).confirmedAmount(),
         )
     }
 
@@ -400,6 +400,31 @@ class SessionRecipeFormTest {
         assertEquals(porkInput(quantity(200)).copy(isExcluded = true), input)
         assertTrue(ingredient.isExcluded)
         assertEquals(quantity(200), ingredient.amount?.quantity)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 倍率で変わる分量は保存するときと同じ掛けた後の分量になる() {
+        val form = formWith(Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM))
+
+        val changed = form.recipeAmountsChangedBy(multiplier(3))
+
+        assertEquals<Map<Long, Amount?>>(mapOf(0L to Amount(quantity(3, 2), QuantityNotation.FRACTION, AmountUnit.GRAM)), changed)
+        assertEquals(assertNotNull(form.toMultipliedCartEntry(recipeId, multiplier(3))).recipeIngredients.map { it.amount }, changed.values.toList())
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 倍率が1なら倍率で変わる分量はない() {
+        val form = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM))
+
+        assertEquals(emptyMap(), form.recipeAmountsChangedBy(multiplier(1)))
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 倍率で変わる分量には分量のない材料も分量なしとして含める() {
+        assertEquals<Map<Long, Amount?>>(mapOf(0L to null), formWith(amount = null).recipeAmountsChangedBy(multiplier(2)))
     }
 
     @Test

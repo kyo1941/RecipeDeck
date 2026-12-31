@@ -90,7 +90,9 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplie
 import com.example.recipedeck.ui.resources.session_recipe_editor_title
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -160,7 +162,7 @@ private fun AddRecipeToShoppingSessionEditorContent(
     ) { contentModifier ->
         SessionRecipeEditorForm(
             editor = editor,
-            multiplierSelection = MultiplierSelection(editing.multiplier.multiplierToApply, onSelectMultiplier),
+            multiplierSelection = MultiplierSelection(editing.multiplier.multiplierToApply, editing.multipliedRecipeAmounts, onSelectMultiplier),
             actions = actions,
             modifier = contentModifier,
         )
@@ -202,6 +204,7 @@ internal fun SessionRecipeDiscardDialog(actions: SessionRecipeEditorActions) {
 
 internal data class MultiplierSelection(
     val multiplierToApply: Multiplier,
+    val multipliedRecipeAmounts: ImmutableMap<Long, Amount?>,
     val onSelect: (Multiplier) -> Unit,
 )
 
@@ -246,7 +249,6 @@ private fun SessionRecipeEditorForm(
     } else {
         persistentListOf()
     }
-    val multiplier = multiplierSelection?.multiplierToApply
 
     ListWithFoundItemsBand(
         foundItems = foundItems,
@@ -279,7 +281,7 @@ private fun SessionRecipeEditorForm(
             val quantityKey = "recipe-${row.key}"
             RecipeIngredientRow(
                 row = row,
-                multiplier = multiplier,
+                multiplierSelection = multiplierSelection,
                 isQuantityFocused = focusedQuantityKey == quantityKey,
                 isEditable = isEditable,
                 onQuantityFocusChange = { focused ->
@@ -289,7 +291,7 @@ private fun SessionRecipeEditorForm(
             )
         }
         item { SectionTitle(stringResource(Res.string.session_recipe_editor_extra_ingredients)) }
-        if (multiplier != null) {
+        if (multiplierSelection != null) {
             item {
                 Text(
                     stringResource(Res.string.session_recipe_editor_extra_ingredients_not_multiplied),
@@ -356,14 +358,12 @@ private fun MultiplierSelector(selected: Multiplier, enabled: Boolean, onSelect:
 @Composable
 private fun RecipeIngredientRow(
     row: RecipeIngredientForm,
-    multiplier: Multiplier?,
+    multiplierSelection: MultiplierSelection?,
     isQuantityFocused: Boolean,
     isEditable: Boolean,
     onQuantityFocusChange: (Boolean) -> Unit,
     actions: SessionRecipeEditorActions,
 ) {
-    val multiplierChangingAmount = multiplier?.takeIf { it.changesAmount }
-    val multipliedAmount = multiplierChangingAmount?.let { row.confirmedAmount?.times(it) }
     val multipliedAmountHeight = with(LocalDensity.current) { MULTIPLIED_AMOUNT_HEIGHT.toDp() }
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -393,9 +393,13 @@ private fun RecipeIngredientRow(
             onFractionSlash = { actions.insertRecipeIngredientFractionSlash(row.key) },
             onUnitChange = { actions.changeRecipeIngredientUnit(row.key, it) },
         )
-        if (multiplierChangingAmount != null) {
+        if (multiplierSelection != null && row.key in multiplierSelection.multipliedRecipeAmounts) {
             Box(Modifier.heightIn(min = multipliedAmountHeight), contentAlignment = Alignment.CenterStart) {
-                MultipliedAmount(multiplierChangingAmount, multipliedAmount, isVisible = !row.isExcluded)
+                MultipliedAmount(
+                    multiplier = multiplierSelection.multiplierToApply,
+                    multipliedAmount = multiplierSelection.multipliedRecipeAmounts[row.key],
+                    isVisible = !row.isExcluded,
+                )
             }
         }
     }
@@ -432,8 +436,6 @@ private fun MultipliedAmount(multiplier: Multiplier, multipliedAmount: Amount?, 
         }
     }
 }
-
-private val Multiplier.changesAmount: Boolean get() = numerator != denominator
 
 private val MULTIPLIED_AMOUNT_HEIGHT = 32.sp
 
@@ -517,7 +519,7 @@ private fun SessionRecipeEditorFormItemCandidatesPreview() {
     ScreenPreview {
         SessionRecipeEditorForm(
             editor = typing.copy(foundItems = FoundItems(query, items.toImmutableList())),
-            multiplierSelection = MultiplierSelection(MultiplierChoices.DEFAULT, onSelect = {}),
+            multiplierSelection = MultiplierSelection(MultiplierChoices.DEFAULT, multipliedRecipeAmounts = persistentMapOf(), onSelect = {}),
             focusedNameKey = { query.ingredientKey },
             onNameFocusChange = { _, _ -> },
             actions = PreviewSessionRecipeEditorActions,

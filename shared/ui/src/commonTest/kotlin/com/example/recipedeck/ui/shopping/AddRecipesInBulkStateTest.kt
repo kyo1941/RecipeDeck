@@ -339,6 +339,18 @@ class AddRecipesInBulkStateTest {
 
     @Test
     @TestCase(Situation.NORMAL)
+    fun 選ぶ一覧から開いた調整は選んでいる倍率を掛けた後の分量を示す() {
+        val grams = Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM)
+        val opened = assertNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(mapoTofu))
+            .editorLoadFinished(mapoTofu, foundOf(mapoTofu, RecipeIngredientWithItem(tofu, grams)))
+
+        val selected = opened.withEditorMultiplierSelected(multiplier(3))
+
+        assertEquals(listOf(grams.copy(quantity = quantity(300))), selected.loadedChoosableEditor.multipliedRecipeAmounts.values.toList())
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 選ぶ一覧から開いた調整で読み込みに失敗した後はやり直せる() {
         val loading = assertNotNull(AddRecipesInBulkState().withMultiplierIncreased(mapoTofu).choosableRecipeEditingStarted(mapoTofu))
 
