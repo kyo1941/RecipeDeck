@@ -35,12 +35,16 @@ function readVersionCode(source, where) {
   return Number(readOnlyValue(source, /^\s*versionCode\s*=\s*(\d+)\s*$/gm, `${where} の versionCode`));
 }
 
+function readVersionName(source, where) {
+  return readOnlyValue(source, /^\s*versionName\s*=\s*"([^"]*)"\s*$/gm, `${where} の versionName`);
+}
+
 function readVersion(directory) {
   const [android, ios] = [ANDROID_VERSION, IOS_VERSION].map((file) =>
     readSource(() => fs.readFileSync(path.join(directory, file), 'utf8'), file),
   );
   return {
-    name: readOnlyValue(android, /^\s*versionName\s*=\s*"([^"]*)"\s*$/gm, `${ANDROID_VERSION} の versionName`),
+    name: readVersionName(android, ANDROID_VERSION),
     code: readVersionCode(android, ANDROID_VERSION),
     iosName: readOnlyValue(ios, /^MARKETING_VERSION\s*=\s*(.*\S)\s*$/gm, `${IOS_VERSION} の MARKETING_VERSION`),
   };
@@ -129,4 +133,4 @@ if (require.main === module) {
   main(process.argv.slice(2));
 }
 
-module.exports = { findReleaseProblems, findVersionProblems };
+module.exports = { ANDROID_VERSION, VERSION_NAME, findReleaseProblems, findVersionProblems, readVersionName };
