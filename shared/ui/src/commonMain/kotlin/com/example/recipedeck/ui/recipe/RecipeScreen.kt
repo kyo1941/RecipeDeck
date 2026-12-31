@@ -3,8 +3,8 @@ package com.example.recipedeck.ui.recipe
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +30,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -309,13 +308,14 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun RecipeIngredientContent(ingredient: RecipeIngredientItem) {
     Column {
-        FlowRow(
+        Row(
             modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(ingredient.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 12.dp))
-            ingredient.amount?.let { amount -> Text(amountText(amount), style = MaterialTheme.typography.titleMedium) }
+            Text(ingredient.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).alignByBaseline())
+            ingredient.amount?.let { amount ->
+                Text(amountText(amount), style = MaterialTheme.typography.titleMedium, modifier = Modifier.alignByBaseline())
+            }
         }
         HorizontalDivider(Modifier.padding(start = 16.dp))
     }
