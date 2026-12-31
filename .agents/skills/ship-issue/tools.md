@@ -1,24 +1,21 @@
 # 作業者の動かし方
 
-## Claude Code の作業者
+## どの AI でも同じこと
 
-- `issue-worker` として割り当てる。まとめ役の仕事に当たるコマンドを、[deny-coordinator-commands.js](scripts/deny-coordinator-commands.js) が拒む。ほかの種類の作業者には、この仕組みが効かない
+- Claude Code・Codex・Antigravity のどれも、作業者にできる。守ることと、拒まれる操作は同じ
+- 作業者は、目印を付けた worktree を作業フォルダーにして起動する。まとめ役の worktree から起動して `cd` で移ると、作業者と見分けられない
 - バックグラウンドで動かし、終わりの知らせを待つ。途中の経過を何度も見に行かない
 - 直しや追加の依頼は、新しく作らず、同じ作業者に続けて頼む。中身を知っているため
 - 実機がつながったなど、作業中に前提が変わったら、終わりを待たずに知らせる
-
-## ほかの AI に任せるとき
-
-秘密の入ったファイルを読む操作と、ほかの作業のプログラムまで止める操作は、[deny-shared-risks.js](../../hooks/deny-shared-risks.js) が Codex と Antigravity でも拒む。
-Codex では、人が `/hooks` で一度信頼するまで動かず、中身が変わると信頼し直すまで動かない。
-
-まとめ役の仕事に当たるコマンドは、Claude Code の作業者にしか拒まれない。
-依頼の文に、[worker.md](worker.md) を読むことと、force push、PR のマージ、draft の解除、ラベルと issue の変更、レビューの依頼をしないことを書く。
-
-終わったら、報告だけでなく `git status`・差分・プロセスを自分で見る。
-
+- 終わったら、報告だけでなく `git status`・差分・プロセスを自分で見る
 - 端末の操作を任せるときは、[device.md](../capture-screens/device.md) の「ほかの AI に任せるとき」に沿う
 - 使う AI は、頼まれたものを使う。利用上限などで使えなければ、別の AI に替えてよいかを聞く。自分でできる作業なら、自分で続けてよい
+
+## AI ごとの起動の仕方
+
+- **Claude Code**：サブエージェントは `issue-worker` として割り当てる。まとめ役のフォルダーから起動されても、この名前で作業者と見分ける。別のセッションなら、worktree で起動する
+- **Codex**：`codex exec -C <worktree>`。hook は、人が `/hooks` で一度信頼するまで動かず、登録の内容が変わると信頼し直すまで動かない。Codex の中のサブエージェントは見分けられないので、作業者には使わない
+- **Antigravity**：worktree で `agy -p` を起動する。秘密の入ったファイルを読めなくする設定は、リポジトリに置けないので、各自の `~/.gemini/antigravity-cli/settings.json` に書く
 
 ## 利用上限が近いとき
 

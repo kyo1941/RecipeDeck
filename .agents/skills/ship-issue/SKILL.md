@@ -64,6 +64,13 @@ git worktree add --no-track -b <ブランチ> ../RecipeDeck-issue-<番号>-<作�
 cp local.properties ../RecipeDeck-issue-<番号>-<作業の内容>/
 ```
 
+作業者に渡す worktree には、目印を付ける。目印のある worktree で動く AI には、まとめ役の仕事に当たるコマンドを、[check-command.js](../../hooks/check-command.js) が拒む。
+1件だけを自分で進めるときは、まとめ役の仕事もするので付けない。
+
+```sh
+touch "$(git -C ../RecipeDeck-issue-<番号>-<作業の内容> rev-parse --absolute-git-dir)/ship-issue-worker"
+```
+
 作業者への依頼には、次を書く。
 
 - 最初に [worker.md](worker.md) を読み、従うこと

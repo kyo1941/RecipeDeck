@@ -3,12 +3,16 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const { mkdtempSync, mkdirSync, writeFileSync } = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
-const { findReason } = require('./deny-shared-risks.js');
+const { findDenial } = require('./check-command.js');
+
+const findReason = (script) => findDenial({ script, directory: '/repo', isWorker: false });
 
 function runHook(product, input) {
-  const { stdout } = spawnSync(process.execPath, [path.join(__dirname, 'deny-shared-risks.js'), product], {
+  const { stdout } = spawnSync(process.execPath, [path.join(__dirname, 'check-command.js'), product], {
     input: JSON.stringify(input), encoding: 'utf8',
   });
   return stdout ? JSON.parse(stdout) : undefined;
@@ -27,6 +31,10 @@ describe('拒む操作', () => {
     'diff gradle.properties ~/.gradle/gradle.properties',
     'cat ~/.gradle/gradle.properties>x',
     'sudo cat /a/release.jks',
+    'cd ~/.gradle && cat gradle.properties',
+    'cat ~/.gradle/*.properties',
+    'cat < ~/.gradle/gradle.properties',
+    "python3 -c 'print(open(\"/a/.gradle/gradle.properties\").read())'",
     '../RecipeDeck/gradlew clean --stop',
     'pkill -f gradle',
     'adb -s emulator-5554 kill-server',
@@ -45,6 +53,10 @@ describe('通す操作', () => {
     'cat settings.gradle.kts',
     'git commit -m "docs: pkill を使わない"',
     'grep -rn "gradlew --stop" docs',
+    "rg 'pkill|killall' .",
+    'git commit -m "a; pkill b"',
+    'grep -rn "~/.gradle/gradle.properties" docs',
+    'gh pr merge 1',
   ]) {
     it(command, () => assert.equal(findReason(command), undefined));
   }
@@ -67,4 +79,32 @@ it('Antigravity がファイルを読む道具で開くのも拒む', () => {
 
 it('普段の操作には何も返さない', () => {
   assert.equal(runHook('codex', { tool_name: 'Bash', tool_input: { command: 'ls' } }), undefined);
+});
+
+describe('作業者を見分ける', () => {
+  const repository = mkdtempSync(path.join(os.tmpdir(), 'check-command-'));
+  const [worker, coordinator] = ['worker', 'coordinator'].map((name) => {
+    mkdirSync(path.join(repository, name, 'src'), { recursive: true });
+    mkdirSync(path.join(repository, `git-${name}`));
+    writeFileSync(path.join(repository, name, '.git'), `gitdir: ${path.join(repository, `git-${name}`)}\n`);
+    return path.join(repository, name, 'src');
+  });
+  writeFileSync(path.join(repository, 'git-worker', 'ship-issue-worker'), '');
+  const merge = { tool_input: { command: 'gh pr merge 1' } };
+
+  it('目印のある worktree では、まとめ役の仕事を拒む', () => {
+    assert.notEqual(runHook('codex', { ...merge, cwd: worker }), undefined);
+  });
+
+  it('目印のない worktree では、まとめ役の仕事を通す', () => {
+    assert.equal(runHook('codex', { ...merge, cwd: coordinator }), undefined);
+  });
+
+  it('Claude Code の issue-worker は、場所によらず拒む', () => {
+    assert.notEqual(runHook('claude', { ...merge, cwd: coordinator, agent_type: 'issue-worker' }), undefined);
+  });
+});
+
+it('コマンドを読み取れないときは拒む', () => {
+  assert.notEqual(runHook('codex', {}), undefined);
 });

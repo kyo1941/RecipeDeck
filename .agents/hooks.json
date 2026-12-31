@@ -1,12 +1,12 @@
 {
-  "deny-shared-risks": {
+  "check-command": {
     "PreToolUse": [
       {
         "matcher": "run_command|read_file",
         "hooks": [
           {
             "type": "command",
-            "command": "node ./hooks/deny-shared-risks.js antigravity",
+            "command": "node ./hooks/check-command.js antigravity",
             "timeout": 10
           }
         ]

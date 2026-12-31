@@ -2,12 +2,13 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { mkdtempSync, writeFileSync } = require('node:fs');
 const os = require('node:os');
 
-const { findDenial } = require('./deny-coordinator-commands.js');
+const { findDenial: check } = require('./check-command.js');
+
+const findDenial = (script, directory = '/repo') => check({ script, directory, isWorker: true });
 
 describe('作業者に拒む操作', () => {
   for (const command of [
@@ -41,6 +42,11 @@ describe('作業者に拒む操作', () => {
     'for n in 1 2; do git push --force; done',
     'bash -c "gh pr merge 1"',
     'timeout 60 gh pr merge 1',
+    "cat > q.graphql <<'EOF'\nmutation { mergePullRequest }\nEOF\ngh api graphql -F query=@q.graphql",
+    'gh api graphql -f query="$(cat q.graphql)"',
+    "cat > r.md <<'EOF'\n@claude 見て\nEOF\ngh api repos/a/b/pulls/1/comments/2/replies -F body=@r.md",
+    "cat > b.json <<'EOF'\n@claude 見て\nEOF\ngh api repos/a/b/pulls/1/comments/2/replies --input=b.json",
+    'echo "`gh pr merge 1`"',
     "gh api repos/a/b/pulls/1/comments/2/replies -F body=@- <<'EOF'\n@claude 見て\nEOF",
     'echo "@codex review" | gh api repos/a/b/pulls/1/comments/2/replies --input -',
     "gh api graphql -F query=@- <<'EOF'\nmutation { mergePullRequest }\nEOF",
@@ -93,27 +99,14 @@ describe('作業者に通す操作', () => {
   }
 });
 
-it('hook として呼ばれると、理由を出して拒む', () => {
-  const { status, stderr } = spawnSync(process.execPath, [path.join(__dirname, 'deny-coordinator-commands.js')], {
-    input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'gh pr merge 1' } }),
-    encoding: 'utf8',
-  });
-  assert.deepEqual({ status, hasReason: stderr.includes('まとめ役') }, { status: 2, hasReason: true });
-});
-
 it('コメントの本文のファイルに書いた、レビューの依頼も拒む', () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'deny-coordinator-commands-'));
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'coordinator-work-'));
   writeFileSync(path.join(directory, 'body.md'), '@codex review');
   assert.notEqual(findDenial('gh pr comment 1 --body-file body.md', directory), undefined);
 });
 
-it('コマンドを読み取れないときは拒む', () => {
-  const { status } = spawnSync(process.execPath, [path.join(__dirname, 'deny-coordinator-commands.js')], { input: '{}' });
-  assert.equal(status, 2);
-});
-
 it('ファイルに書いた GraphQL の変更も拒む', () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'deny-coordinator-commands-'));
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'coordinator-work-'));
   writeFileSync(path.join(directory, 'q.graphql'), 'mutation { mergePullRequest }');
   assert.notEqual(findDenial('gh api graphql -F query=@q.graphql', directory), undefined);
 });
