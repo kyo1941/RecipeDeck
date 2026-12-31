@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -28,7 +29,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -38,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -421,7 +420,7 @@ internal fun IngredientAmountFields(
     onUnitChange: (AmountUnit?) -> Unit,
     trailing: @Composable () -> Unit = {},
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         FramedQuantityField(
             value = quantity,
             onValueChange = onQuantityChange,
@@ -440,26 +439,24 @@ internal fun IngredientAmountFields(
 
 @Composable
 private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit, spokenText: String = text) {
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides FRAMED_BUTTON_MIN_HEIGHT) {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            shape = MaterialTheme.shapes.small,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-            border = if (enabled) {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            } else {
-                ButtonDefaults.outlinedButtonBorder(enabled = false)
-            },
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            modifier = Modifier.heightIn(min = FRAMED_BUTTON_MIN_HEIGHT),
-        ) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = spokenText },
-            )
-        }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        border = if (enabled) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        } else {
+            ButtonDefaults.outlinedButtonBorder(enabled = false)
+        },
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        modifier = Modifier.heightIn(min = FRAMED_BUTTON_MIN_HEIGHT),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = spokenText },
+        )
     }
 }
 
