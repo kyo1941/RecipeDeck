@@ -53,7 +53,7 @@ if (args[0] === 'api' && args[1] === 'graphql') {
 `;
 
 describe('merge-pr', () => {
-  const originalEnvironment = { ...process.env };
+  const originalPath = process.env.PATH;
   const originalLog = console.log;
   let root;
   let primary;
@@ -106,7 +106,7 @@ describe('merge-pr', () => {
     write(root, 'bin/gh', FAKE_GH);
     fs.chmodSync(path.join(root, 'bin/gh'), 0o755);
     Object.assign(process.env, {
-      PATH: `${path.join(root, 'bin')}${path.delimiter}${originalEnvironment.PATH}`,
+      PATH: `${path.join(root, 'bin')}${path.delimiter}${originalPath}`,
       GIT_CONFIG_GLOBAL: os.devNull,
       GIT_AUTHOR_NAME: 'test',
       GIT_AUTHOR_EMAIL: 'test@example.com',
@@ -170,7 +170,7 @@ describe('merge-pr', () => {
 
   afterEach(() => {
     console.log = originalLog;
-    process.env = { ...originalEnvironment };
+    process.env.PATH = originalPath;
     fs.rmSync(root, { recursive: true });
   });
 
