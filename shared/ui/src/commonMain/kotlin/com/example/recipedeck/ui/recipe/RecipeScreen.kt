@@ -46,6 +46,7 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
@@ -87,20 +88,22 @@ fun RecipeScreenHolder(
     LaunchedEffect(uiState) {
         if (uiState == RecipeUiState.Closed) onBack()
     }
-    RecipeScreen(
-        uiState,
-        onBack = onBack,
-        onEditClick = onEditClick,
-        onAddToShoppingListClick = onAddToShoppingListClick,
-        onRetry = viewModel::retry,
-        onUndoAddition = viewModel::undoAddition,
-        onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
-        onDeletionRequest = viewModel::requestDeletion,
-        onDeletionCancel = viewModel::cancelDeletion,
-        onDeletionConfirm = viewModel::confirmDeletion,
-        onDeletionFailureNoticeFinished = viewModel::discardDeletionFailure,
-        modifier = modifier,
-    )
+    ShownUiState(uiState, closed = RecipeUiState.Closed) { shownUiState ->
+        RecipeScreen(
+            shownUiState,
+            onBack = { if (uiState != RecipeUiState.Closed) onBack() },
+            onEditClick = { if (uiState != RecipeUiState.Closed) onEditClick() },
+            onAddToShoppingListClick = { if (uiState != RecipeUiState.Closed) onAddToShoppingListClick() },
+            onRetry = viewModel::retry,
+            onUndoAddition = viewModel::undoAddition,
+            onUndoTargetDiscardIfStill = viewModel::discardUndoTargetIfStill,
+            onDeletionRequest = viewModel::requestDeletion,
+            onDeletionCancel = viewModel::cancelDeletion,
+            onDeletionConfirm = viewModel::confirmDeletion,
+            onDeletionFailureNoticeFinished = viewModel::discardDeletionFailure,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -119,7 +122,8 @@ fun RecipeScreen(
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
-        RecipeUiState.Loading, RecipeUiState.Closed -> RecipeFrame(onBack, modifier) { contentModifier ->
+        RecipeUiState.Closed -> Unit
+        RecipeUiState.Loading -> RecipeFrame(onBack, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         RecipeUiState.NoLongerExists -> RecipeFrame(onBack, modifier) { contentModifier ->

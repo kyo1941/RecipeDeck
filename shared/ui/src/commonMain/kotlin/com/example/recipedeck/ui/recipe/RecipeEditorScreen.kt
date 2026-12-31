@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -59,6 +60,7 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.unitText
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
@@ -100,7 +102,9 @@ fun CreateRecipeScreenHolder(viewModel: CreateRecipeViewModel, onClosed: () -> U
     LaunchedEffect(uiState) {
         if (uiState == CreateRecipeUiState.Closed) onClosed()
     }
-    CreateRecipeScreen(uiState, actions = viewModel, modifier = modifier)
+    ShownUiState(uiState, closed = CreateRecipeUiState.Closed) { shownUiState ->
+        CreateRecipeScreen(shownUiState, actions = viewModel, modifier = modifier)
+    }
 }
 
 @Composable
@@ -108,7 +112,8 @@ fun CreateRecipeScreen(uiState: CreateRecipeUiState, actions: RecipeEditorAction
     val title = stringResource(Res.string.recipe_editor_title_create)
 
     when (uiState) {
-        CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+        CreateRecipeUiState.Closed -> Unit
+        CreateRecipeUiState.Loading -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         is CreateRecipeUiState.Editing -> RecipeEditorContent(title, uiState.editor, actions, modifier)
@@ -122,7 +127,9 @@ fun EditRecipeScreenHolder(viewModel: EditRecipeViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == EditRecipeUiState.Closed) onClosed()
     }
-    EditRecipeScreen(uiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    ShownUiState(uiState, closed = EditRecipeUiState.Closed) { shownUiState ->
+        EditRecipeScreen(shownUiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    }
 }
 
 @Composable
@@ -130,7 +137,8 @@ fun EditRecipeScreen(uiState: EditRecipeUiState, actions: RecipeEditorActions, o
     val title = stringResource(Res.string.recipe_editor_title_edit)
 
     when (uiState) {
-        EditRecipeUiState.Loading, EditRecipeUiState.Closed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+        EditRecipeUiState.Closed -> Unit
+        EditRecipeUiState.Loading -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         EditRecipeUiState.LoadFailed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
@@ -358,14 +366,27 @@ internal fun IngredientRow(
     onItemSelect: (Item) -> Unit = {},
 ) {
     val nameErrorMessage = if (isNameRequired) stringResource(Res.string.recipe_editor_ingredient_name_required) else null
+    var editedName by remember { mutableStateOf(TextFieldValue(ingredient.name)) }
+    val nameValue = editedName.copy(text = ingredient.name)
 
     Column {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
-            FoundItemsAboveName(foundItems, ingredient.name, onItemSelect) {
+            FoundItemsAboveName(
+                foundItems = foundItems,
+                name = ingredient.name,
+                onItemSelect = { item ->
+                    val selectedName = item.displayName.value
+                    editedName = TextFieldValue(selectedName, TextRange(selectedName.length))
+                    onItemSelect(item)
+                },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     UnframedTextField(
-                        value = ingredient.name,
-                        onValueChange = onNameChange,
+                        value = nameValue,
+                        onValueChange = {
+                            editedName = it
+                            if (it.text != ingredient.name) onNameChange(it.text)
+                        },
                         label = stringResource(Res.string.recipe_editor_ingredient_name),
                         enabled = isEditable,
                         errorMessage = nameErrorMessage,
