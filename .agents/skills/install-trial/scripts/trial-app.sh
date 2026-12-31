@@ -94,7 +94,7 @@ case $CMD in
       esac
     fi
     if [ $CMD = update ]; then how="上書き（データは残る）"; else how="新規（データは空）"; fi
-    echo "入れた: $NAME ($APP_ID、$COMMIT) → ${PHONE}、$how" ;;
+    echo "入れた: $NAME (${APP_ID}、$COMMIT) → ${PHONE}、$how" ;;
   uninstall)
     [ $# -le 3 ] || usage
     choose_phone "${3:-}"
