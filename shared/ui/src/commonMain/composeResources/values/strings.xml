@@ -28,6 +28,7 @@
     <string name="recipe_list_no_recipes">レシピはまだありません</string>
     <string name="recipe_list_load_failed">レシピを読み込めませんでした</string>
     <string name="recipe_list_draft">下書き</string>
+    <string name="recipe_list_ingredient_count">材料%1$d件</string>
     <string name="navigation_back">戻る</string>
     <string name="recipe_load_failed">レシピを読み込めませんでした</string>
     <string name="recipe_no_longer_exists">このレシピは見つかりません</string>
@@ -108,6 +109,8 @@
     <string name="recipe_cart_view_recipes">レシピ</string>
     <string name="recipe_cart_ingredient">%1$s %2$s</string>
     <string name="recipe_cart_includes_current_list">今の買い物リストと合わせる</string>
+    <string name="recipe_cart_item_added_from_cart">カートの分を含む</string>
+    <string name="recipe_cart_item_purchased">購入済み</string>
     <string name="recipe_cart_preview_failed">買い物リストでの見え方を出せませんでした</string>
     <string name="recipe_cart_edit">編集</string>
     <string name="recipe_cart_remove">外す</string>
