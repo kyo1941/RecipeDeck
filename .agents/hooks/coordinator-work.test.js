@@ -90,6 +90,14 @@ describe('作業者に拒む操作', () => {
     "bash -s 1 <<'EOF'\ngh pr merge 1\nEOF",
     "cat <<'EOF' | bash -e\ngh pr merge 1\nEOF",
     'gh api -XDELETE repos/a/b/git/refs/heads/x',
+    'gh pr -R o/r merge 1',
+    'gh pr --repo=o/r ready 1',
+    'gh issue -R o/r create --title x',
+    'gh label --repo o/r create x',
+    'gh pr -R o/r comment 1 --body "@codex review"',
+    'gh pr --body "@codex review" comment 1',
+    'gh pr -R o/r create --title x',
+    'gh api --silent -X PUT repos/a/b/pulls/1/merge',
     'gh secret set X --body y',
   ]) {
     it(command, () => assert.notEqual(findDenial(command), undefined));
@@ -134,6 +142,12 @@ describe('作業者に通す操作', () => {
     'gh api -X GET search/issues -f q="$Q"',
     "bash scripts/a.sh <<'EOF'\ngh pr merge 1\nEOF",
     'gh secret list',
+    'gh pr -R o/r view 1',
+    'gh pr --repo o/r comment 1 --body "直しました"',
+    'gh pr -R o/r create --draft --title x',
+    'gh issue -R o/r view 1',
+    'gh label -R o/r list',
+    'gh api --paginate repos/a/b/pulls/1/comments',
   ]) {
     it(command, () => assert.equal(findDenial(command), undefined));
   }

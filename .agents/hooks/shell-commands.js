@@ -7,7 +7,6 @@ const WRAPPERS = new Set([
   'command', 'env', 'exec', 'nohup', 'sudo', 'time', 'if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{', 'timeout', 'xargs',
 ]);
 const SHELLS = new Set(['bash', 'sh', 'zsh']);
-const OPTIONS_WITH_VALUE = { git: new Set(['-C', '-c']), gh: new Set(['-R', '--repo']) };
 const HEREDOC_MARK = '\uE000';
 const EXPANSION = /(?<!\\)(?:\$[\w({@*#?!$-]|`)/;
 
@@ -98,6 +97,28 @@ function splitCommands(script, heredocs) {
     .map((command) => ({ ...command, inputTexts: findInputTexts(command) }));
 }
 
+function putSubcommandFirst(words, takesValue) {
+  let start = 0;
+  while (words[start]?.text.startsWith('-')) {
+    start += takesValue(words[start].text) ? 2 : 1;
+  }
+  return [...words.slice(start, start + 1), ...words.slice(0, start), ...words.slice(start + 1)];
+}
+
+function arrangeArguments(program, words) {
+  if (program === 'git') {
+    return putSubcommandFirst(words, (option) => ['-C', '-c'].includes(option));
+  }
+  if (program !== 'gh') {
+    return words;
+  }
+  const takesValue = (option) => /^(?:--[^=]+|-\w)$/.test(option);
+  const arranged = putSubcommandFirst(words, takesValue);
+  return arranged[0]?.text === 'api'
+    ? arranged
+    : [...arranged.slice(0, 1), ...putSubcommandFirst(arranged.slice(1), takesValue)];
+}
+
 function normalize(words) {
   let start = 0;
   const textAt = (index) => words[index]?.text;
@@ -110,10 +131,7 @@ function normalize(words) {
     start += isTimeout ? 1 : 0;
   }
   const program = (textAt(start) ?? '').split('/').at(-1);
-  const rest = words.slice(start + 1);
-  while (rest[0]?.text.startsWith('-') && OPTIONS_WITH_VALUE[program]) {
-    rest.splice(0, OPTIONS_WITH_VALUE[program].has(rest[0].text) ? 2 : 1);
-  }
+  const rest = arrangeArguments(program, words.slice(start + 1));
   return { program, args: rest.map(({ text }) => text), areFixed: rest.map(({ isFixed }) => isFixed) };
 }
 
