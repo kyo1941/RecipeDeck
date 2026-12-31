@@ -1,6 +1,5 @@
 package com.example.recipedeck.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,7 +62,7 @@ private fun ChoiceButton(label: String, meaning: ConfirmationMeaning, onClick: (
     val colorScheme = MaterialTheme.colorScheme
     val colors = when (meaning) {
         ConfirmationMeaning.POSITIVE -> ButtonDefaults.buttonColors(colorScheme.primary, colorScheme.onPrimary)
-        ConfirmationMeaning.NEUTRAL -> ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.onSurface)
+        ConfirmationMeaning.NEUTRAL -> ButtonDefaults.textButtonColors(contentColor = colorScheme.primary)
         ConfirmationMeaning.NEGATIVE -> ButtonDefaults.buttonColors(colorScheme.error, colorScheme.onError)
     }
 
@@ -73,7 +72,6 @@ private fun ChoiceButton(label: String, meaning: ConfirmationMeaning, onClick: (
         shape = MaterialTheme.shapes.medium,
         colors = colors,
         elevation = null,
-        border = if (meaning == ConfirmationMeaning.NEUTRAL) BorderStroke(1.dp, colorScheme.outline) else null,
     ) { Text(label, textAlign = TextAlign.Center) }
 }
 
