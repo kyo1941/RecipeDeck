@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const USAGE = `usage: device-turn.js show
-       device-turn.js take <担当> <控えのディレクトリの絶対パス>
+       device-turn.js take <担当> <控えのディレクトリの絶対パス> <使う端末の名前>...
        device-turn.js release <担当>
        device-turn.js take-over <止まった担当> <引き取る担当>`;
 
@@ -71,13 +71,17 @@ function describeTurn(turnDirectory) {
 function main([command, ...args]) {
   const turnDirectory = findTurnDirectory(__dirname);
   const holders = command === 'take-over' ? args : args.slice(0, 1);
-  const argumentCount = { show: 0, take: 2, release: 1, 'take-over': 2 }[command];
+  const hasExpectedArguments = {
+    show: () => args.length === 0,
+    take: () => args.length >= 3 && path.isAbsolute(args[1]) && args.slice(2).every((device) => device.trim() !== ''),
+    release: () => args.length === 1,
+    'take-over': () => args.length === 2 && args[0] !== args[1],
+  }[command];
   if (
-    args.length !== argumentCount ||
-    !holders.every((holder) => /^[a-z0-9][a-z0-9-]*$/.test(holder)) ||
-    (command === 'take' && !path.isAbsolute(args[1]))
+    !hasExpectedArguments?.() ||
+    !holders.every((holder) => /^[a-z0-9][a-z0-9-]*$/.test(holder))
   ) {
-    console.error(`${USAGE}\n担当は、英小文字・数字・- で書く（issue-272 など）`);
+    console.error(`${USAGE}\n担当は、英小文字・数字・- で書く（issue-272-7f3a など）`);
     return 2;
   }
 
@@ -87,7 +91,7 @@ function main([command, ...args]) {
       takeTurn(
         turnDirectory,
         args[0],
-        `取った時刻: ${new Date().toLocaleString('sv')}\n作業場所: ${process.cwd()}\n控え: ${args[1]}`,
+        `取った時刻: ${new Date().toLocaleString('sv')}\n作業場所: ${process.cwd()}\n控え: ${args[1]}\n使う端末: ${args.slice(2).join(', ')}`,
       ),
     release: () => releaseTurn(turnDirectory, args[0]),
     'take-over': () => takeOverTurn(turnDirectory, args[0], args[1]),

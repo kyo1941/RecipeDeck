@@ -8,7 +8,7 @@
 Android Studio（SDK・cmdline-tools・emulator）と Xcode が入っていることを前提にする。
 撮る端末は、既定では次の2台にする。
 同じ PR の中で端末が変わると画面の大きさが変わって比べにくいので、PR ごとに1つの端末で撮り、撮った端末の名前を PR に書く。
-PR が対象にする画面の大きさ（タブレットなど）がほかにあるときは、準備の `AVD`・`SIM` をその端末の名前に変える。
+PR が対象にする画面の大きさ（タブレットなど）がほかにあるときは、「変数を決める」の `AVD`・`SIM` をその端末の名前に変える。
 
 - AVD `Pixel_9_Pro`。ないマシンでは、次のように作る
 
@@ -27,7 +27,7 @@ PR が対象にする画面の大きさ（タブレットなど）がほかに�
 ## 守ること
 
 - 端末を起動する前に、[端末の順番](#端末の順番)を取る。1人で作業するときも取る。ほかのセッションが動いているかは、自分からは分からないため
-- adb は、準備の `PATH` で先に見つかる [scripts/emulator-only/adb](scripts/emulator-only/adb) を通す。`ANDROID_SERIAL` のエミュレータ以外への操作と、`kill-server` など全体に効く操作を拒む。絶対パスで adb を呼ぶとすり抜けるので、呼ばない。拒まれた操作を、別の手段で通さない
+- adb は、「変数を決める」の `PATH` で先に見つかる [scripts/emulator-only/adb](scripts/emulator-only/adb) を通す。`ANDROID_SERIAL` のエミュレータ以外への操作と、`kill-server` など全体に効く操作を拒む。絶対パスで adb を呼ぶとすり抜けるので、呼ばない。拒まれた操作を、別の手段で通さない
 - このガードは、Android CLI と Gradle には効かない。`android layout` と `android input` には `--device` を付ける。実機がつながっている間は、`connectedAndroidDeviceTest` と `installDebug` を流さない
 - エミュレータとシミュレータを同時に動かさない。同時に動かすとエミュレータが落ちやすい。片方の OS を撮り終えて止めてから、もう片方を起動する
 - 撮る前にアプリのデータを控え、撮り終えたら戻す。確かめで足したデータが、次の確認や画像に写り込むため
@@ -36,16 +36,32 @@ PR が対象にする画面の大きさ（タブレットなど）がほかに�
 - 実装をコミットしてからビルドし、そのコミットのハッシュを控えて、PR に書く。rebase した後も、撮った時点の記録として書き換えない。同じ PR で撮った後に積んだコミットでは、動作や見た目が変わると見込む状態と、新しく増えた状態だけを撮り直す
 - 日本語を打つ手段はないので、確かめで入れる名前は英字にする
 
+## 変数を決める
+
+順番を取る前に決める。
+
+```sh
+export PATH="$PWD/.agents/skills/capture-screens/scripts/emulator-only:$PATH:$HOME/Library/Android/sdk/cmdline-tools/latest/bin:$HOME/Library/Android/sdk/emulator"
+export ANDROID_SERIAL=emulator-5554               # 使うエミュレータ
+P=com.kyo1941.recipedeck                          # Android の applicationId と iOS の bundle ID
+AVD=${AVD:-Pixel_9_Pro}
+SIM=${SIM:-"iPhone 18 Pro"}
+U=$(xcrun simctl list devices | grep -F "$SIM (" | head -1 | grep -oE '[0-9A-F-]{36}')
+OUT=<撮ったものを置くディレクトリの絶対パス>            # repo の外（scratchpad など）
+```
+
 ## 端末の順番
 
 エミュレータとシミュレータは、合わせて1担当だけが使う。使っている担当は、同じ clone のすべての worktree から見える。
-担当の名前は、`issue-272` のように、作業を見分けられるものにする。
+担当の名前は、`issue-272-7f3a` のように、作業の名前に、セッションごとに違う印（`openssl rand -hex 2` など）を付ける。同じ issue に2つのセッションが付いたときに、互いの番を自分の番と読み違えないため。
+名前は取る前に一度だけ決め、返すまで同じものを使う。`show` に出た名前を、自分が決めた名前と照らさずに自分のものとして使わない。
+使う端末は、AVD かシミュレータの名前を、起動するものをすべて並べる。片方の OS だけなら1つ、両方を順に使うなら2つになる。
 
 ```sh
 TURN=.agents/skills/capture-screens/scripts/device-turn.js
-node $TURN take <担当> $OUT        # 取る。使用中なら、今の担当を出して失敗する
-node $TURN show                    # 今の担当・取った時刻・作業場所・控えの場所を見る
-node $TURN release <担当>          # 返す。「片付ける」を最後まで済ませてから流す
+node $TURN take <担当> "$OUT" "$AVD" "$SIM"   # 取る。使用中なら、今の担当を出して失敗する
+node $TURN show                              # 今の担当・取った時刻・作業場所・控えの場所・使う端末を見る
+node $TURN release <担当>                    # 返す。「片付ける」を最後まで済ませてから流す
 ```
 
 取れなかったら、端末を使わない作業を先に進め、後でもう一度取る。
@@ -55,11 +71,11 @@ node $TURN release <担当>          # 返す。「片付ける」を最後ま�
 時間が経っただけでは、止まったと決めない。
 `show` で出る作業場所と控えの場所に新しい変更がないかを見たうえで、その担当か、割り当てた人に、止まっていることを確かめる。確かめられなければ、引き取らずに待つ。
 
-1. `node $TURN take-over <止まった担当> <自分の担当>` で引き取る。控えの場所の記録は、止まった担当のものが残る。失敗したら、ほかの担当が先に引き取っているので、手を出さない
+1. `node $TURN take-over <止まった担当> <自分の担当>` で引き取る。控えの場所と使う端末の記録は、止まった担当のものが残る。失敗したら、出てきた今の状態を見る。ほかの担当の番なら、手を出さない。空いていれば、止まったと思った担当が自分で返しているので、`take` で取る
 2. `adb devices` と `xcrun simctl list devices booted` で、動いている端末を見る。録画が残っていれば止める
-3. 控えの場所に控えがあれば、「[片付ける](#片付ける)」の手順でデータを戻す。止まっている端末は、起動して戻す
+3. 控えの場所に控えがあれば、「[片付ける](#片付ける)」の手順でデータを戻す。止まっている端末は、記録にある名前で起動して戻す。記録に2つあれば、控えがある OS（`android-backup.tar`・`ios-backup`）だけを戻す
    - 控えがなければ、データを変える前に止まったのか、控えが消えたのかを区別できない。端末のデータを変えずに、割り当てた人に知らせる
-4. 端末を止め、`release <自分の担当>` で返す。自分が使うときは、自分の控えの場所で `take` し直す
+4. 端末を止め、`release <自分の担当>` で返す。自分が使うときは、自分の控えの場所と端末で `take` し直す
 
 長く離れていた担当は、続ける前に `show` で、まだ自分の番かを確かめる。替わっていたら、端末に触らない。
 
@@ -67,21 +83,11 @@ node $TURN release <担当>          # 返す。「片付ける」を最後ま�
 
 端末の操作だけを任せるときも、順番は任せる側が取り、終わりを確かめてから返す。依頼の文には、次を書く。
 
-- 使うエミュレータの名前と、準備の `PATH` と `ANDROID_SERIAL` を、シェルが新しくなるたびに設定すること
+- 使うエミュレータの名前と、「変数を決める」の `PATH` と `ANDROID_SERIAL` を、シェルが新しくなるたびに設定すること
 - adb を絶対パスで呼ばないこと。拒まれたら、別の手段で通さずに止まって知らせること
 - 実機に触らないこと。自分が起動したもの以外は止めないこと
 
 ## 準備
-
-```sh
-export PATH="$PWD/.agents/skills/capture-screens/scripts/emulator-only:$PATH:$HOME/Library/Android/sdk/cmdline-tools/latest/bin:$HOME/Library/Android/sdk/emulator"
-export ANDROID_SERIAL=emulator-5554               # 使うエミュレータ
-P=com.kyo1941.recipedeck                          # Android の applicationId と iOS の bundle ID
-AVD=${AVD:-Pixel_9_Pro}
-SIM=${SIM:-"iPhone 18 Pro"}
-U=$(xcrun simctl list devices | grep -F "$SIM (" | head -1 | grep -oE '[0-9A-F-]{36}')
-OUT=<撮ったものを置くディレクトリ>                     # repo の外（scratchpad など）
-```
 
 ### Android
 
