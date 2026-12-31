@@ -378,11 +378,9 @@ internal fun IngredientRow(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
                 )
-                TextButton(
-                    onClick = onRemove,
-                    enabled = isEditable,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                ) { Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium) }
+                TextButton(onClick = onRemove, enabled = isEditable) {
+                    Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium)
+                }
             }
             if (nameErrorMessage != null) {
                 RequiredMessage(nameErrorMessage)
