@@ -106,6 +106,7 @@ private fun RecipeListItems(items: ImmutableList<RecipeListItem>, onRecipeClick:
     val listState = rememberLazyListState()
 
     // LazyColumn は、先頭に行が増えると、それまで先頭だった行を画面に留めて増えた行を隠すため、先頭を見ているときは先頭に留め直す。
+    // LaunchedEffect にすると、増えた行が隠れた後に動き、間に合わない。
     SideEffect {
         if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
     }
