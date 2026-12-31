@@ -420,7 +420,11 @@ internal fun IngredientAmountFields(
     onUnitChange: (AmountUnit?) -> Unit,
     trailing: @Composable () -> Unit = {},
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         FramedQuantityField(
             value = quantity,
             onValueChange = onQuantityChange,
