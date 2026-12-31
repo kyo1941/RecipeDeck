@@ -1,5 +1,6 @@
 package com.example.recipedeck.app
 
+import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.example.recipedeck.data.recipeDeckDatabaseBuilder
 import dev.zacsweers.metro.createGraphFactory
@@ -28,4 +29,7 @@ private fun applicationSupportPath(): String {
 }
 
 @Suppress("ktlint:standard:function-naming")
-fun MainViewController() = ComposeUIViewController { App(appGraph) }
+fun MainViewController() = ComposeUIViewController(
+    // 既定の FocusableAboveKeyboard は、キーボードに隠れる長い入力欄を見せるために画面ごと上へずらし、上部のバーが画面の外に出る。
+    configure = { onFocusBehavior = OnFocusBehavior.DoNothing },
+) { App(appGraph) }

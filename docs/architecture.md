@@ -38,6 +38,9 @@
   - 画面を複数のモジュールに分けるときは、経路を1つの sealed で持つ形を見直す。sealed は同じモジュールの中でしか継げないためである
   - Compose Multiplatform は、iOS の左端のスワイプも、Android の戻る操作と同じ仕組みに流す。OS ごとに振る舞いが違う戻る操作（[画面の構成](spec.md#画面の構成)）は、共通のコードに置くと両方の OS に効くので、OS ごとのソースセットに置く
   - フッターを覆うフルスクリーンダイアログ（[spec.md](spec.md#画面の構成)）は、`DialogSceneStrategy` で別のウィンドウ（`Dialog`）に出す。フッターは `NavDisplay` の外にあるので、`NavDisplay` の中に重ねる形では覆えないためである。`DialogScene` は戻る操作で確かめずに画面を外すので、Dialog の戻る処理は止め、フルスクリーンダイアログの中で OS ごとの戻る処理を受ける
+    - キーボードが出ている間は、画面ごと上へずらさず、画面の高さをキーボードの上までに縮める。ずらすと、閉じる操作と保存を置いた上部のバーが画面の外に出るためである。両 OS とも既定ではずらすので、次のようにする
+      - Android：`Dialog` を `decorFitsSystemWindows = false` で出し、キーボードの分の余白を `RecipeDeckApp` でまとめて空ける
+      - iOS：`ComposeUIViewController` の `onFocusBehavior` を `DoNothing` にする。画面の高さは `Dialog` が縮める。`Dialog` の中ではキーボードの分の余白が 0 になるので、`RecipeDeckApp` で空ける余白とは重ならない。入力欄はフルスクリーンダイアログの中だけに置いている。`Dialog` の外に置くときは、キーボードに隠れないように画面の側で余白を空ける
 
 ## モジュール構成
 
