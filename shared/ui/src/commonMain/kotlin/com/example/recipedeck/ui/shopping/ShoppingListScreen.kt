@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -48,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -83,6 +86,8 @@ import com.example.recipedeck.ui.resources.shopping_list_load_failed
 import com.example.recipedeck.ui.resources.shopping_list_manual_addition
 import com.example.recipedeck.ui.resources.shopping_list_no_active_session
 import com.example.recipedeck.ui.resources.shopping_list_no_items
+import com.example.recipedeck.ui.resources.shopping_list_no_items_next_actions
+import com.example.recipedeck.ui.resources.shopping_list_no_items_reason
 import com.example.recipedeck.ui.resources.shopping_list_purchase_save_failed
 import com.example.recipedeck.ui.resources.shopping_list_remove_item
 import com.example.recipedeck.ui.resources.shopping_list_remove_item_confirm
@@ -240,7 +245,7 @@ private fun ShoppingListContent(
     modifier: Modifier,
 ) {
     if (state.items.isEmpty()) {
-        CenteredContent(modifier) { Text(stringResource(Res.string.shopping_list_no_items)) }
+        NoItemsContent(modifier)
         return
     }
     LazyColumn(modifier.fillMaxSize()) {
@@ -251,6 +256,30 @@ private fun ShoppingListContent(
                 onRemove = { recipeIds -> onRemove(item.sessionItemId, recipeIds) },
             )
         }
+    }
+}
+
+@Composable
+private fun NoItemsContent(modifier: Modifier) {
+    CenteredContent(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp)) {
+        Text(
+            stringResource(Res.string.shopping_list_no_items),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(Res.string.shopping_list_no_items_reason),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Text(
+            stringResource(Res.string.shopping_list_no_items_next_actions),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
