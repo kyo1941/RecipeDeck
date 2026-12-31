@@ -6,6 +6,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 
+// TODO: Closed を排他ケースではなく画面の中身と分離する形に見直せたら、ShownUiState と LocalIsClosing をなくす。
 internal val LocalIsClosing = staticCompositionLocalOf { false }
 
 @Composable
