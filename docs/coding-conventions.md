@@ -33,6 +33,7 @@
       - data class に直接持たせるのは、段階を移っても保つ値だけにする。1つの段階を離れたら要らなくなる値は、その段階のケースに持たせる。data class に直接持たせると、その段階にいないときにも値が残る状態ができるためである（[UI の方針](architecture.md#ui-の方針)）
 - 互いに関係し合う状態は1つの UiState にまとめ、1つの `StateFlow` で公開する。互いに独立した状態（関係のない知らせなど）や、監視を止めるかの方針が違う状態は、別の `StateFlow` で公開してよい（[UI の方針](architecture.md#ui-の方針)）
 - 画面を抜けることは、UiState の状態（`Closed` など）で表す。ViewModel から画面への1回限りのイベントは、`Channel` や `SharedFlow` ではなく UiState の状態として渡す
+  - `Closed` を持つ画面の `〜ScreenHolder` は、`ShownUiState` を通した状態を `〜Screen` に渡す。その画面の確認ダイアログは、`AlertDialog` ではなく `ConfirmationDialog` で出す（[UI の方針](architecture.md#ui-の方針)）
 - 基本は、ViewModel が条件を判定して UiState のプライマリコンストラクタを直接組み立て・更新してよい
 - 入力欄や操作が多く、同じ判定や制約を複数箇所で書き直すことでズレが起きやすい画面（Recipe の作成・編集など）では、必要な分だけ UiState の data class 側に寄せる
   - 2つ以上の値の組み合わせなど、元の値の変化に連動して結果が変わる判定（変更有無、複数欄のエラー表示条件など）は、元の値だけを持って導出プロパティ（getter）にする。導出の元にしかならない値は `private` にする。ただし、1つのプロパティとの単純な比較（`saveStatus == SaveStatus.Saving` など）に別名だけを挟まない

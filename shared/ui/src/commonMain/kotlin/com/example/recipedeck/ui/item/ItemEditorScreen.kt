@@ -1,19 +1,15 @@
 package com.example.recipedeck.ui.item
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,11 +17,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.AndroidUiModes
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -38,9 +31,11 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
+import com.example.recipedeck.ui.recipe.UnframedTextField
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.item_create_title
 import com.example.recipedeck.ui.resources.item_editor_already_registered
@@ -68,7 +63,9 @@ fun CreateItemScreenHolder(viewModel: CreateItemViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == CreateItemUiState.Closed) onClosed()
     }
-    CreateItemScreen(uiState, actions = viewModel, modifier = modifier)
+    ShownUiState(uiState, closed = CreateItemUiState.Closed) { shownUiState ->
+        CreateItemScreen(shownUiState, actions = viewModel, modifier = modifier)
+    }
 }
 
 @Composable
@@ -85,7 +82,7 @@ fun CreateItemScreen(uiState: CreateItemUiState, actions: ItemEditorActions, mod
             actions = actions,
             modifier = modifier,
         )
-        CreateItemUiState.Closed -> ItemEditorFrame(title, actions, modifier) {}
+        CreateItemUiState.Closed -> Unit
     }
 }
 
@@ -96,14 +93,16 @@ fun RenameItemScreenHolder(viewModel: RenameItemViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == RenameItemUiState.Closed) onClosed()
     }
-    RenameItemScreen(
-        uiState = uiState,
-        actions = viewModel,
-        onRetry = viewModel::retry,
-        onMerge = viewModel::merge,
-        onMergeCancel = viewModel::cancelMerge,
-        modifier = modifier,
-    )
+    ShownUiState(uiState, closed = RenameItemUiState.Closed) { shownUiState ->
+        RenameItemScreen(
+            uiState = shownUiState,
+            actions = viewModel,
+            onRetry = viewModel::retry,
+            onMerge = viewModel::merge,
+            onMergeCancel = viewModel::cancelMerge,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -118,7 +117,8 @@ fun RenameItemScreen(
     val title = stringResource(Res.string.item_rename_title)
 
     when (uiState) {
-        RenameItemUiState.Loading, RenameItemUiState.Closed -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
+        RenameItemUiState.Closed -> Unit
+        RenameItemUiState.Loading -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         RenameItemUiState.LoadFailed -> ItemEditorFrame(title, actions, modifier) { contentModifier ->
@@ -217,25 +217,19 @@ private fun ItemEditorContent(
 private fun DisplayNameField(displayName: String, errorMessage: String?, isEditable: Boolean, onDisplayNameChange: (String) -> Unit) {
     val label = stringResource(Res.string.recipe_editor_name)
     val labelColor = if (errorMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-    val fieldColors = OutlinedTextFieldDefaults.colors()
-    val textColor = if (isEditable) fieldColors.unfocusedTextColor else fieldColors.disabledTextColor
 
     Column {
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 4.dp)) {
-            BasicTextField(
+            Text(label, color = labelColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clearAndSetSemantics {})
+            UnframedTextField(
                 value = displayName,
                 onValueChange = onDisplayNameChange,
+                label = label,
                 enabled = isEditable,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.headlineSmall.copy(color = textColor),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().semantics { if (errorMessage != null) error(errorMessage) },
-                decorationBox = { innerTextField ->
-                    Column {
-                        Text(label, color = labelColor, style = MaterialTheme.typography.bodySmall)
-                        Box(Modifier.heightIn(min = 44.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) { innerTextField() }
-                    }
-                },
+                textStyle = MaterialTheme.typography.headlineSmall,
+                errorMessage = errorMessage,
+                placeholder = "",
+                modifier = Modifier.fillMaxWidth(),
             )
             if (errorMessage != null) {
                 Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

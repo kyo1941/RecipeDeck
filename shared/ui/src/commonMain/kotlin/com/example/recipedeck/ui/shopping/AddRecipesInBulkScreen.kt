@@ -61,6 +61,7 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.CloseBackHandler
@@ -117,16 +118,22 @@ fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed:
     LaunchedEffect(uiState) {
         if (uiState == AddRecipesInBulkUiState.Closed) onClosed()
     }
-    when (val current = uiState) {
-        AddRecipesInBulkUiState.Loading, AddRecipesInBulkUiState.Closed -> LoadingPage(onCloseRequest = viewModel::requestClose, modifier = modifier)
+    ShownUiState(uiState, closed = AddRecipesInBulkUiState.Closed) { shownUiState -> ShownPage(shownUiState, viewModel, modifier) }
+}
+
+@Composable
+private fun ShownPage(uiState: AddRecipesInBulkUiState, viewModel: AddRecipesInBulkViewModel, modifier: Modifier) {
+    when (uiState) {
+        AddRecipesInBulkUiState.Closed -> Unit
+        AddRecipesInBulkUiState.Loading -> LoadingPage(onCloseRequest = viewModel::requestClose, modifier = modifier)
         AddRecipesInBulkUiState.LoadFailed -> LoadFailedPage(
             onRetry = viewModel::retry,
             onCloseRequest = viewModel::requestClose,
             modifier = modifier,
         )
-        is AddRecipesInBulkUiState.Open -> when (val page = current.state.page) {
+        is AddRecipesInBulkUiState.Open -> when (val page = uiState.state.page) {
             is AddRecipesInBulkPage.Choosing -> ChoosingPage(
-                open = current,
+                open = uiState,
                 choosingPage = page,
                 onMultiplierIncrease = viewModel::increaseMultiplier,
                 onMultiplierDecrease = viewModel::decreaseMultiplier,
@@ -139,7 +146,7 @@ fun AddRecipesInBulkScreenHolder(viewModel: AddRecipesInBulkViewModel, onClosed:
                 modifier = modifier,
             )
             is AddRecipesInBulkPage.Cart -> CartPage(
-                open = current,
+                open = uiState,
                 cartPage = page,
                 onBackToChoosing = viewModel::backToChoosing,
                 onCartViewSelect = viewModel::selectView,
@@ -200,7 +207,7 @@ private fun EditingPage(
             }
             is AddRecipesInBulkEditorLoad.Loaded -> EditorContent(
                 editor = load.editor,
-                multiplierSelection = MultiplierSelection(load.multiplier.multiplierToApply, onEditorMultiplierSelect),
+                multiplierSelection = MultiplierSelection(load.multiplier.multiplierToApply, load.multipliedRecipeAmounts, onEditorMultiplierSelect),
                 confirmLabel = stringResource(Res.string.recipe_cart_place),
                 actions = editorActions,
                 modifier = modifier,

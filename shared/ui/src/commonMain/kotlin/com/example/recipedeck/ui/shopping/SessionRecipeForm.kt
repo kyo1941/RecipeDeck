@@ -14,7 +14,10 @@ import com.example.recipedeck.usecase.ingredient.ItemInput
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 
 data class SessionRecipeForm(
     val recipeName: NotBlankString,
@@ -31,19 +34,24 @@ data class SessionRecipeForm(
 
     fun withExtraIngredientRemoved(key: Long): SessionRecipeForm = copy(extraIngredients = extraIngredients.removed(key))
 
+    fun recipeAmountsChangedBy(multiplierToApply: Multiplier): ImmutableMap<Long, Amount?> {
+        if (multiplierToApply.numerator == multiplierToApply.denominator) return persistentMapOf()
+        return recipeAmountsMultipliedBy(multiplierToApply) ?: persistentMapOf()
+    }
+
     fun toMultipliedInputs(multiplierToApply: Multiplier): List<SessionIngredientInput>? {
+        val multipliedAmounts = recipeAmountsMultipliedBy(multiplierToApply) ?: return null
         val fromRecipe = recipeIngredients.map { row ->
-            val amount = row.confirmedAmount()?.let { it.times(multiplierToApply) ?: return null }
-            SessionIngredientInput(ingredientInputOf(ItemInput.Selected(row.item.id), amount), row.isExcluded)
+            SessionIngredientInput(ingredientInputOf(ItemInput.Selected(row.item.id), multipliedAmounts[row.key]), row.isExcluded)
         }
         val extra = extraIngredients.toInputs().map { SessionIngredientInput(it, isExcluded = false) }
         return fromRecipe + extra
     }
 
     fun toMultipliedCartEntry(recipeId: RecipeId, multiplierToApply: Multiplier): RecipeCartEntry? {
+        val multipliedAmounts = recipeAmountsMultipliedBy(multiplierToApply) ?: return null
         val fromRecipe = recipeIngredients.map { row ->
-            val amount = row.confirmedAmount()?.let { it.times(multiplierToApply) ?: return null }
-            RecipeCartEntry.RecipeIngredient(row.item, amount, row.isExcluded)
+            RecipeCartEntry.RecipeIngredient(row.item, multipliedAmounts[row.key], row.isExcluded)
         }.toImmutableList()
         return RecipeCartEntry(
             recipeId = recipeId,
@@ -66,6 +74,11 @@ data class SessionRecipeForm(
         recipeIngredients.size == other.recipeIngredients.size &&
             recipeIngredients.zip(other.recipeIngredients).all { (ingredient, otherIngredient) -> ingredient.hasSameContentAs(otherIngredient) } &&
             extraIngredients.hasSameContentAs(other.extraIngredients)
+
+    private fun recipeAmountsMultipliedBy(multiplierToApply: Multiplier): ImmutableMap<Long, Amount?>? =
+        recipeIngredients.associate { row ->
+            row.key to row.confirmedAmount()?.let { it.times(multiplierToApply) ?: return null }
+        }.toImmutableMap()
 
     private fun confirmedExtraIngredients(): ImmutableList<RecipeCartEntry.ExtraIngredient> =
         extraIngredients.rows.mapNotNull { it.ingredient.toCartExtraIngredientOrNull() }.toImmutableList()

@@ -65,6 +65,7 @@
     <string name="recipe_editor_ingredient_name">材料名</string>
     <string name="recipe_editor_ingredient_name_required">分量を入れたときは材料名も入力してください</string>
     <string name="recipe_editor_quantity">分量</string>
+    <string name="recipe_editor_unit_selector">%1$s ▾</string>
     <string name="recipe_editor_fraction_slash">/</string>
     <string name="recipe_editor_unit_none">単位なし</string>
     <string name="recipe_editor_add_ingredient">＋ 材料を足す</string>
@@ -80,6 +81,8 @@
     <string name="session_recipe_editor_multiplier">倍率</string>
     <string name="session_recipe_editor_multiplier_choice">%1$s倍</string>
     <string name="session_recipe_editor_times_multiplier">× %1$s</string>
+    <string name="session_recipe_editor_multiplied_amount">＝ %1$s</string>
+    <string name="session_recipe_editor_multiplied_amount_spoken">%1$s倍で%2$s</string>
     <string name="session_recipe_editor_recipe_ingredients">レシピの材料</string>
     <string name="session_recipe_editor_excluded">今回は不要</string>
     <string name="session_recipe_editor_extra_ingredients">今回だけ足す材料</string>

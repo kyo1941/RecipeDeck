@@ -38,6 +38,8 @@ internal fun ConfirmationDialog(
     message: String? = null,
     note: String? = null,
 ) {
+    if (LocalIsClosing.current) return
+
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val confirmColors = when (confirmMeaning) {

@@ -1,27 +1,33 @@
 package com.example.recipedeck.ui.recipe
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -51,6 +60,7 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.unitText
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
@@ -76,6 +86,7 @@ import com.example.recipedeck.ui.resources.recipe_editor_save_failed
 import com.example.recipedeck.ui.resources.recipe_editor_title_create
 import com.example.recipedeck.ui.resources.recipe_editor_title_edit
 import com.example.recipedeck.ui.resources.recipe_editor_unit_none
+import com.example.recipedeck.ui.resources.recipe_editor_unit_selector
 import com.example.recipedeck.ui.resources.recipe_load_failed
 import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import com.example.recipedeck.ui.resources.storage_shortage_hint
@@ -91,7 +102,9 @@ fun CreateRecipeScreenHolder(viewModel: CreateRecipeViewModel, onClosed: () -> U
     LaunchedEffect(uiState) {
         if (uiState == CreateRecipeUiState.Closed) onClosed()
     }
-    CreateRecipeScreen(uiState, actions = viewModel, modifier = modifier)
+    ShownUiState(uiState, closed = CreateRecipeUiState.Closed) { shownUiState ->
+        CreateRecipeScreen(shownUiState, actions = viewModel, modifier = modifier)
+    }
 }
 
 @Composable
@@ -99,7 +112,8 @@ fun CreateRecipeScreen(uiState: CreateRecipeUiState, actions: RecipeEditorAction
     val title = stringResource(Res.string.recipe_editor_title_create)
 
     when (uiState) {
-        CreateRecipeUiState.Loading, CreateRecipeUiState.Closed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+        CreateRecipeUiState.Closed -> Unit
+        CreateRecipeUiState.Loading -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         is CreateRecipeUiState.Editing -> RecipeEditorContent(title, uiState.editor, actions, modifier)
@@ -113,7 +127,9 @@ fun EditRecipeScreenHolder(viewModel: EditRecipeViewModel, onClosed: () -> Unit,
     LaunchedEffect(uiState) {
         if (uiState == EditRecipeUiState.Closed) onClosed()
     }
-    EditRecipeScreen(uiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    ShownUiState(uiState, closed = EditRecipeUiState.Closed) { shownUiState ->
+        EditRecipeScreen(shownUiState, actions = viewModel, onRetry = viewModel::retry, modifier = modifier)
+    }
 }
 
 @Composable
@@ -121,7 +137,8 @@ fun EditRecipeScreen(uiState: EditRecipeUiState, actions: RecipeEditorActions, o
     val title = stringResource(Res.string.recipe_editor_title_edit)
 
     when (uiState) {
-        EditRecipeUiState.Loading, EditRecipeUiState.Closed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
+        EditRecipeUiState.Closed -> Unit
+        EditRecipeUiState.Loading -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
             CenteredContent(contentModifier) { CircularProgressIndicator() }
         }
         EditRecipeUiState.LoadFailed -> RecipeEditorFrame(title, actions, modifier) { contentModifier ->
@@ -175,11 +192,14 @@ private fun RecipeEditorFrame(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
-                actions = topBarActions,
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(title) },
+                    navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = isCloseEnabled) },
+                    actions = topBarActions,
+                )
+                HorizontalDivider()
+            }
         },
     ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
@@ -192,10 +212,7 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
     val ingredientKeysRequiringName = editor.ingredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    LazyColumn(modifier.fillMaxSize()) {
         if (editor.offeredLeftover != null) {
             item {
                 LeftoverEditBanner(
@@ -210,47 +227,9 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
         if (editor.saveStatus == SaveStatus.Failed) {
             item { SaveFailedMessage() }
         }
-        item {
-            OutlinedTextField(
-                value = editor.form.name,
-                onValueChange = { actions.changeName(it) },
-                enabled = isEditable,
-                label = { Text(stringResource(Res.string.recipe_editor_name)) },
-                isError = editor.isNameRequired,
-                supportingText = if (editor.isNameRequired) {
-                    { Text(stringResource(Res.string.recipe_editor_name_required)) }
-                } else {
-                    null
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-        }
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(
-                        value = editor.form.isDraft,
-                        enabled = isEditable,
-                        role = Role.Switch,
-                        onValueChange = { actions.changeDraft(it) },
-                    )
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(stringResource(Res.string.recipe_editor_draft))
-                Switch(checked = editor.form.isDraft, onCheckedChange = null, enabled = isEditable)
-            }
-        }
-        item {
-            Text(
-                stringResource(Res.string.recipe_editor_ingredients),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
+        item { NameField(editor.form.name, editor.isNameRequired, isEditable, onNameChange = { actions.changeName(it) }) }
+        item { DraftSwitch(editor.form.isDraft, isEditable, onDraftChange = { actions.changeDraft(it) }) }
+        item { IngredientsTitle() }
         items(editor.form.ingredients.rows, key = { it.key }) { row ->
             IngredientRow(
                 ingredient = row.ingredient,
@@ -277,28 +256,96 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
             )
         }
         item {
-            TextButton(onClick = { actions.addIngredient() }, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp)) {
+            TextButton(onClick = { actions.addIngredient() }, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(stringResource(Res.string.recipe_editor_add_ingredient))
             }
+            HorizontalDivider()
         }
         item {
-            OutlinedTextField(
-                value = editor.form.memo,
-                onValueChange = { actions.changeMemo(it) },
+            MemoField(
+                memo = editor.form.memo,
+                onMemoChange = { actions.changeMemo(it) },
+                label = stringResource(Res.string.recipe_editor_memo),
                 enabled = isEditable,
-                label = { Text(stringResource(Res.string.recipe_editor_memo)) },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             )
         }
     }
 }
 
 @Composable
+private fun NameField(name: String, isRequired: Boolean, isEditable: Boolean, onNameChange: (String) -> Unit) {
+    val label = stringResource(Res.string.recipe_editor_name)
+    val errorMessage = if (isRequired) stringResource(Res.string.recipe_editor_name_required) else null
+    val labelColor = if (errorMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column {
+        Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 4.dp)) {
+            Text(label, color = labelColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clearAndSetSemantics {})
+            UnframedTextField(
+                value = name,
+                onValueChange = onNameChange,
+                label = label,
+                enabled = isEditable,
+                textStyle = MaterialTheme.typography.headlineSmall,
+                errorMessage = errorMessage,
+                placeholder = "",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (errorMessage != null) RequiredMessage(errorMessage)
+        }
+        HorizontalDivider(Modifier.padding(start = 20.dp))
+    }
+}
+
+@Composable
+private fun DraftSwitch(isDraft: Boolean, isEditable: Boolean, onDraftChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = isDraft, enabled = isEditable, role = Role.Switch, onValueChange = onDraftChange)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(stringResource(Res.string.recipe_editor_draft))
+        Switch(checked = isDraft, onCheckedChange = null, enabled = isEditable)
+    }
+}
+
+@Composable
+private fun IngredientsTitle() {
+    Column {
+        HorizontalDivider()
+        Text(
+            stringResource(Res.string.recipe_editor_ingredients),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun RequiredMessage(message: String) {
+    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
 internal fun SaveFailedMessage(message: String = stringResource(Res.string.recipe_editor_save_failed)) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(message, color = MaterialTheme.colorScheme.error)
-        Text(stringResource(Res.string.storage_shortage_hint), color = MaterialTheme.colorScheme.error)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(message, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelLarge)
+        Text(
+            stringResource(Res.string.storage_shortage_hint),
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -306,44 +353,67 @@ internal fun SaveFailedMessage(message: String = stringResource(Res.string.recip
 internal fun IngredientRow(
     ingredient: IngredientForm,
     isNameRequired: Boolean,
-    foundItems: ImmutableList<Item>,
     isQuantityFocused: Boolean,
     isEditable: Boolean,
     onNameFocusChange: (Boolean) -> Unit,
     onQuantityFocusChange: (Boolean) -> Unit,
     onNameChange: (String) -> Unit,
-    onItemSelect: (Item) -> Unit,
     onQuantityChange: (TextFieldValue) -> Unit,
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
     onRemove: () -> Unit,
-    amountSuffix: @Composable () -> Unit = {},
+    foundItems: ImmutableList<Item> = persistentListOf(),
+    onItemSelect: (Item) -> Unit = {},
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        IngredientNameField(
-            name = ingredient.name,
-            foundItems = foundItems,
-            isNameRequired = isNameRequired,
-            isEditable = isEditable,
-            onNameChange = onNameChange,
-            onItemSelect = onItemSelect,
-            onFocusChange = onNameFocusChange,
-        )
-        IngredientAmountFields(
-            quantity = ingredient.quantity,
-            unit = ingredient.unit,
-            isQuantityFocused = isQuantityFocused,
-            isEditable = isEditable,
-            onQuantityFocusChange = onQuantityFocusChange,
-            onQuantityChange = onQuantityChange,
-            onFractionSlash = onFractionSlash,
-            onUnitChange = onUnitChange,
-        ) {
-            amountSuffix()
-            TextButton(onClick = onRemove, enabled = isEditable) {
-                Text(stringResource(Res.string.recipe_editor_remove_ingredient))
+    val nameErrorMessage = if (isNameRequired) stringResource(Res.string.recipe_editor_ingredient_name_required) else null
+    var editedName by remember { mutableStateOf(TextFieldValue(ingredient.name)) }
+    val nameValue = editedName.copy(text = ingredient.name)
+
+    Column {
+        Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
+            FoundItemsAboveName(
+                foundItems = foundItems,
+                name = ingredient.name,
+                onItemSelect = { item ->
+                    val selectedName = item.displayName.value
+                    editedName = TextFieldValue(selectedName, TextRange(selectedName.length))
+                    onItemSelect(item)
+                },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    UnframedTextField(
+                        value = nameValue,
+                        onValueChange = {
+                            editedName = it
+                            if (it.text != ingredient.name) onNameChange(it.text)
+                        },
+                        label = stringResource(Res.string.recipe_editor_ingredient_name),
+                        enabled = isEditable,
+                        errorMessage = nameErrorMessage,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
+                    )
+                    TextButton(onClick = onRemove, enabled = isEditable) {
+                        Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
+            if (nameErrorMessage != null) {
+                RequiredMessage(nameErrorMessage)
+                Spacer(Modifier.height(6.dp))
+            }
+            IngredientAmountFields(
+                quantity = ingredient.quantity,
+                unit = ingredient.unit,
+                isQuantityFocused = isQuantityFocused,
+                isEditable = isEditable,
+                onQuantityFocusChange = onQuantityFocusChange,
+                onQuantityChange = onQuantityChange,
+                onFractionSlash = onFractionSlash,
+                onUnitChange = onUnitChange,
+            )
         }
+        HorizontalDivider(Modifier.padding(start = 20.dp))
     }
 }
 
@@ -357,74 +427,62 @@ internal fun IngredientAmountFields(
     onQuantityChange: (TextFieldValue) -> Unit,
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
-    trailing: @Composable () -> Unit = {},
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        FramedQuantityField(
             value = quantity,
             onValueChange = onQuantityChange,
+            label = stringResource(Res.string.recipe_editor_quantity),
             enabled = isEditable,
-            label = { Text(stringResource(Res.string.recipe_editor_quantity)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            modifier = Modifier.weight(1f).onFocusChanged { onQuantityFocusChange(it.isFocused) },
+            modifier = Modifier.width(120.dp).onFocusChanged { onQuantityFocusChange(it.isFocused) },
         )
         if (isQuantityFocused) {
-            TextButton(onClick = onFractionSlash, enabled = isEditable) {
-                Text(stringResource(Res.string.recipe_editor_fraction_slash))
-            }
+            FramedButton(stringResource(Res.string.recipe_editor_fraction_slash), enabled = isEditable, onClick = onFractionSlash)
         }
         UnitSelector(unit = unit, enabled = isEditable, onUnitChange = onUnitChange)
-        trailing()
     }
 }
 
 @Composable
-private fun IngredientNameField(
-    name: String,
-    foundItems: ImmutableList<Item>,
-    isNameRequired: Boolean,
-    isEditable: Boolean,
-    onNameChange: (String) -> Unit,
-    onItemSelect: (Item) -> Unit,
-    onFocusChange: (Boolean) -> Unit,
-) {
-    Column {
-        OutlinedTextField(
-            value = name,
-            onValueChange = onNameChange,
-            enabled = isEditable,
-            label = { Text(stringResource(Res.string.recipe_editor_ingredient_name)) },
-            isError = isNameRequired,
-            supportingText = if (isNameRequired) {
-                { Text(stringResource(Res.string.recipe_editor_ingredient_name_required)) }
-            } else {
-                null
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth().onFocusChanged { onFocusChange(it.isFocused) },
+private fun FramedButton(text: String, enabled: Boolean, onClick: () -> Unit, spokenText: String = text) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        border = if (enabled) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        } else {
+            ButtonDefaults.outlinedButtonBorder(enabled = false)
+        },
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        modifier = Modifier.heightIn(min = FRAMED_BUTTON_MIN_HEIGHT),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = spokenText },
         )
-        // ドロップダウンで重ねると直下の数量欄を覆って誤タップするため、欄の下に並べる。
-        if (foundItems.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(FOUND_ITEMS_BAND_HEIGHT).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                foundItems.forEach { item ->
-                    SuggestionChip(onClick = { onItemSelect(item) }, label = { Text(item.displayName.value) })
-                }
-            }
-        }
     }
 }
 
 @Composable
 private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (AmountUnit?) -> Unit) {
     var isExpanded by remember { mutableStateOf(false) }
+    val unitLabel = unitLabel(unit)
+
     Box {
-        TextButton(onClick = { isExpanded = true }, enabled = enabled) { Text(unitLabel(unit)) }
+        FramedButton(
+            stringResource(Res.string.recipe_editor_unit_selector, unitLabel),
+            enabled = enabled,
+            onClick = { isExpanded = true },
+            spokenText = unitLabel,
+        )
         DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
             (listOf(null) + AmountUnit.entries).forEach { option ->
                 DropdownMenuItem(
@@ -442,8 +500,8 @@ private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (Amo
 @Composable
 private fun unitLabel(unit: AmountUnit?): String = unit?.let { unitText(it) } ?: stringResource(Res.string.recipe_editor_unit_none)
 
-private const val MAX_SHOWN_FOUND_ITEMS = 5
-private val FOUND_ITEMS_BAND_HEIGHT = 48.dp
+internal const val MAX_SHOWN_FOUND_ITEMS = 5
+private val FRAMED_BUTTON_MIN_HEIGHT = 44.dp
 
 @Preview
 @Composable
@@ -553,25 +611,6 @@ private fun IngredientRowQuantityFocusedPreview() {
 @Composable
 private fun IngredientRowNotEditablePreview() {
     IngredientRowPreview(IngredientForm.empty().withName("玉ねぎ").withQuantity(TextFieldValue("1/2")).withUnit(AmountUnit.PIECE), isEditable = false)
-}
-
-@Preview
-@Composable
-private fun IngredientNameFieldFoundItemsPreview() {
-    val items = listOf("豚こま肉", "豚バラ肉", "豚ひき肉").mapIndexedNotNull { index, name ->
-        NotBlankString.of(name)?.let { Item(ItemId("item-$index"), it) }
-    }
-    ScreenPreview {
-        IngredientNameField(
-            name = "豚",
-            foundItems = items.toImmutableList(),
-            isNameRequired = false,
-            isEditable = true,
-            onNameChange = {},
-            onItemSelect = {},
-            onFocusChange = {},
-        )
-    }
 }
 
 @Composable

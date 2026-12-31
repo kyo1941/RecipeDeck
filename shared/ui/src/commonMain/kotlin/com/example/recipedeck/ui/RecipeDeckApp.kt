@@ -1,7 +1,11 @@
 package com.example.recipedeck.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -13,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.scene.DialogSceneStrategy
@@ -25,6 +28,8 @@ import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.item.CreateItemScreenHolder
 import com.example.recipedeck.ui.item.RenameItemScreenHolder
+import com.example.recipedeck.ui.navigation.FullScreenModalProperties
+import com.example.recipedeck.ui.navigation.FullScreenModalSystemBars
 import com.example.recipedeck.ui.navigation.RecipeDeckNavigation
 import com.example.recipedeck.ui.navigation.Route
 import com.example.recipedeck.ui.navigation.TopLevelDestination
@@ -81,43 +86,43 @@ private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: Rec
             onAddToShoppingListClick = { navigation.open(Route.AddRecipeToShoppingSession(route.recipeId)) },
         )
     }
-    is Route.CreateRecipe -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+    is Route.CreateRecipe -> fullScreenModal(route) {
         CreateRecipeScreenHolder(
             viewModel = viewModel { viewModels.createRecipeViewModelFactory.create(route.resumesLeftover) },
             onClosed = navigation::goBack,
         )
     }
-    is Route.EditRecipe -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+    is Route.EditRecipe -> fullScreenModal(route) {
         EditRecipeScreenHolder(
             viewModel = viewModel { viewModels.editRecipeViewModelFactory.create(RecipeId(route.recipeId)) },
             onClosed = navigation::goBack,
         )
     }
-    Route.CreateItem -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+    Route.CreateItem -> fullScreenModal(route) {
         CreateItemScreenHolder(viewModel = viewModel { viewModels.createItemViewModel }, onClosed = navigation::goBack)
     }
-    is Route.RenameItem -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+    is Route.RenameItem -> fullScreenModal(route) {
         RenameItemScreenHolder(
             viewModel = viewModel { viewModels.renameItemViewModelFactory.create(ItemId(route.itemId)) },
             onClosed = navigation::goBack,
         )
     }
-    is Route.AddRecipeToShoppingSession -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+    is Route.AddRecipeToShoppingSession -> fullScreenModal(route) {
         AddRecipeToShoppingSessionScreenHolder(
             viewModel = viewModel { viewModels.addRecipeToShoppingSessionViewModelFactory.create(RecipeId(route.recipeId)) },
             onClosed = navigation::goBack,
         )
     }
-    Route.AddRecipesInBulk -> NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+    Route.AddRecipesInBulk -> fullScreenModal(route) {
         AddRecipesInBulkScreenHolder(viewModel = viewModel { viewModels.addRecipesInBulkViewModel }, onClosed = navigation::goBack)
     }
 }
 
-private val FullScreenModalProperties = DialogProperties(
-    dismissOnBackPress = false,
-    dismissOnClickOutside = false,
-    usePlatformDefaultWidth = false,
-)
+private fun fullScreenModal(route: Route, content: @Composable () -> Unit) =
+    NavEntry(route, metadata = DialogSceneStrategy.dialog(FullScreenModalProperties)) {
+        FullScreenModalSystemBars()
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) { content() }
+    }
 
 @Composable
 private fun TopLevelNavigationBar(navigation: RecipeDeckNavigation) {
