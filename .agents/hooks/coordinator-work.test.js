@@ -68,6 +68,28 @@ describe('作業者に拒む操作', () => {
     'gh api repos/a/b/issues/1/labels -f "labels[]=x"',
     "gh api graphql -f query='mutation { markPullRequestReadyForReview }'",
     "cat <<'E' > b.md\n@claude 見て\nE\ngh pr comment 1 --body-file b.md",
+    'gh api repos/a/b/pulls/1/comments/2/replies -f body="$(cat r.md)"',
+    'gh api repos/a/b/pulls/1/comments/2/replies -f body=$(cat r.md)',
+    'gh api repos/a/b/pulls/1/comments/2/replies -f body="$BODY"',
+    'gh api repos/a/b/pulls/1/comments/2/replies -F body=@- < missing.md',
+    'gh api repos/a/b/pulls/1/comments/2/replies --input - < missing.json',
+    'cat r.md | gh api repos/a/b/pulls/1/comments/2/replies -F body=@-',
+    'gh api repos/a/b/pulls/1/comments/2/replies -F body=@missing.md',
+    "gh api repos/a/b/pulls/1/comments/2/replies -F body=@- <<EOF\n$(cat r.md)\nEOF",
+    'gh api repos/a/b/pulls/1/comments/2/replies -F body=@- <<< "@claude 見て"',
+    'Q=$(cat q.graphql); gh api graphql -f query="$Q"',
+    'gh api graphql -F query=@- < missing.graphql',
+    'gh api graphql --input missing.json',
+    'gh pr comment 1 --body "$(cat r.md)"',
+    'gh pr comment 1 --body-file - < missing.md',
+    'cat r.md | gh pr comment 1 -F -',
+    "gh pr comment 1 --body \"$(cat <<'EOF'\n@claude 見て\nEOF\n)\"",
+    "cat r.md > b.md; gh pr comment 1 --body-file b.md",
+    "bash -e <<'EOF'\ngh pr merge 1\nEOF",
+    "bash -euo pipefail <<'EOF'\ngh pr merge 1\nEOF",
+    "bash -s 1 <<'EOF'\ngh pr merge 1\nEOF",
+    "cat <<'EOF' | bash -e\ngh pr merge 1\nEOF",
+    'gh api -XDELETE repos/a/b/git/refs/heads/x',
   ]) {
     it(command, () => assert.notEqual(findDenial(command), undefined));
   }
@@ -102,6 +124,15 @@ describe('作業者に通す操作', () => {
     "git commit -m 'fix: x; gh pr merge 1'",
     "cat <<'E' > a.md\ngit rebase main\ngh pr merge 1\nE",
     'grep -rn "git push --force" docs # gh pr merge',
+    "gh api repos/a/b/pulls/1/comments/2/replies -F body=@- <<'EOF'\n`a` と $B を直しました\nEOF",
+    "gh pr comment 1 --body-file - <<'EOF'\n`a` を直しました\nEOF",
+    "gh pr comment 1 --body \"$(cat <<'EOF'\n`a` と $B を直しました\nEOF\n)\"",
+    "cat > b.md <<'EOF'\n直しました\nEOF\ngh pr comment 1 --body-file b.md",
+    "cat > b.md <<'EOF'\n直しました\nEOF\ngh api repos/a/b/pulls/1/comments/2/replies -F body=@b.md",
+    "gh api graphql -f query='query($n: Int!) { node(id: $n) { id } }' -F n=\"$N\"",
+    'gh api -X GET search/issues -f q="$Q"',
+    "bash scripts/a.sh <<'EOF'\ngh pr merge 1\nEOF",
+    'gh secret list',
   ]) {
     it(command, () => assert.equal(findDenial(command), undefined));
   }
@@ -111,6 +142,25 @@ it('コメントの本文のファイルに書いた、レビューの依頼も�
   const directory = mkdtempSync(path.join(os.tmpdir(), 'coordinator-work-'));
   writeFileSync(path.join(directory, 'body.md'), '@codex review');
   assert.notEqual(findDenial('gh pr comment 1 --body-file body.md', directory), undefined);
+});
+
+describe('先に作ったファイルで渡す返信', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'coordinator-work-'));
+  writeFileSync(path.join(directory, 'reply.md'), '`a` と $B を直しました');
+  writeFileSync(path.join(directory, 'request.md'), '@claude 見て');
+  for (const [prefix, suffix] of [
+    ['gh api repos/a/b/pulls/1/comments/2/replies -F body=@', ''],
+    ['gh api repos/a/b/pulls/1/comments/2/replies -F body=@- < ', ''],
+    ['gh pr comment 1 --body-file ', ''],
+    ['gh pr comment 1 -F - < ', ' 2>&1'],
+  ]) {
+    it(`通す：${prefix}reply.md${suffix}`, () => assert.equal(findDenial(`${prefix}reply.md${suffix}`, directory), undefined));
+    it(`拒む：${prefix}request.md${suffix}`, () => assert.notEqual(findDenial(`${prefix}request.md${suffix}`, directory), undefined));
+  }
+
+  it('同じコマンドの中で書き直すときは、書き直した後の中身で見る', () => {
+    assert.notEqual(findDenial("cat > reply.md <<'EOF'\n@claude 見て\nEOF\ngh pr comment 1 --body-file reply.md", directory), undefined);
+  });
 });
 
 it('ファイルに書いた GraphQL の変更も拒む', () => {

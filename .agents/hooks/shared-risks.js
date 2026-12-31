@@ -34,7 +34,7 @@ function dropSearchPattern(args) {
 function readsSecret({ program, args, redirects, directory }) {
   const operands = SEARCHERS.has(program) ? dropSearchPattern(args) : args;
   const files = READERS.has(program)
-    ? [...operands, ...redirects.map(({ target }) => target)]
+    ? [...operands, ...redirects.filter(({ operator }) => operator !== '<<').map(({ target }) => target)]
     : redirects.filter(({ operator }) => ['<', '<>'].includes(operator)).map(({ target }) => target);
   return files.some((file) => isSecretFile(file, directory));
 }

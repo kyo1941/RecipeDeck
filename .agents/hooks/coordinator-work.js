@@ -1,46 +1,25 @@
 'use strict';
 
-const { readFileSync } = require('node:fs');
-
-const { resolvePath } = require('./shell-commands.js');
-
 function isForcePush(options) {
   return options.some((option) =>
     /^--(force|mirror|delete)/.test(option) || /^-[a-z]*[fd]/.test(option) || /^[+:]./.test(option));
 }
 
-function changesByApi(args, sent) {
-  if (args.includes('graphql')) {
-    return /\bmutation\b/.test(sent.text) || !sent.isComplete;
+function findRequestWork({ kind, endpoint, sent, isChange }) {
+  const isReviewReply = kind === 'rest' && /\/pulls\/\d+\/comments\/\d+\/replies$/.test(endpoint);
+  if (isChange && kind !== 'comment' && !isReviewReply) {
+    return 'gh api で変えてよいのは、レビューの指摘への返信だけ';
   }
-  const method = args.join(' ').match(/(?:^| )(?:-X|--method)[ =]?(\w+)/)?.[1].toUpperCase();
-  const sendsFields = args.some((arg) => /^(-f|-F|--field|--raw-field|--input)/.test(arg));
-  const isReviewReply = args.some((arg) => /\/pulls\/\d+\/comments\/\d+\/replies$/.test(arg));
-  return (method ?? (sendsFields ? 'POST' : 'GET')) !== 'GET' && !isReviewReply;
-}
-
-function readFile(file, directory) {
-  try {
-    return readFileSync(resolvePath(file, directory), 'utf8');
-  } catch {
-    return undefined;
+  if (isChange && /@(claude|codex)\b/.test(sent.text)) {
+    return 'AI のレビューの依頼は、まとめ役が行う';
   }
+  if ((isChange || kind === 'graphql') && !sent.isCertain) {
+    return '送る中身を、実行する前に確かめられない';
+  }
+  return undefined;
 }
 
-// 確認はコマンドを実行する前に動くので、同じコマンドの中で作るファイルは、まだ読めない
-function readSentText(args, script, directory) {
-  const files = args.flatMap((arg, index) => {
-    if (['--input', '--body-file'].includes(args[index - 1]) || (args[0] === 'comment' && args[index - 1] === '-F')) {
-      return [arg];
-    }
-    return arg.match(/(?:^--(?:input|body-file)=|=@)(.+)/)?.[1] ?? [];
-  });
-  const contents = files.map((file) => (file === '-' ? undefined : readFile(file, directory)));
-  const isComplete = !contents.includes(undefined) && !args.some((arg) => /\$\(|`/.test(arg));
-  return { text: [...args, ...contents, isComplete ? '' : script].join('\n'), isComplete: isComplete || files.includes('-') };
-}
-
-function findCoordinatorWork({ program, args: [command, action, ...options], directory }, script) {
+function findCoordinatorWork({ program, args: [command, action, ...options], request }) {
   if (program === 'git') {
     if (command === 'push' && isForcePush([action ?? '', ...options])) {
       return 'force push と、リモートのブランチの削除はしない';
@@ -65,14 +44,11 @@ function findCoordinatorWork({ program, args: [command, action, ...options], dir
     if (command === 'pr' && action === 'create' && !options.some((option) => /^(--draft(=true)?|-d)$/.test(option))) {
       return 'PR は --draft を付けて作る。draft の解除は、まとめ役が行う';
     }
-    const requestsReviewer = options.some((option) => /^(--(add-)?reviewer\b|-r)/.test(option));
-    const sent = readSentText([action ?? '', ...options], script, directory);
-    const mentionsReviewer = (command === 'api' || (command === 'pr' && action === 'comment')) && /@(claude|codex)\b/.test(sent.text);
-    if ((command === 'pr' && requestsReviewer) || mentionsReviewer) {
+    if (command === 'pr' && options.some((option) => /^(--(add-)?reviewer\b|-r)/.test(option))) {
       return 'AI のレビューの依頼は、まとめ役が行う';
     }
-    if (command === 'api' && changesByApi([action ?? '', ...options], sent)) {
-      return 'gh api で変えてよいのは、レビューの指摘への返信だけ';
+    if (request) {
+      return findRequestWork(request);
     }
   }
   const mergeScript = [program, command, action].findIndex((word) => word?.endsWith('merge-pr.js'));

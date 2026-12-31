@@ -8,84 +8,125 @@ const WRAPPERS = new Set([
 ]);
 const SHELLS = new Set(['bash', 'sh', 'zsh']);
 const OPTIONS_WITH_VALUE = { git: new Set(['-C', '-c']), gh: new Set(['-R', '--repo']) };
+const HEREDOC_MARK = '\uE000';
+const EXPANSION = /(?<!\\)(?:\$[\w({@*#?!$-]|`)/;
 
-function keepExecutedHeredocs(script) {
+function extractHeredocs(script, heredocs) {
   const heredoc = /^([^\n]*)(?<!<)<<-?\s*(['"]?)(\w+)\2([^\n]*)\n([^]*?\n)??[ \t]*\3(?![^\n])/gm;
   return script.replace(heredoc, (_, before, quote, name, after, body = '') => {
-    const isScript = /(?:^|[\s;&|(/])(?:bash|sh|zsh)(?:\s+-s)?(?:\s*\d*[<>]+&?\s*[^\s<>]+)*\s*$/.test(before) || /\|\s*(?:bash|sh|zsh)\b/.test(after);
-    const executed = isScript
-      ? [body]
-      : quote ? [] : [...body.matchAll(/(?<!\\)(?:\$\(([^)]*)\)|`([^`]*)`)/g)].map(([, dollar, backtick]) => dollar ?? backtick);
-    return [before + after, ...executed].join('\n');
+    heredocs.push({ text: body, isQuoted: quote !== '', isFixed: quote !== '' || !EXPANSION.test(body) });
+    return `${before}<<${HEREDOC_MARK}${heredocs.length - 1}${HEREDOC_MARK}${after}`;
   });
 }
 
+function readDoubleQuoted(content, heredocs) {
+  const printedHeredoc = /\$\(\s*cat\s*<<\uE000(\d+)\uE000\s*\)/g;
+  const printed = [...content.matchAll(printedHeredoc)].map(([, index]) => heredocs[index]);
+  return {
+    text: content.replace(printedHeredoc, (_, index) => heredocs[index].text),
+    isFixed: !EXPANSION.test(content.replace(printedHeredoc, '')) && printed.every(({ isFixed }) => isFixed),
+  };
+}
+
+function readRedirect(operator, { text, isFixed }, heredocs) {
+  if (!operator.startsWith('<<') || operator === '<<<') {
+    return { operator, target: text, isFixed };
+  }
+  const heredoc = heredocs[text.match(/^\uE000(\d+)\uE000$/)?.[1]];
+  return { operator: '<<', target: heredoc?.text ?? '', isFixed: heredoc?.isFixed ?? false, isQuoted: heredoc?.isQuoted ?? true };
+}
+
+function findInputTexts({ words, redirects, pipedTexts }) {
+  const texts = redirects.filter(({ operator }) => ['<<', '<<<'].includes(operator)).map(({ target }) => target);
+  return texts.length > 0 || words.length === 0 ? texts : pipedTexts;
+}
+
 // 引用符の中の文章（コミットの本文など）に出てくるコマンドの名前を、実行するものと取り違えないように、語に分けてから見る
-function splitCommands(script) {
-  const commands = [{ words: [], redirects: [] }];
+function splitCommands(script, heredocs) {
+  const commands = [{ words: [], redirects: [], pipedTexts: [] }];
   const token = /'([^']*)'|"((?:\\[^]|[^"\\])*)"|\\\n|\\([^])|\d*(&>>?|<<<|<<-?|[<>]&|<>|>>|>\||[<>])|([;&|\n()`]|\$\()|([ \t]+)|(#[^\n]*)|([^\s;&|()`'"\\#$<>]+|[$#])/g;
   let word = null;
   let redirect = null;
   const finishWord = () => {
     if (word !== null && redirect !== null) {
-      commands.at(-1).redirects.push({ operator: redirect, target: word });
+      const read = readRedirect(redirect, word, heredocs);
+      commands.at(-1).redirects.push(read);
       redirect = null;
+      if (read.isQuoted === false) {
+        for (const [, dollar, backtick] of read.target.matchAll(/(?<!\\)(?:\$\(([^)]*)\)|`([^`]*)`)/g)) {
+          commands.splice(-1, 0, ...splitCommands(dollar ?? backtick, heredocs));
+        }
+      }
     } else if (word !== null) {
       commands.at(-1).words.push(word);
     }
     word = null;
   };
-  for (const [, single, double, escaped, operator, separator, space, comment, plain] of keepExecutedHeredocs(script).matchAll(token)) {
+  const extendWord = (text, isFixed = true) => {
+    word = { text: (word?.text ?? '') + text, isFixed: (word?.isFixed ?? true) && isFixed };
+  };
+  for (const [, single, double, escaped, operator, separator, space, comment, plain] of script.matchAll(token)) {
     if (operator !== undefined) {
       finishWord();
       redirect = operator;
     } else if (separator !== undefined) {
+      if (word !== null && ['$(', '`'].includes(separator)) {
+        extendWord('', false);
+      }
       finishWord();
       redirect = null;
-      commands.push({ words: [], redirects: [] });
+      commands.push({ words: [], redirects: [], pipedTexts: separator === '|' ? findInputTexts(commands.at(-1)) : [] });
     } else if (space !== undefined) {
       finishWord();
     } else if (comment !== undefined && word !== null) {
-      word += comment;
-    } else if (comment === undefined) {
-      const text = single ?? double ?? escaped ?? plain;
-      if (text !== undefined) {
-        word = (word ?? '') + text;
-      }
+      extendWord(comment, !EXPANSION.test(comment));
+    } else if (double !== undefined) {
+      const { text, isFixed } = readDoubleQuoted(double, heredocs);
+      extendWord(text, isFixed);
+    } else if ((single ?? escaped ?? plain) !== undefined) {
+      extendWord(single ?? escaped ?? plain, plain !== '$');
     }
     if (double !== undefined) {
       for (const [, dollar, backtick] of double.matchAll(/(?<!\\)(?:\$\(([^]*)\)|`([^`]*)`)/g)) {
-        commands.splice(-1, 0, ...splitCommands(dollar ?? backtick));
+        commands.splice(-1, 0, ...splitCommands(dollar ?? backtick, heredocs));
       }
     }
   }
   finishWord();
-  return commands.filter(({ words, redirects }) => words.length > 0 || redirects.length > 0);
+  return commands
+    .filter(({ words, redirects }) => words.length > 0 || redirects.length > 0)
+    .map((command) => ({ ...command, inputTexts: findInputTexts(command) }));
 }
 
 function normalize(words) {
   let start = 0;
-  while (start < words.length && (/^\w+=/.test(words[start]) || WRAPPERS.has(words[start]))) {
-    const isTimeout = words[start] === 'timeout';
+  const textAt = (index) => words[index]?.text;
+  while (start < words.length && (/^\w+=/.test(textAt(start)) || WRAPPERS.has(textAt(start)))) {
+    const isTimeout = textAt(start) === 'timeout';
     start += 1;
-    while (words[start]?.startsWith('-')) {
-      start += /^-[skIn]$/.test(words[start]) ? 2 : 1;
+    while (textAt(start)?.startsWith('-')) {
+      start += /^-[skIn]$/.test(textAt(start)) ? 2 : 1;
     }
     start += isTimeout ? 1 : 0;
   }
-  const program = (words[start] ?? '').split('/').at(-1);
+  const program = (textAt(start) ?? '').split('/').at(-1);
   const rest = words.slice(start + 1);
-  while (rest[0]?.startsWith('-') && OPTIONS_WITH_VALUE[program]) {
-    rest.splice(0, OPTIONS_WITH_VALUE[program].has(rest[0]) ? 2 : 1);
+  while (rest[0]?.text.startsWith('-') && OPTIONS_WITH_VALUE[program]) {
+    rest.splice(0, OPTIONS_WITH_VALUE[program].has(rest[0].text) ? 2 : 1);
   }
-  return [program, ...rest];
+  return { program, args: rest.map(({ text }) => text), areFixed: rest.map(({ isFixed }) => isFixed) };
 }
 
 function resolvePath(file, directory) {
   return path.resolve(directory, file.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, os.homedir()));
 }
 
-function findInnerScripts({ program, args, redirects }) {
+function readsScriptFromInput(args) {
+  const operands = args.filter((arg, index) => !arg.startsWith('-') && !/^-[a-zA-Z]*[oO]$/.test(args[index - 1] ?? ''));
+  return operands.length === 0 || args.includes('-s');
+}
+
+function findInnerScripts({ program, args }, inputTexts) {
   if (program === 'eval') {
     return [args.join(' ')];
   }
@@ -93,21 +134,25 @@ function findInnerScripts({ program, args, redirects }) {
     return [];
   }
   const argument = args[args.findIndex((arg) => /^-[a-z]*c$/.test(arg)) + 1] ?? '';
-  return [argument, ...redirects.filter(({ operator }) => operator === '<<<').map(({ target }) => target)];
+  return [argument, ...(readsScriptFromInput(args) ? inputTexts : [])];
 }
 
-function parseCommands(script, startDirectory) {
+function parseScript(script, startDirectory, heredocs) {
   let directory = startDirectory;
-  return splitCommands(script).flatMap(({ words, redirects }) => {
-    const [program, ...args] = normalize(words);
+  return splitCommands(extractHeredocs(script, heredocs), heredocs).flatMap(({ words, redirects, inputTexts }) => {
+    const { program, args, areFixed } = normalize(words);
     if (program === 'cd') {
       directory = resolvePath(args[0] ?? '~', directory);
     }
-    const command = { program, args, redirects, directory };
-    return [command, ...findInnerScripts(command)
+    const command = { program, args, areFixed, redirects, directory };
+    return [command, ...findInnerScripts(command, inputTexts)
       .filter((inner) => inner !== script)
-      .flatMap((inner) => parseCommands(inner, directory))];
+      .flatMap((inner) => parseScript(inner, directory, heredocs))];
   });
+}
+
+function parseCommands(script, directory) {
+  return parseScript(script.replaceAll(HEREDOC_MARK, ''), directory, []);
 }
 
 module.exports = { parseCommands, resolvePath };

@@ -4,6 +4,7 @@ const { existsSync, readFileSync, statSync } = require('node:fs');
 const path = require('node:path');
 
 const { findCoordinatorWork } = require('./coordinator-work.js');
+const { attachGithubRequests } = require('./github-requests.js');
 const { findSharedRisk, isSecretFile, SECRET_REASON } = require('./shared-risks.js');
 const { parseCommands } = require('./shell-commands.js');
 
@@ -20,8 +21,8 @@ function isWorkerDirectory(directory) {
 }
 
 function findDenial({ script, directory, isWorker }) {
-  for (const command of parseCommands(script, directory)) {
-    const reason = findSharedRisk(command) ?? (isWorker ? findCoordinatorWork(command, script) : undefined);
+  for (const command of attachGithubRequests(parseCommands(script, directory))) {
+    const reason = findSharedRisk(command) ?? (isWorker ? findCoordinatorWork(command) : undefined);
     if (reason) {
       return reason;
     }

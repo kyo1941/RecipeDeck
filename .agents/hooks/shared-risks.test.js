@@ -85,6 +85,24 @@ describe('通す操作', () => {
   }
 });
 
+describe('長いコマンド', () => {
+  const filler = 'a'.repeat(100_000);
+  for (const [name, command] of [
+    ['本文', `gh pr comment 1 --body-file - <<'EOF'\n${filler}\nEOF`],
+    ['行', "echo 'a' > a.txt\n".repeat(6_000)],
+    ['ヒアドキュメント', "cat > a.md <<'EOF'\na\nEOF\n".repeat(4_000)],
+    ['パイプ', 'bash | '.repeat(14_000)],
+    ['置き換え', `echo "${'$(ls) '.repeat(16_000)}"`],
+    ['行き先', `gh api -X PUT repos/a/b${'/branches/x'.repeat(9_000)}`],
+  ]) {
+    it(`${name}が長くても、1秒以内に判定する`, () => {
+      const startedAt = performance.now();
+      findReason(command);
+      assert.ok(performance.now() - startedAt < 1_000);
+    });
+  }
+});
+
 it('Claude Code と Codex に、拒む形で返す', () => {
   const output = runHook('codex', { tool_name: 'Bash', tool_input: { command: 'pkill a' } });
   assert.equal(output.hookSpecificOutput.permissionDecision, 'deny');
