@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 24
       - name: Test the scripts
-        run: node --test .github/scripts/*.test.js .agents/skills/*/scripts/*.test.js
+        run: node --test .github/scripts/*.test.js .agents/skills/*/scripts/*.test.js .agents/hooks/*.test.js
       - name: Check that every test case keeps to one situation and one confirmation
         run: node .github/scripts/test-cases.js check
       - name: List the test cases

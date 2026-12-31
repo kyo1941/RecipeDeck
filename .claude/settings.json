@@ -5,6 +5,26 @@
     ],
     "ask": [
       "Edit(.agents/skills/capture-screens/scripts/app-data.sh)"
+    ],
+    "deny": [
+      "Read(~/.gradle/gradle.properties)",
+      "Read(//**/*.jks)",
+      "Read(//**/*.keystore)",
+      "Read(//**/*.p12)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/deny-shared-risks.js\" claude",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
