@@ -1,9 +1,7 @@
 package com.example.recipedeck.ui.recipe
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -35,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +55,8 @@ import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.item.Item
 import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.CenteredContent
+import com.example.recipedeck.ui.ConfirmationDialog
+import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.amount.unitText
@@ -89,6 +88,7 @@ import com.example.recipedeck.ui.resources.recipe_editor_unit_selector
 import com.example.recipedeck.ui.resources.recipe_load_failed
 import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import com.example.recipedeck.ui.resources.storage_shortage_hint
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
@@ -160,11 +160,13 @@ private fun RecipeEditorContent(title: String, editor: RecipeEditorUiState, acti
     ) { contentModifier -> RecipeEditorForm(editor, actions, contentModifier) }
 
     if (editor.isConfirmingDiscard) {
-        AlertDialog(
-            onDismissRequest = actions::keepEditing,
-            title = { Text(stringResource(Res.string.recipe_editor_discard_title)) },
-            confirmButton = { TextButton(onClick = actions::discard) { Text(stringResource(Res.string.recipe_editor_discard)) } },
-            dismissButton = { TextButton(onClick = actions::keepEditing) { Text(stringResource(Res.string.recipe_editor_keep_editing)) } },
+        ConfirmationDialog(
+            title = stringResource(Res.string.recipe_editor_discard_title),
+            confirmLabel = stringResource(Res.string.recipe_editor_discard),
+            cancelLabel = stringResource(Res.string.recipe_editor_keep_editing),
+            confirmMeaning = ConfirmationMeaning.NEGATIVE,
+            onConfirm = actions::discard,
+            onCancel = actions::keepEditing,
         )
     }
 }
@@ -194,27 +196,15 @@ private fun RecipeEditorFrame(
     ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorActions, modifier: Modifier) {
     var focusedQuantityKey by remember { mutableStateOf<Long?>(null) }
     var focusedNameKey by remember { mutableStateOf<Long?>(null) }
-    val fieldBringIntoViewSpec = LocalBringIntoViewSpec.current
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val ingredientKeysRequiringName = editor.ingredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
-    val foundItems = if (shownFoundItems != null && shownFoundItems.query.ingredientKey == focusedNameKey) {
-        shownFoundItems.items.take(MAX_SHOWN_FOUND_ITEMS).toImmutableList()
-    } else {
-        persistentListOf()
-    }
 
-    ListWithFoundItemsBand(
-        foundItems = foundItems,
-        isIngredientNameFocused = { focusedNameKey != null },
-        onItemSelect = { item -> focusedNameKey?.let { actions.selectItem(it, item) } },
-        modifier = modifier,
-    ) {
+    LazyColumn(modifier.fillMaxSize()) {
         if (editor.offeredLeftover != null) {
             item {
                 LeftoverEditBanner(
@@ -233,26 +223,29 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
         item { DraftSwitch(editor.form.isDraft, isEditable, onDraftChange = { actions.changeDraft(it) }) }
         item { IngredientsTitle() }
         items(editor.form.ingredients.rows, key = { it.key }) { row ->
-            // 一覧に効かせた帯の分の余白が、材料名の欄の中の横の送りにまで効かないようにする。
-            CompositionLocalProvider(LocalBringIntoViewSpec provides fieldBringIntoViewSpec) {
-                IngredientRow(
-                    ingredient = row.ingredient,
-                    isNameRequired = row.key in ingredientKeysRequiringName,
-                    isQuantityFocused = focusedQuantityKey == row.key,
-                    isEditable = isEditable,
-                    onNameFocusChange = { focused ->
-                        focusedNameKey = if (focused) row.key else focusedNameKey.takeUnless { it == row.key }
-                    },
-                    onQuantityFocusChange = { focused ->
-                        focusedQuantityKey = if (focused) row.key else focusedQuantityKey.takeUnless { it == row.key }
-                    },
-                    onNameChange = { actions.changeIngredientName(row.key, it) },
-                    onQuantityChange = { actions.changeQuantity(row.key, it) },
-                    onFractionSlash = { actions.insertFractionSlash(row.key) },
-                    onUnitChange = { actions.changeUnit(row.key, it) },
-                    onRemove = { actions.removeIngredient(row.key) },
-                )
-            }
+            IngredientRow(
+                ingredient = row.ingredient,
+                isNameRequired = row.key in ingredientKeysRequiringName,
+                foundItems = if (focusedNameKey == row.key && shownFoundItems?.query?.ingredientKey == row.key) {
+                    shownFoundItems.items.take(MAX_SHOWN_FOUND_ITEMS).toImmutableList()
+                } else {
+                    persistentListOf()
+                },
+                isQuantityFocused = focusedQuantityKey == row.key,
+                isEditable = isEditable,
+                onNameFocusChange = { focused ->
+                    focusedNameKey = if (focused) row.key else focusedNameKey.takeUnless { it == row.key }
+                },
+                onQuantityFocusChange = { focused ->
+                    focusedQuantityKey = if (focused) row.key else focusedQuantityKey.takeUnless { it == row.key }
+                },
+                onNameChange = { actions.changeIngredientName(row.key, it) },
+                onItemSelect = { actions.selectItem(row.key, it) },
+                onQuantityChange = { actions.changeQuantity(row.key, it) },
+                onFractionSlash = { actions.insertFractionSlash(row.key) },
+                onUnitChange = { actions.changeUnit(row.key, it) },
+                onRemove = { actions.removeIngredient(row.key) },
+            )
         }
         item {
             TextButton(onClick = { actions.addIngredient() }, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
@@ -361,26 +354,29 @@ internal fun IngredientRow(
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
     onRemove: () -> Unit,
+    amountSuffix: @Composable () -> Unit = {},
+    foundItems: ImmutableList<Item> = persistentListOf(),
+    onItemSelect: (Item) -> Unit = {},
 ) {
     val nameErrorMessage = if (isNameRequired) stringResource(Res.string.recipe_editor_ingredient_name_required) else null
 
     Column {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                UnframedTextField(
-                    value = ingredient.name,
-                    onValueChange = onNameChange,
-                    label = stringResource(Res.string.recipe_editor_ingredient_name),
-                    enabled = isEditable,
-                    errorMessage = nameErrorMessage,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
-                )
-                TextButton(
-                    onClick = onRemove,
-                    enabled = isEditable,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                ) { Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium) }
+            FoundItemsAboveName(foundItems, ingredient.name, onItemSelect) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    UnframedTextField(
+                        value = ingredient.name,
+                        onValueChange = onNameChange,
+                        label = stringResource(Res.string.recipe_editor_ingredient_name),
+                        enabled = isEditable,
+                        errorMessage = nameErrorMessage,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
+                    )
+                    TextButton(onClick = onRemove, enabled = isEditable) {
+                        Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
             if (nameErrorMessage != null) {
                 RequiredMessage(nameErrorMessage)
@@ -395,6 +391,7 @@ internal fun IngredientRow(
                 onQuantityChange = onQuantityChange,
                 onFractionSlash = onFractionSlash,
                 onUnitChange = onUnitChange,
+                trailing = amountSuffix,
             )
         }
         HorizontalDivider(Modifier.padding(start = 20.dp))
@@ -411,6 +408,7 @@ internal fun IngredientAmountFields(
     onQuantityChange: (TextFieldValue) -> Unit,
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
+    trailing: @Composable () -> Unit = {},
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -429,6 +427,7 @@ internal fun IngredientAmountFields(
             FramedButton(stringResource(Res.string.recipe_editor_fraction_slash), enabled = isEditable, onClick = onFractionSlash)
         }
         UnitSelector(unit = unit, enabled = isEditable, onUnitChange = onUnitChange)
+        trailing()
     }
 }
 
@@ -484,6 +483,7 @@ private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (Amo
 @Composable
 private fun unitLabel(unit: AmountUnit?): String = unit?.let { unitText(it) } ?: stringResource(Res.string.recipe_editor_unit_none)
 
+private const val MAX_SHOWN_FOUND_ITEMS = 5
 private val FRAMED_BUTTON_MIN_HEIGHT = 44.dp
 
 @Preview
@@ -596,17 +596,6 @@ private fun IngredientRowNotEditablePreview() {
     IngredientRowPreview(IngredientForm.empty().withName("玉ねぎ").withQuantity(TextFieldValue("1/2")).withUnit(AmountUnit.PIECE), isEditable = false)
 }
 
-@Preview
-@Composable
-private fun FoundItemsPreview() {
-    val items = listOf("豚こま肉", "豚バラ肉", "豚ひき肉").mapIndexedNotNull { index, name ->
-        NotBlankString.of(name)?.let { Item(ItemId("item-$index"), it) }
-    }
-    ScreenPreview {
-        FoundItems(items.toImmutableList(), onItemSelect = {})
-    }
-}
-
 @Composable
 private fun IngredientRowPreview(
     ingredient: IngredientForm,
@@ -618,11 +607,13 @@ private fun IngredientRowPreview(
         IngredientRow(
             ingredient = ingredient,
             isNameRequired = isNameRequired,
+            foundItems = persistentListOf(),
             isQuantityFocused = isQuantityFocused,
             isEditable = isEditable,
             onNameFocusChange = {},
             onQuantityFocusChange = {},
             onNameChange = {},
+            onItemSelect = {},
             onQuantityChange = {},
             onFractionSlash = {},
             onUnitChange = {},
