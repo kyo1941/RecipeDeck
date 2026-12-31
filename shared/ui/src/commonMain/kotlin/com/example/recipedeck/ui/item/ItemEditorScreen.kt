@@ -52,7 +52,6 @@ import com.example.recipedeck.ui.resources.item_merge_target_label
 import com.example.recipedeck.ui.resources.item_merge_title
 import com.example.recipedeck.ui.resources.item_no_longer_exists
 import com.example.recipedeck.ui.resources.item_rename_affects_all_recipes
-import com.example.recipedeck.ui.resources.item_rename_already_registered
 import com.example.recipedeck.ui.resources.item_rename_title
 import com.example.recipedeck.ui.resources.recipe_editor_discard
 import com.example.recipedeck.ui.resources.recipe_editor_discard_title
@@ -152,7 +151,7 @@ private fun RenameItemContent(title: String, editor: ItemEditorUiState, actions:
         title = title,
         editor = editor,
         alreadyRegisteredFeedback = editor.registeredItem?.let {
-            DisplayNameFeedback.Notice(stringResource(Res.string.item_rename_already_registered))
+            DisplayNameFeedback.Notice(stringResource(Res.string.item_editor_already_registered))
         },
         actions = actions,
         modifier = modifier,

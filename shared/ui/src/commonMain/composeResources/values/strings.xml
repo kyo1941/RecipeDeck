@@ -136,7 +136,6 @@
     <string name="item_create_title">品目を作る</string>
     <string name="item_rename_title">品目の名前を変える</string>
     <string name="item_editor_already_registered">同じ名前の品目が登録済みです。</string>
-    <string name="item_rename_already_registered">同じ名前の品目が登録済みです。保存を押すと統合するかを確認します。</string>
     <string name="item_rename_affects_all_recipes">この品目を使うすべてのレシピで名前が変わります。</string>
     <string name="item_merge_title">品目を統合しますか？</string>
     <string name="item_merge_description">同じ名前の品目に統合されます。</string>
