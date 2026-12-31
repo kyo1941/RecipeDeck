@@ -408,9 +408,10 @@ class SessionRecipeFormTest {
         val form = formWith(Amount(quantity(1, 2), QuantityNotation.FRACTION, AmountUnit.GRAM))
 
         val changed = form.recipeAmountsChangedBy(multiplier(3))
+        val saved = assertNotNull(form.toMultipliedCartEntry(recipeId, multiplier(3))).recipeIngredients.map { it.amount }
 
         assertEquals<Map<Long, Amount?>>(mapOf(0L to Amount(quantity(3, 2), QuantityNotation.FRACTION, AmountUnit.GRAM)), changed)
-        assertEquals(assertNotNull(form.toMultipliedCartEntry(recipeId, multiplier(3))).recipeIngredients.map { it.amount }, changed.values.toList())
+        assertEquals(saved, changed.values.toList())
     }
 
     @Test
@@ -418,13 +419,19 @@ class SessionRecipeFormTest {
     fun 倍率が1なら倍率で変わる分量はない() {
         val form = formWith(Amount(quantity(100), QuantityNotation.DECIMAL, AmountUnit.GRAM))
 
-        assertEquals(emptyMap(), form.recipeAmountsChangedBy(multiplier(1)))
+        val changed = form.recipeAmountsChangedBy(multiplier(1))
+
+        assertEquals(emptyMap(), changed)
     }
 
     @Test
     @TestCase(Situation.NORMAL)
     fun 倍率で変わる分量には分量のない材料も分量なしとして含める() {
-        assertEquals<Map<Long, Amount?>>(mapOf(0L to null), formWith(amount = null).recipeAmountsChangedBy(multiplier(2)))
+        val form = formWith(amount = null)
+
+        val changed = form.recipeAmountsChangedBy(multiplier(2))
+
+        assertEquals<Map<Long, Amount?>>(mapOf(0L to null), changed)
     }
 
     @Test
