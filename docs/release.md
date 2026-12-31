@@ -12,26 +12,27 @@ iOS は、GitHub に置いた物を端末に入れられない（Apple の署名
 - 鍵とパスワードは、リポジトリにも GitHub の Secrets にも置かない。バックアップは、Mac が壊れても残る場所に、両方を置く
 - 別の Mac で APK を作るときは、鍵を作り直さず、バックアップから取り出して使う
 
-鍵の場所とパスワードは、Mac ごとの `~/.gradle/gradle.properties` に書く。
-
-```properties
-recipedeck.release.keystore=/鍵のファイルの絶対パス
-recipedeck.release.keystorePassword=
-recipedeck.release.keyAlias=
-recipedeck.release.keyPassword=
-```
-
-`recipedeck.release.keystore` がない環境（CI など）では、リリース用のビルドは成功するが、できる APK は未署名（`androidApp-release-unsigned.apk`）で、端末に入れられない。
+署名は、ビルドとは分けて、人がターミナルでパスワードを入力して行う。
+パスワードは、`~/.gradle/gradle.properties` などのファイルにも、キーチェーンにも置かない。Mac の中で取り出せる場所に置くと、同じ Mac で動く AI も読めてしまうためである。
+以前の手順で `~/.gradle/gradle.properties` に書いた `recipedeck.release.` で始まる行は消す。Gradle は使わない行があっても何も言わないので、消し忘れに気づけない。
+Gradle にも渡さないので、リリース用のビルドでできる APK は、いつも未署名（`androidApp-release-unsigned.apk`）で、そのままでは端末に入れられない。
 
 ## 版を出す手順
 
 1. 両 OS のバージョンを上げ、`main` に入れる
    - Android（`androidApp/build.gradle.kts`）：`versionName` と `versionCode`。`versionCode` は、配布するたびに1つ増やす
    - iOS（`iosApp/Configuration/Config.xcconfig`）：`MARKETING_VERSION` を、`versionName` と同じにする
-2. 出すコミットで `./gradlew :androidApp:assembleRelease` を流す
+2. 出すコミットで `./gradlew :androidApp:assembleRelease` を流し、できた APK に、人がターミナルで署名する。パスワードを聞かれたら入力する。AI の会話の中では流さない
+
+   ```sh
+   cd androidApp/build/outputs/apk/release
+   ~/Library/Android/sdk/build-tools/<版>/apksigner sign --ks <鍵のファイル> --ks-key-alias <鍵の別名> \
+     --v4-signing-enabled false --out androidApp-release.apk androidApp-release-unsigned.apk
+   ```
+
 3. `androidApp/build/outputs/apk/release/androidApp-release.apk` を実機に入れ、動作を確かめる
    - 前の版が入っている端末に上書きで入れ、データが残っていることも確かめる
    - デバッグ版は署名が違うので、上書きできない。先に消すと、その端末のデータも消える
 4. そのコミットに `v` で始まるタグを付け、3 で確かめた APK と、同じビルドの `androidApp/build/outputs/mapping/release/mapping.txt` を付けて Pre-release を作る。説明に、開発中の版だと書く
-   - 配布した版のクラッシュの記録は、クラスや関数の名前が短く置き換わっていて、その版の `mapping.txt` がないと読み解けない。ビルドのたびに上書きされるので、2 の後に APK を作り直したら、3 からやり直す
+   - 配布した版のクラッシュの記録は、クラスや関数の名前が短く置き換わっていて、その版の `mapping.txt` がないと読み解けない。ビルドのたびに上書きされるので、2 の後に APK を作り直したら、署名からやり直す。署名した古い APK が残っていて、新しい `mapping.txt` と組みにしてしまうため
    - 配布した版のスキーマの確認（[architecture.md](architecture.md#データ層の方針)）は、`v` で始まるタグを見る
