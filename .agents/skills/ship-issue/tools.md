@@ -15,7 +15,7 @@
 
 - **Claude Code**：サブエージェントは `issue-worker` として割り当てる。まとめ役のフォルダーから起動されても、この名前で作業者と見分ける。別のセッションなら、worktree で起動する
 - **Codex**：`codex exec -C <worktree>`。hook は、人が `/hooks` で一度信頼するまで動かず、登録の内容が変わると信頼し直すまで動かない。Codex の中のサブエージェントは見分けられないので、作業者には使わない
-- **Antigravity**：worktree で `agy -p` を起動する。秘密の入ったファイルを読めなくする設定は、リポジトリに置けないので、各自の `~/.gemini/antigravity-cli/settings.json` に書く
+- **Antigravity**：worktree で `agy -p` を起動する
 
 ## 利用上限が近いとき
 
