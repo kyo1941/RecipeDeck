@@ -46,6 +46,12 @@ describe('拒む操作', () => {
     '../RecipeDeck/gradlew clean --stop',
     'pkill -f gradle',
     'adb -s emulator-5554 kill-server',
+    'rg --regexp=password ~/.gradle/gradle.properties',
+    'rg --regexp password ~/.gradle/gradle.properties',
+    'rg -e password ~/.gradle/gradle.properties',
+    'grep -ne password ~/.gradle/gradle.properties',
+    'grep -epassword ~/.gradle/gradle.properties',
+    'grep -f words.txt ~/.gradle/gradle.properties',
   ]) {
     it(command, () => assert.notEqual(findReason(command), undefined));
   }
@@ -71,6 +77,9 @@ describe('通す操作', () => {
     'git commit -m "a; pkill b"',
     'grep -rn "~/.gradle/gradle.properties" docs',
     'gh pr merge 1',
+    'rg -e "~/.gradle/gradle.properties" docs',
+    'grep --regexp="~/.gradle/gradle.properties" docs',
+    "cat > a.md <<'EOF'\n~/.gradle/gradle.properties は読まない\nEOF",
   ]) {
     it(command, () => assert.equal(findReason(command), undefined));
   }

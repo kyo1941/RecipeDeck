@@ -14,16 +14,27 @@ const READERS = new Set([
   ...SEARCHERS, 'cat', 'head', 'tail', 'less', 'more', 'sed', 'awk', 'strings', 'xxd', 'od', 'hexdump', 'base64',
   'cp', 'diff', 'open', 'python', 'python3', 'node', 'ruby', 'perl',
 ]);
+const FLAGS_WITHOUT_VALUE = /-[^-ABCDEMTdefgjmt]*/.source;
+const PATTERN_SOURCE = new RegExp(`^(?:--(?:regexp|file)(?:=|$)|${FLAGS_WITHOUT_VALUE}[ef])`);
+const PATTERN_TEXT = new RegExp(`^(?:--regexp|${FLAGS_WITHOUT_VALUE}e)([^]*)$`);
 const SECRET_REASON = '署名の秘密が入ったファイルは読まない';
 
 function isSecretFile(file, directory = '/') {
   return SECRET_FILE.test(file) || SECRET_FILE.test(resolvePath(file, directory));
 }
 
+function dropSearchPattern(args) {
+  if (!args.some((arg) => PATTERN_SOURCE.test(arg))) {
+    const pattern = args.findIndex((arg) => !arg.startsWith('-'));
+    return args.filter((_, index) => index !== pattern);
+  }
+  return args.filter((arg, index) => !PATTERN_TEXT.test(arg) && PATTERN_TEXT.exec(args[index - 1] ?? '')?.[1] !== '');
+}
+
 function readsSecret({ program, args, redirects, directory }) {
-  const pattern = SEARCHERS.has(program) ? args.findIndex((arg) => !arg.startsWith('-')) : -1;
+  const operands = SEARCHERS.has(program) ? dropSearchPattern(args) : args;
   const files = READERS.has(program)
-    ? [...args.filter((_, index) => index !== pattern), ...redirects.map(({ target }) => target)]
+    ? [...operands, ...redirects.map(({ target }) => target)]
     : redirects.filter(({ operator }) => ['<', '<>'].includes(operator)).map(({ target }) => target);
   return files.some((file) => isSecretFile(file, directory));
 }
