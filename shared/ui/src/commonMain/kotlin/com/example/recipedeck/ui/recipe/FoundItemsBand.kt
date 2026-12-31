@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.example.recipedeck.domain.item.Item
 import kotlinx.collections.immutable.ImmutableList
 
+internal const val MAX_SHOWN_FOUND_ITEMS = 5
 private val FOUND_ITEMS_HEIGHT = 48.dp
 private val FOUND_ITEMS_BAND_HEIGHT = FOUND_ITEMS_HEIGHT + DividerDefaults.Thickness
 
@@ -48,6 +49,7 @@ internal fun ListWithFoundItemsBand(
     isIngredientNameFocused: () -> Boolean,
     onItemSelect: (Item) -> Unit,
     modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: LazyListScope.() -> Unit,
 ) {
     val platformSpec = LocalBringIntoViewSpec.current
@@ -62,7 +64,12 @@ internal fun ListWithFoundItemsBand(
 
     Box(modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides aboveBandSpec) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = FOUND_ITEMS_BAND_HEIGHT), content = content)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = FOUND_ITEMS_BAND_HEIGHT),
+                verticalArrangement = verticalArrangement,
+                content = content,
+            )
         }
         if (foundItems.isNotEmpty()) {
             Surface(

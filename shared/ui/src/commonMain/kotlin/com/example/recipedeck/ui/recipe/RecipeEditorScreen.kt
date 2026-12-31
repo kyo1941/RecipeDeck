@@ -89,7 +89,6 @@ import com.example.recipedeck.ui.resources.recipe_editor_unit_selector
 import com.example.recipedeck.ui.resources.recipe_load_failed
 import com.example.recipedeck.ui.resources.recipe_no_longer_exists
 import com.example.recipedeck.ui.resources.storage_shortage_hint
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.stringResource
@@ -362,9 +361,6 @@ internal fun IngredientRow(
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
     onRemove: () -> Unit,
-    amountSuffix: @Composable () -> Unit = {},
-    foundItems: ImmutableList<Item> = persistentListOf(),
-    onItemSelect: (Item) -> Unit = {},
 ) {
     val nameErrorMessage = if (isNameRequired) stringResource(Res.string.recipe_editor_ingredient_name_required) else null
 
@@ -390,7 +386,6 @@ internal fun IngredientRow(
                 RequiredMessage(nameErrorMessage)
                 Spacer(Modifier.height(6.dp))
             }
-            if (foundItems.isNotEmpty()) FoundItems(foundItems, onItemSelect)
             IngredientAmountFields(
                 quantity = ingredient.quantity,
                 unit = ingredient.unit,
@@ -400,7 +395,6 @@ internal fun IngredientRow(
                 onQuantityChange = onQuantityChange,
                 onFractionSlash = onFractionSlash,
                 onUnitChange = onUnitChange,
-                trailing = amountSuffix,
             )
         }
         HorizontalDivider(Modifier.padding(start = 20.dp))
@@ -417,7 +411,6 @@ internal fun IngredientAmountFields(
     onQuantityChange: (TextFieldValue) -> Unit,
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
-    trailing: @Composable () -> Unit = {},
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -436,7 +429,6 @@ internal fun IngredientAmountFields(
             FramedButton(stringResource(Res.string.recipe_editor_fraction_slash), enabled = isEditable, onClick = onFractionSlash)
         }
         UnitSelector(unit = unit, enabled = isEditable, onUnitChange = onUnitChange)
-        trailing()
     }
 }
 
@@ -492,7 +484,6 @@ private fun UnitSelector(unit: AmountUnit?, enabled: Boolean, onUnitChange: (Amo
 @Composable
 private fun unitLabel(unit: AmountUnit?): String = unit?.let { unitText(it) } ?: stringResource(Res.string.recipe_editor_unit_none)
 
-private const val MAX_SHOWN_FOUND_ITEMS = 5
 private val FRAMED_BUTTON_MIN_HEIGHT = 44.dp
 
 @Preview
@@ -627,13 +618,11 @@ private fun IngredientRowPreview(
         IngredientRow(
             ingredient = ingredient,
             isNameRequired = isNameRequired,
-            foundItems = persistentListOf(),
             isQuantityFocused = isQuantityFocused,
             isEditable = isEditable,
             onNameFocusChange = {},
             onQuantityFocusChange = {},
             onNameChange = {},
-            onItemSelect = {},
             onQuantityChange = {},
             onFractionSlash = {},
             onUnitChange = {},
