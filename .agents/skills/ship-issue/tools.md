@@ -12,7 +12,7 @@
 Codex や Antigravity などには、Claude Code の拒む設定と仕組みが効かない。
 依頼の文に、[worker.md](worker.md) を読むことと、次のことをしないことを書く。
 
-- force push、rebase、PR のマージ、draft の解除、ラベルと issue の変更、レビューの依頼
+- force push、PR のマージ、draft の解除、ラベルと issue の変更、レビューの依頼
 - `adb kill-server`、`gradlew --stop`、`pkill`、`killall`
 - 秘密の入ったファイル（`~/.gradle/gradle.properties`、鍵）を開くこと
 

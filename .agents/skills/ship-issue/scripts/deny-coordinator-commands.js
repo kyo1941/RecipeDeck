@@ -92,9 +92,6 @@ function readBodyFile(options, directory) {
 
 function findReason([program, command, action, ...options], script, directory) {
   if (program === 'git') {
-    if (command === 'rebase' || (command === 'pull' && [action, ...options].some((option) => /^(--rebase|-r)/.test(option ?? '')))) {
-      return 'rebase はしない。origin/main は、頼まれたときに merge で取り込む';
-    }
     if (command === 'push' && isForcePush([action ?? '', ...options])) {
       return 'force push と、リモートのブランチの削除はしない';
     }
