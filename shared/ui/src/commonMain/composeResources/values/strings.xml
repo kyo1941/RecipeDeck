@@ -7,8 +7,8 @@
     <string name="shopping_list_no_active_session">買い物リストはまだありません</string>
     <string name="shopping_list_load_failed">買い物リストを読み込めませんでした</string>
     <string name="shopping_list_no_items">買うものはありません</string>
-    <string name="shopping_list_no_items_reason">追加したレシピに、今回買う材料がありません。</string>
-    <string name="shopping_list_no_items_next_actions">レシピを追加するか、買い物を終えてください。</string>
+    <string name="shopping_list_no_items_reason">追加したレシピに、今回買う材料がありません</string>
+    <string name="shopping_list_no_items_next_actions">レシピを追加するか、買い物を終えてください</string>
     <string name="shopping_list_unspecified_amount">分量の指定なし</string>
     <string name="shopping_list_amount_separator"> + </string>
     <string name="shopping_list_manual_addition">手動で追加</string>
@@ -135,10 +135,10 @@
     <string name="item_no_longer_exists">この品目は見つかりません</string>
     <string name="item_create_title">品目を作る</string>
     <string name="item_rename_title">品目の名前を変える</string>
-    <string name="item_editor_already_registered">同じ名前の品目が登録済みです。</string>
-    <string name="item_rename_effects">この品目を使うすべてのレシピで名前が変わります。\n同じ名前の品目がある場合は統合されます。</string>
+    <string name="item_editor_already_registered">同じ名前の品目が登録済みです</string>
+    <string name="item_rename_effects">この品目を使うすべてのレシピで名前が変わります\n同じ名前の品目がある場合は統合されます</string>
     <string name="item_merge_title">品目を統合しますか？</string>
-    <string name="item_merge_description">同じ名前の品目に統合されます。</string>
+    <string name="item_merge_description">同じ名前の品目に統合されます</string>
     <string name="item_merge_before_label">変更前</string>
     <string name="item_merge_target_label">統合先</string>
     <string name="item_merge">統合する</string>
