@@ -8,13 +8,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +40,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +72,7 @@ import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.TopBarSurface
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
@@ -348,22 +351,26 @@ private fun ShoppingListTopBar(uiState: ShoppingListUiState, onAddRecipeClick: (
     val hasItems = uiState is ShoppingListUiState.Shown && uiState.items.isNotEmpty()
 
     Column {
-        TopAppBar(
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(Res.string.navigation_shopping_list))
+        TopBarSurface {
+            FlowRow(Modifier.fillMaxWidth().padding(start = 12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(Res.string.navigation_shopping_list),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+                Row(Modifier.weight(1f).width(IntrinsicSize.Max), verticalAlignment = Alignment.CenterVertically) {
                     if (hasItems) {
                         Text(
                             stringResource(Res.string.shopping_list_unpurchased_item_count, uiState.unpurchasedItemCount),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(start = 12.dp),
                         )
                     }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onAddRecipeClick) { Text(stringResource(Res.string.shopping_list_add_recipe)) }
                 }
-            },
-            actions = { TextButton(onClick = onAddRecipeClick) { Text(stringResource(Res.string.shopping_list_add_recipe)) } },
-        )
+            }
+        }
         if (hasItems) {
             PurchaseProgress(purchasedCount = uiState.purchasedItemCount, itemCount = uiState.items.size)
         } else {
@@ -611,6 +618,12 @@ private fun ShoppingListScreenListedPreview() {
             onRemovalFailureNoticeFinished = {},
         )
     }
+}
+
+@Preview(widthDp = 360, heightDp = 800, fontScale = 2f)
+@Composable
+private fun ShoppingListScreenLargeTextPreview() {
+    ShoppingListScreenListedPreview()
 }
 
 @Preview
