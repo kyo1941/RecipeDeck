@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
@@ -374,7 +375,7 @@ private fun ChoosableRecipeContent(
 }
 
 @Composable
-private fun CartPage(
+internal fun CartPage(
     open: AddRecipesInBulkUiState.Open,
     cartPage: AddRecipesInBulkPage.Cart,
     onBackToChoosing: () -> Unit,
@@ -420,7 +421,11 @@ private fun CartPage(
             )
         },
     ) { innerPadding ->
-        LazyColumn(Modifier.padding(innerPadding).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val showsPreviewFailure = !state.contents.isEmpty && state.view != RecipeCartView.RECIPES && open.preview == RecipeCartPreview.Failed
+        LazyColumn(
+            modifier = Modifier.padding(innerPadding).fillMaxSize(),
+            verticalArrangement = if (showsPreviewFailure) PreviewFailureCentered else Arrangement.spacedBy(CART_ITEM_SPACING),
+        ) {
             if (cartPage.saveStatus == SaveStatus.Failed) {
                 item { SaveFailedMessage(stringResource(Res.string.recipe_cart_add_failed)) }
             }
@@ -457,6 +462,24 @@ private fun CartPage(
             onConfirm = onShoppingListAdditionConfirm,
             onCancel = onShoppingListAdditionCancel,
         )
+    }
+}
+
+private val CART_ITEM_SPACING = 8.dp
+
+/**
+ * 最後の項目（見え方の失敗）を、上の項目を除いた残りの中央に置く。
+ * 失敗の項目の高さを画面に合わせると、上の項目の分だけはみ出して、収まる画面でも送れてしまうため、高さは変えずに位置で寄せる。
+ */
+private object PreviewFailureCentered : Arrangement.Vertical {
+    override val spacing = CART_ITEM_SPACING
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        var top = 0
+        sizes.forEachIndexed { index, size ->
+            outPositions[index] = if (index == sizes.lastIndex) top + (totalSize - top - size) / 2 else top
+            top += size + spacing.roundToPx()
+        }
     }
 }
 
