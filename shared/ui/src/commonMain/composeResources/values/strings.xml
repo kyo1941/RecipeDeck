@@ -12,7 +12,7 @@
     <string name="shopping_list_unspecified_amount">分量の指定なし</string>
     <string name="shopping_list_amount_separator"> + </string>
     <string name="shopping_list_manual_addition">手動で追加</string>
-    <string name="shopping_list_purchase_save_failed">チェックを保存できず、アプリを閉じると消えます。空き容量を確認してください。</string>
+    <string name="shopping_list_purchase_save_failed">チェックを保存できませんでした。アプリを閉じる前に空き容量を確認してください。</string>
     <string name="shopping_list_remove_item">外す</string>
     <string name="shopping_list_remove_item_confirm">選んだ分を外す</string>
     <string name="shopping_list_remove_item_failed">リストから外せませんでした。端末の空き容量を確認してください。</string>
