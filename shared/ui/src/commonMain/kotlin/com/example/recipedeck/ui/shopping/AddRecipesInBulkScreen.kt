@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
@@ -110,6 +109,7 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplie
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -421,27 +421,26 @@ internal fun CartPage(
             )
         },
     ) { innerPadding ->
-        val showsPreviewFailure = !state.contents.isEmpty && state.view != RecipeCartView.RECIPES && open.preview == RecipeCartPreview.Failed
+        val listing = open.recipeCartListing
         LazyColumn(
             modifier = Modifier.padding(innerPadding).fillMaxSize(),
-            verticalArrangement = if (showsPreviewFailure) PreviewFailureCentered else Arrangement.spacedBy(CART_ITEM_SPACING),
+            verticalArrangement = if (listing == RecipeCartListing.PreviewFailed) PreviewFailureCentered else Arrangement.spacedBy(CART_ITEM_SPACING),
         ) {
             if (cartPage.saveStatus == SaveStatus.Failed) {
                 item { SaveFailedMessage(stringResource(Res.string.recipe_cart_add_failed)) }
             }
             item { RecipeCartViewSelector(state.view, onCartViewSelect) }
-            if (state.contents.isEmpty) {
-                item { Text(stringResource(Res.string.recipe_cart_empty), modifier = Modifier.padding(horizontal = 16.dp)) }
-                return@LazyColumn
-            }
-            when (state.view) {
-                RecipeCartView.ITEMS_IN_CART -> previewItems(open.preview, onPreviewRetry) { shown ->
-                    items(shown.itemsInCart) { ItemInCartContent(it) }
+            when (listing) {
+                RecipeCartListing.NoRecipes -> item {
+                    Text(stringResource(Res.string.recipe_cart_empty), modifier = Modifier.padding(horizontal = 16.dp))
                 }
-                RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION -> previewItems(open.preview, onPreviewRetry) { shown ->
-                    items(shown.itemsAfterShoppingListAddition) { ItemAfterShoppingListAdditionContent(it) }
+                RecipeCartListing.NoPreview -> Unit
+                RecipeCartListing.PreviewFailed -> item {
+                    LoadFailedMessage(stringResource(Res.string.recipe_cart_preview_failed), onPreviewRetry, Modifier.fillParentMaxWidth())
                 }
-                RecipeCartView.RECIPES -> items(open.recipesInCart, key = { it.entry.recipeId.value }) { recipe ->
+                is RecipeCartListing.ItemsInCart -> items(listing.items) { ItemInCartContent(it) }
+                is RecipeCartListing.ItemsAfterShoppingListAddition -> items(listing.items) { ItemAfterShoppingListAdditionContent(it) }
+                is RecipeCartListing.Recipes -> items(listing.recipes, key = { it.entry.recipeId.value }) { recipe ->
                     RecipeCartEntryContent(
                         recipe = recipe,
                         canRemove = !isSaving,
@@ -464,6 +463,30 @@ internal fun CartPage(
         )
     }
 }
+
+private sealed interface RecipeCartListing {
+    data object NoRecipes : RecipeCartListing
+    data object NoPreview : RecipeCartListing
+    data object PreviewFailed : RecipeCartListing
+    data class ItemsInCart(val items: ImmutableList<RecipeCartPreview.ItemInCart>) : RecipeCartListing
+    data class ItemsAfterShoppingListAddition(val items: ImmutableList<RecipeCartPreview.ItemAfterShoppingListAddition>) : RecipeCartListing
+    data class Recipes(val recipes: ImmutableList<RecipeInCart>) : RecipeCartListing
+}
+
+private val AddRecipesInBulkUiState.Open.recipeCartListing: RecipeCartListing
+    get() = when {
+        state.contents.isEmpty -> RecipeCartListing.NoRecipes
+        state.view == RecipeCartView.RECIPES -> RecipeCartListing.Recipes(recipesInCart)
+        else -> when (preview) {
+            RecipeCartPreview.Empty -> RecipeCartListing.NoPreview
+            RecipeCartPreview.Failed -> RecipeCartListing.PreviewFailed
+            is RecipeCartPreview.Shown -> if (state.view == RecipeCartView.ITEMS_IN_CART) {
+                RecipeCartListing.ItemsInCart(preview.itemsInCart)
+            } else {
+                RecipeCartListing.ItemsAfterShoppingListAddition(preview.itemsAfterShoppingListAddition)
+            }
+        }
+    }
 
 private val CART_ITEM_SPACING = 8.dp
 
@@ -508,20 +531,6 @@ private fun RecipeCartViewSelector(view: RecipeCartView, onSelect: (RecipeCartVi
                 Text(stringResource(Res.string.recipe_cart_includes_current_list))
             }
         }
-    }
-}
-
-private fun LazyListScope.previewItems(
-    preview: RecipeCartPreview,
-    onRetry: () -> Unit,
-    shownItems: LazyListScope.(RecipeCartPreview.Shown) -> Unit,
-) {
-    when (preview) {
-        RecipeCartPreview.Empty -> Unit
-        RecipeCartPreview.Failed -> item {
-            LoadFailedMessage(stringResource(Res.string.recipe_cart_preview_failed), onRetry, Modifier.fillParentMaxWidth())
-        }
-        is RecipeCartPreview.Shown -> shownItems(preview)
     }
 }
 
