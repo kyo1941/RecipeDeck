@@ -13,12 +13,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
 import com.example.recipedeck.domain.shopping.SessionItemId
 import com.example.recipedeck.testing.Situation
 import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.isInOneLineWithoutCutOff
+import com.example.recipedeck.ui.isInSameRowAs
 import com.example.recipedeck.ui.overlappingPairs
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -32,12 +32,19 @@ class ShoppingListScreenTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 文字を2倍にした狭い画面でも題名と残りの品数とレシピを追加は互いに重ならず画面に収まる() = runComposeUiTest {
+    fun 文字を2倍にした狭い画面でも題名と残りの品数とレシピを追加は互いに重ならない() = runComposeUiTest {
+        setContent { ShoppingList(fontScale = 2f) }
+
+        assertEquals(emptyList(), overlappingPairs(topBarTexts.map { textBounds(it) }))
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 文字を2倍にした狭い画面でも題名と残りの品数とレシピを追加は画面の幅に収まる() = runComposeUiTest {
         setContent { ShoppingList(fontScale = 2f) }
 
         val bounds = topBarTexts.map { textBounds(it) }
-        val outside = bounds.filter { it.left < 0.dp || it.right > NARROW_WIDTH }
-        assertEquals(emptyList<Any>(), outside + overlappingPairs(bounds))
+        assertEquals(emptyList(), bounds.filter { it.left < 0.dp || it.right > NARROW_WIDTH })
     }
 
     @Test
@@ -50,11 +57,22 @@ class ShoppingListScreenTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 文字を2倍にした狭い画面では残りの品数とレシピを追加を題名の下の1行に並べて左端をそろえる() = runComposeUiTest {
+    fun 文字を2倍にした狭い画面では残りの品数とレシピを追加を題名の下の1行に並べる() = runComposeUiTest {
         setContent { ShoppingList(fontScale = 2f) }
 
         val (title, count, addRecipe) = topBarTexts.map { textBounds(it) }
-        assertEquals(title.left to count.top + count.height / 2, count.left to addRecipe.top + addRecipe.height / 2)
+        assertTrue(
+            count.top >= title.bottom && addRecipe.top >= title.bottom && count.isInSameRowAs(addRecipe),
+            "題名 $title、残りの品数 $count、レシピを追加 $addRecipe",
+        )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 文字を2倍にした狭い画面では残りの品数の左端を題名とそろえる() = runComposeUiTest {
+        setContent { ShoppingList(fontScale = 2f) }
+
+        assertEquals(textBounds(TITLE).left, textBounds(UNPURCHASED_ITEM_COUNT).left)
     }
 
     @Test
@@ -73,7 +91,7 @@ class ShoppingListScreenTest {
     fun 幅の狭い画面でも標準の文字なら題名とレシピを追加が1行に並ぶ() = runComposeUiTest {
         setContent { ShoppingList(fontScale = 1f) }
 
-        assertTrue(textBounds(ADD_RECIPE).top < textBounds(TITLE).bottom, "レシピを追加が題名と別の行にある")
+        assertTrue(textBounds(ADD_RECIPE).isInSameRowAs(textBounds(TITLE)), "レシピを追加が題名と別の行にある")
     }
 
     private fun ComposeUiTest.textBounds(text: String) = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()

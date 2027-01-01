@@ -25,6 +25,7 @@ import com.example.recipedeck.testing.Situation
 import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.isInOneLineWithoutCutOff
+import com.example.recipedeck.ui.isInSameRowAs
 import com.example.recipedeck.ui.overlappingPairs
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import kotlinx.collections.immutable.persistentListOf
@@ -62,12 +63,19 @@ class EditingPageTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 文字を2倍にした狭い画面でも閉じる操作と題名とカートに入れるは互いに重ならず画面に収まる() = runComposeUiTest {
+    fun 文字を2倍にした狭い画面でも閉じる操作と題名とカートに入れるは互いに重ならない() = runComposeUiTest {
         setContent { Editing(choosableRecipeEditing, fontScale = 2f) }
 
-        val bounds = listOf(onNodeWithContentDescription(CLOSE).getUnclippedBoundsInRoot(), textBounds(TITLE), textBounds(PLACE))
-        val outside = bounds.filter { it.left < 0.dp || it.right > NARROW_WIDTH }
-        assertEquals(emptyList<Any>(), outside + overlappingPairs(bounds))
+        assertEquals(emptyList(), overlappingPairs(listOf(closeBounds(), textBounds(TITLE), textBounds(PLACE))))
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 文字を2倍にした狭い画面でも閉じる操作と題名とカートに入れるは画面の幅に収まる() = runComposeUiTest {
+        setContent { Editing(choosableRecipeEditing, fontScale = 2f) }
+
+        val bounds = listOf(closeBounds(), textBounds(TITLE), textBounds(PLACE))
+        assertEquals(emptyList(), bounds.filter { it.left < 0.dp || it.right > NARROW_WIDTH })
     }
 
     @Test
@@ -88,7 +96,16 @@ class EditingPageTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 文字を2倍にした狭い画面では題名を下の段に置いて中身と左端をそろえる() = runComposeUiTest {
+    fun 文字を2倍にした狭い画面では題名を閉じる操作とカートに入れるの下の段に置く() = runComposeUiTest {
+        setContent { Editing(choosableRecipeEditing, fontScale = 2f) }
+
+        val (title, close, place) = listOf(textBounds(TITLE), closeBounds(), textBounds(PLACE))
+        assertTrue(title.top >= close.bottom && title.top >= place.bottom, "題名 $title、閉じる操作 $close、カートに入れる $place")
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 文字を2倍にした狭い画面では題名の左端を中身とそろえる() = runComposeUiTest {
         setContent { Editing(choosableRecipeEditing, fontScale = 2f) }
 
         assertEquals(textBounds("麻婆豆腐").left, textBounds(TITLE).left)
@@ -121,8 +138,10 @@ class EditingPageTest {
     fun 幅の狭い画面でも標準の文字なら題名とカートに入れるが1行に並ぶ() = runComposeUiTest {
         setContent { Editing(choosableRecipeEditing, fontScale = 1f) }
 
-        assertTrue(textBounds(PLACE).top < textBounds(TITLE).bottom, "カートに入れるが題名と別の行にある")
+        assertTrue(textBounds(PLACE).isInSameRowAs(textBounds(TITLE)), "カートに入れるが題名と別の行にある")
     }
+
+    private fun ComposeUiTest.closeBounds() = onNodeWithContentDescription(CLOSE).getUnclippedBoundsInRoot()
 
     private fun ComposeUiTest.textBounds(text: String) = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
