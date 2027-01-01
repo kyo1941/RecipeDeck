@@ -324,6 +324,9 @@ erDiagram
 - ViewModel は画面の状態を `StateFlow` で公開し、`viewModelScope` から UseCase を呼ぶ
   - 互いに関係し合う状態は、1つの UiState にまとめて1つの `StateFlow` で公開する。別々に流すと、片方だけが新しくなって食い違うためである
   - 互いに独立した状態は、別の `StateFlow` で公開してよい。1つにまとめるか分けるかは、流れる値どうしの関係で決める（[Android の UI layer のガイド](https://developer.android.com/topic/architecture/ui-layer) の「Additional considerations」）。今の画面はどれも関係し合う状態しか持たないので1つだが、買い物リストの保存の失敗の知らせは、リストの中身と独立していて、監視を止めるかの方針も違うので分けている（「実装の進め方」の 17-5）
+  - 文字を打つ画面では、打った内容の正本を、公開する UiState の `MutableStateFlow` に持ち、打った処理の中で書き換える。読み込みの結果のように遅れて届くものは、届いたときに同じ `MutableStateFlow` に書く
+    - 打った内容を別の Flow に持ち、`combine` と `stateIn` で UiState を作る形にはしない。打った内容が、コルーチンが動くまで画面に戻らないことがあり、その間に打った次の文字が古い文字に足されて、前の文字が消えるためである。iOS で、材料名を速く打つと文字が落ちた
+    - 打った内容がすぐ戻ることを守るテストは、コルーチンを進めずに `uiState` を読んで確かめる。`UnconfinedTestDispatcher` では、遅れがあってもその場で進むので、見つからない
 - UseCase の結果を UiState に変えるのは ViewModel で、間に層を挟まない。別の層が要るのは、同じ変換をプラットフォームごとに別々の ViewModel へ渡す場面だが、Compose Multiplatform では ViewModel が共通なので、その場面はない。どう使うかは画面ごとの責務なので、結果への反応を1か所にまとめない
   - 変換は、ViewModel の状態を読まず、UseCase の結果と入力だけから UiState を作る関数にする。同じ変換が複数の画面で要るようになったら、ViewModel の外へ移す。移しても UseCase と画面は変わらない
   - 複数の画面で使う表示の処理（分量を文字にするなど）は、`:shared:ui` の関数にする
@@ -369,6 +372,7 @@ erDiagram
   - ViewModel は、既定では複数の画面で共有しない。画面ごとの状態が混ざらないためである。入力を複数の画面にまたいで進める流れ（追加の画面から材料の選択の画面へ移り、入力の途中を持ったまま戻る、など）では、その流れに紐づく ViewModel を共有してよい。その場合、流れの中の画面は、構成を変えるときに一緒に動かす単位になる
   - 画面を合わせる・分ける変更では、ViewModel とそのテストを作り直す。UseCase は変わらない
 - 画面に出す文言は、`:shared:ui` の strings.xml（Compose Multiplatform のリソース）に書き、Composable に直書きしない。今は日本語だけにする。文言は利用者の語（「レシピ」など）で書き、コードの用語（`Recipe`）を持ち込まない
+- 外から取り込んだアイコンは、`:shared:ui` の `composeResources/drawable` に置く。許諾の文は、対象のファイルと取り込んだ時点を添えて、同じリソースの `files/licenses` に、アイコン集ごとに1つ置く。リソースは Android と iOS の両方のアプリに入るので、写しを分けて持たずに、リポジトリと配布物の両方へ許諾の文を付けられるためである
 - UI の型の名前は、見せ方（Row など）ではなく概念に寄せる（`RecipeListItem`。前例は domain の `ShoppingListItem`）
 - 自動テストは、規則を持つ型に置く。画面の状態と入力の型が持つ規則は、その型のテストで確かめる。操作で変わる値だけでなく、その操作で変わってはいけない値も、境目の値（欄の桁を超える分量など）を含めて確かめる。画面を作り替えても守る約束を、ViewModel を通さずに確かめられるようにするためである
 - ViewModel のテストでは、どの結果を返すかをテストケースが選び、UiState を確かめる。本物の UseCase は動かさない。UseCase の規則は UseCase のテストで確かめ、ViewModel の責務と混ぜないためである。`:shared:ui` に JVM のターゲットはなく、共通のコードで OS の違いもないので、iOS シミュレータで流す

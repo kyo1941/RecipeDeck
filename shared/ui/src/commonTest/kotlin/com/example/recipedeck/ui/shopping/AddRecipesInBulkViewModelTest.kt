@@ -37,13 +37,16 @@ import com.example.recipedeck.usecase.shopping.RecipeAdditionInput
 import com.example.recipedeck.usecase.shopping.SessionIngredientInput
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -147,6 +150,30 @@ class AddRecipesInBulkViewModelTest {
         return viewModel
     }
 
+    private fun TestScope.viewModelEditingChoosableRecipeWithCoroutinesPending(): AddRecipesInBulkViewModel {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = viewModel()
+        runCurrent()
+        viewModel.editChoosableRecipe(mapoTofu.recipe.id)
+        runCurrent()
+        viewModel.editorActions.addExtraIngredient()
+        runCurrent()
+        return viewModel
+    }
+
+    private fun TestScope.viewModelEditingCartEntryWithCoroutinesPending(): AddRecipesInBulkViewModel {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = viewModel()
+        runCurrent()
+        viewModel.place(mapoTofu.recipe.id)
+        runCurrent()
+        viewModel.openCart()
+        viewModel.editCartEntry(mapoTofu.recipe.id)
+        viewModel.editorActions.addExtraIngredient()
+        runCurrent()
+        return viewModel
+    }
+
     private fun recipeSource(id: String, sessionRecipeId: SessionRecipeId, pieces: Long, isPurchased: Boolean = false) = ShoppingListItemSource.FromRecipe(
         id = ShoppingListItemSourceId(id),
         sessionRecipeId = sessionRecipeId,
@@ -216,6 +243,16 @@ class AddRecipesInBulkViewModelTest {
 
         assertEquals(listOf(mapoTofu.recipe.id), viewModel.state.contents.entries.map { it.recipeId })
         assertEquals(1, readCount)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 倍率を上げるとそのRecipeの行だけに上げた倍率を示す() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.increaseMultiplier(mapoTofu.recipe.id)
+
+        assertEquals(listOf(multiplier(1), multiplier(2)), viewModel.open.choosableRecipes.map { it.multiplierToApply })
     }
 
     @Test
@@ -373,6 +410,72 @@ class AddRecipesInBulkViewModelTest {
 
     @Test
     @TestCase(Situation.NORMAL)
+    fun 選ぶ一覧からの調整で打った材料名はコルーチンを待たずに画面に戻る() = runTest {
+        val viewModel = viewModelEditingChoosableRecipeWithCoroutinesPending()
+        val key = viewModel.editor.form.extraIngredients.rows.single().key
+
+        viewModel.editorActions.changeExtraIngredientName(key, "長ねぎ")
+
+        assertEquals("長ねぎ", viewModel.editor.form.extraIngredients.rows.single().ingredient.name)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 選ぶ一覧からの調整で打ったRecipeの材料の分量はコルーチンを待たずに画面に戻る() = runTest {
+        val viewModel = viewModelEditingChoosableRecipeWithCoroutinesPending()
+        val key = viewModel.editor.form.recipeIngredients.first().key
+
+        viewModel.editorActions.changeRecipeIngredientQuantity(key, TextFieldValue("12"))
+
+        assertEquals("12", viewModel.editor.form.recipeIngredients.first().quantity.text)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 選ぶ一覧からの調整で打った今回だけ足す材料の分量はコルーチンを待たずに画面に戻る() = runTest {
+        val viewModel = viewModelEditingChoosableRecipeWithCoroutinesPending()
+        val key = viewModel.editor.form.extraIngredients.rows.single().key
+
+        viewModel.editorActions.changeExtraIngredientQuantity(key, TextFieldValue("12"))
+
+        assertEquals("12", viewModel.editor.form.extraIngredients.rows.single().ingredient.quantity.text)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun カートの1件の編集で打った材料名はコルーチンを待たずに画面に戻る() = runTest {
+        val viewModel = viewModelEditingCartEntryWithCoroutinesPending()
+        val key = viewModel.editor.form.extraIngredients.rows.single().key
+
+        viewModel.editorActions.changeExtraIngredientName(key, "長ねぎ")
+
+        assertEquals("長ねぎ", viewModel.editor.form.extraIngredients.rows.single().ingredient.name)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun カートの1件の編集で打ったRecipeの材料の分量はコルーチンを待たずに画面に戻る() = runTest {
+        val viewModel = viewModelEditingCartEntryWithCoroutinesPending()
+        val key = viewModel.editor.form.recipeIngredients.first().key
+
+        viewModel.editorActions.changeRecipeIngredientQuantity(key, TextFieldValue("12"))
+
+        assertEquals("12", viewModel.editor.form.recipeIngredients.first().quantity.text)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun カートの1件の編集で打った今回だけ足す材料の分量はコルーチンを待たずに画面に戻る() = runTest {
+        val viewModel = viewModelEditingCartEntryWithCoroutinesPending()
+        val key = viewModel.editor.form.extraIngredients.rows.single().key
+
+        viewModel.editorActions.changeExtraIngredientQuantity(key, TextFieldValue("12"))
+
+        assertEquals("12", viewModel.editor.form.extraIngredients.rows.single().ingredient.quantity.text)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun カートの1件の編集は足し込んだ分量から始める() = runTest {
         val viewModel = viewModel()
         viewModel.place(mapoTofu.recipe.id)
@@ -468,6 +571,39 @@ class AddRecipesInBulkViewModelTest {
         viewModel.requestClose()
 
         assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 閉じた後にRecipeの一覧を読み終えても開き直さない() = runTest {
+        val listRead = CompletableDeferred<GetRecipeListResult>()
+        val viewModel = viewModel(getRecipeList = { listRead.await() })
+        viewModel.requestClose()
+
+        listRead.complete(listed)
+
+        assertEquals(AddRecipesInBulkUiState.Closed, viewModel.uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.UNEXPECTED_FAILURE)
+    fun Recipeの一覧を読むのに失敗したらそのことを示す() = runTest {
+        val viewModel = viewModel(getRecipeList = { GetRecipeListResult.Unexpected(IllegalStateException("保存先から読み込めない")) })
+
+        assertEquals(AddRecipesInBulkUiState.LoadFailed, viewModel.uiState.value)
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL, confirmsStepByStep = true)
+    fun Recipeの一覧を読むのに失敗しても読み直せる() = runTest {
+        var listResult: GetRecipeListResult = GetRecipeListResult.Unexpected(IllegalStateException("保存先から読み込めない"))
+        val viewModel = viewModel(getRecipeList = { listResult })
+        assertEquals(AddRecipesInBulkUiState.LoadFailed, viewModel.uiState.value)
+
+        listResult = listed
+        viewModel.retry()
+
+        assertEquals(listOf("味噌汁", "麻婆豆腐"), viewModel.open.choosableRecipes.map { it.name })
     }
 
     @Test

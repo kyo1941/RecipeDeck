@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
@@ -60,6 +60,7 @@ import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
+import com.example.recipedeck.ui.LoadFailedMessage
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.amountText
@@ -108,6 +109,7 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplie
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -373,7 +375,7 @@ private fun ChoosableRecipeContent(
 }
 
 @Composable
-private fun CartPage(
+internal fun CartPage(
     open: AddRecipesInBulkUiState.Open,
     cartPage: AddRecipesInBulkPage.Cart,
     onBackToChoosing: () -> Unit,
@@ -419,23 +421,26 @@ private fun CartPage(
             )
         },
     ) { innerPadding ->
-        LazyColumn(Modifier.padding(innerPadding).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val listing = open.recipeCartListing
+        LazyColumn(
+            modifier = Modifier.padding(innerPadding).fillMaxSize(),
+            verticalArrangement = if (listing == RecipeCartListing.PreviewFailed) PreviewFailureCentered else Arrangement.spacedBy(CART_ITEM_SPACING),
+        ) {
             if (cartPage.saveStatus == SaveStatus.Failed) {
                 item { SaveFailedMessage(stringResource(Res.string.recipe_cart_add_failed)) }
             }
             item { RecipeCartViewSelector(state.view, onCartViewSelect) }
-            if (state.contents.isEmpty) {
-                item { Text(stringResource(Res.string.recipe_cart_empty), modifier = Modifier.padding(horizontal = 16.dp)) }
-                return@LazyColumn
-            }
-            when (state.view) {
-                RecipeCartView.ITEMS_IN_CART -> previewItems(open.preview, onPreviewRetry) { shown ->
-                    items(shown.itemsInCart) { ItemInCartContent(it) }
+            when (listing) {
+                RecipeCartListing.NoRecipes -> item {
+                    Text(stringResource(Res.string.recipe_cart_empty), modifier = Modifier.padding(horizontal = 16.dp))
                 }
-                RecipeCartView.ITEMS_AFTER_SHOPPING_LIST_ADDITION -> previewItems(open.preview, onPreviewRetry) { shown ->
-                    items(shown.itemsAfterShoppingListAddition) { ItemAfterShoppingListAdditionContent(it) }
+                RecipeCartListing.NoPreview -> Unit
+                RecipeCartListing.PreviewFailed -> item {
+                    LoadFailedMessage(stringResource(Res.string.recipe_cart_preview_failed), onPreviewRetry, Modifier.fillParentMaxWidth())
                 }
-                RecipeCartView.RECIPES -> items(open.recipesInCart, key = { it.entry.recipeId.value }) { recipe ->
+                is RecipeCartListing.ItemsInCart -> items(listing.items) { ItemInCartContent(it) }
+                is RecipeCartListing.ItemsAfterShoppingListAddition -> items(listing.items) { ItemAfterShoppingListAdditionContent(it) }
+                is RecipeCartListing.Recipes -> items(listing.recipes, key = { it.entry.recipeId.value }) { recipe ->
                     RecipeCartEntryContent(
                         recipe = recipe,
                         canRemove = !isSaving,
@@ -456,6 +461,44 @@ private fun CartPage(
             onConfirm = onShoppingListAdditionConfirm,
             onCancel = onShoppingListAdditionCancel,
         )
+    }
+}
+
+private sealed interface RecipeCartListing {
+    data object NoRecipes : RecipeCartListing
+    data object NoPreview : RecipeCartListing
+    data object PreviewFailed : RecipeCartListing
+    data class ItemsInCart(val items: ImmutableList<RecipeCartPreview.ItemInCart>) : RecipeCartListing
+    data class ItemsAfterShoppingListAddition(val items: ImmutableList<RecipeCartPreview.ItemAfterShoppingListAddition>) : RecipeCartListing
+    data class Recipes(val recipes: ImmutableList<RecipeInCart>) : RecipeCartListing
+}
+
+private val AddRecipesInBulkUiState.Open.recipeCartListing: RecipeCartListing
+    get() = when {
+        state.contents.isEmpty -> RecipeCartListing.NoRecipes
+        state.view == RecipeCartView.RECIPES -> RecipeCartListing.Recipes(recipesInCart)
+        else -> when (preview) {
+            RecipeCartPreview.Empty -> RecipeCartListing.NoPreview
+            RecipeCartPreview.Failed -> RecipeCartListing.PreviewFailed
+            is RecipeCartPreview.Shown -> if (state.view == RecipeCartView.ITEMS_IN_CART) {
+                RecipeCartListing.ItemsInCart(preview.itemsInCart)
+            } else {
+                RecipeCartListing.ItemsAfterShoppingListAddition(preview.itemsAfterShoppingListAddition)
+            }
+        }
+    }
+
+private val CART_ITEM_SPACING = 8.dp
+
+private object PreviewFailureCentered : Arrangement.Vertical {
+    override val spacing = CART_ITEM_SPACING
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        var top = 0
+        sizes.forEachIndexed { index, size ->
+            outPositions[index] = if (index == sizes.lastIndex) top + (totalSize - top - size) / 2 else top
+            top += size + spacing.roundToPx()
+        }
     }
 }
 
@@ -488,20 +531,6 @@ private fun RecipeCartViewSelector(view: RecipeCartView, onSelect: (RecipeCartVi
                 Text(stringResource(Res.string.recipe_cart_includes_current_list))
             }
         }
-    }
-}
-
-private fun LazyListScope.previewItems(
-    preview: RecipeCartPreview,
-    onRetry: () -> Unit,
-    shownItems: LazyListScope.(RecipeCartPreview.Shown) -> Unit,
-) {
-    when (preview) {
-        RecipeCartPreview.Empty -> Unit
-        RecipeCartPreview.Failed -> item {
-            LoadFailedContent(stringResource(Res.string.recipe_cart_preview_failed), onRetry, Modifier.fillParentMaxWidth())
-        }
-        is RecipeCartPreview.Shown -> shownItems(preview)
     }
 }
 
@@ -585,10 +614,12 @@ private fun previewRecipeFound(): GetRecipeResult.Found {
     )
 }
 
-private val previewChoosableRecipes = persistentListOf(
-    ChoosableRecipe(RecipeId("recipe-1"), "麻婆豆腐", checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }, true, true, isPlacing = false),
-    ChoosableRecipe(RecipeId("recipe-2"), "味噌汁", MultiplierChoices.DEFAULT, true, true, isPlacing = false),
-)
+private val previewReadyRecipes: ImmutableList<Recipe>
+    get() {
+        val mapoTofu = previewRecipeFound().recipe
+        val misoSoup = mapoTofu.copy(id = RecipeId("recipe-2"), name = checkNotNull(NotBlankString.of("味噌汁")) { "空白でない名前を渡している" })
+        return persistentListOf(mapoTofu, misoSoup)
+    }
 
 private val previewState: AddRecipesInBulkState
     get() {
@@ -681,6 +712,16 @@ private fun EditingPageCartEntryPreview() {
 
 @Preview
 @Composable
+private fun EditingPageLoadFailedPreview() {
+    val recipeId = RecipeId("recipe-1")
+    val editing = checkNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(recipeId)) {
+        "選ぶ一覧からは調整を始められるはず"
+    }.editorLoadFinished(recipeId, GetRecipeResult.Unexpected(IllegalStateException()))
+    EditingPagePreview(editing)
+}
+
+@Preview
+@Composable
 private fun LoadFailedPagePreview() {
     ScreenPreview { LoadFailedPage(onRetry = {}, onCloseRequest = {}, modifier = Modifier) }
 }
@@ -689,7 +730,7 @@ private fun LoadFailedPagePreview() {
 private fun ChoosingPagePreview(page: AddRecipesInBulkPage.Choosing) {
     ScreenPreview {
         ChoosingPage(
-            open = AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.copy(page = page), RecipeCartPreview.Empty),
+            open = AddRecipesInBulkUiState.Open(previewReadyRecipes, previewState.copy(page = page), RecipeCartPreview.Empty),
             choosingPage = page,
             onMultiplierIncrease = {},
             onMultiplierDecrease = {},
@@ -708,7 +749,7 @@ private fun ChoosingPagePreview(page: AddRecipesInBulkPage.Choosing) {
 private fun CartPagePreview(state: AddRecipesInBulkState, preview: RecipeCartPreview) {
     ScreenPreview {
         CartPage(
-            open = AddRecipesInBulkUiState.Open(previewChoosableRecipes, state, preview),
+            open = AddRecipesInBulkUiState.Open(previewReadyRecipes, state, preview),
             cartPage = checkNotNull(state.page as? AddRecipesInBulkPage.Cart) { "カートを開いた状態を渡している" },
             onBackToChoosing = {},
             onCartViewSelect = {},
