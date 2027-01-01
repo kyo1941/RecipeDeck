@@ -85,6 +85,19 @@ class AddedIngredientFocusTest {
 
     @Test
     @TestCase(Situation.NORMAL)
+    fun 足した行が画面に収まるときは画面を送らない() = runComposeUiTest {
+        val recipe = editing("豚")
+        setContent { EditorScreen(recipe, height = 600.dp) }
+        val before = nameFields().onFirst().getUnclippedBoundsInRoot()
+
+        addButton().performClick()
+        waitForIdle()
+
+        assertEquals(before, nameFields().onFirst().getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 材料を足した後にキーボードで画面が縮んでも足した行の分量の欄まで見える() = runComposeUiTest {
         var height by mutableStateOf(700.dp)
         val recipe = editing("豚", "玉ねぎ")

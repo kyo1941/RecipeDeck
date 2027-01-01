@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
@@ -67,7 +66,6 @@ import com.example.recipedeck.ui.navigation.CloseButton
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.leftover_edit
 import com.example.recipedeck.ui.resources.leftover_reflect
-import com.example.recipedeck.ui.resources.recipe_editor_add_ingredient
 import com.example.recipedeck.ui.resources.recipe_editor_discard
 import com.example.recipedeck.ui.resources.recipe_editor_discard_title
 import com.example.recipedeck.ui.resources.recipe_editor_draft
@@ -231,7 +229,12 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
         item { NameField(editor.form.name, editor.isNameRequired, isEditable, onNameChange = { actions.changeName(it) }) }
         item { DraftSwitch(editor.form.isDraft, isEditable, onDraftChange = { actions.changeDraft(it) }) }
         item { IngredientsTitle() }
-        items(editor.form.ingredients.rows, key = { it.key }) { row ->
+        ingredientRowsWithAddButton(
+            addedIngredientFocus = addedIngredientFocus,
+            onAddIngredient = { actions.addIngredient() },
+            isAddEnabled = isEditable,
+            addButtonModifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        ) { row, rowModifier, nameModifier ->
             IngredientRow(
                 ingredient = row.ingredient,
                 isNameRequired = row.key in ingredientKeysRequiringName,
@@ -254,20 +257,11 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
                 onFractionSlash = { actions.insertFractionSlash(row.key) },
                 onUnitChange = { actions.changeUnit(row.key, it) },
                 onRemove = { actions.removeIngredient(row.key) },
-                modifier = addedIngredientFocus.rowModifier(row.key),
-                nameModifier = addedIngredientFocus.nameModifier(row.key),
+                modifier = rowModifier,
+                nameModifier = nameModifier,
             )
         }
-        item(key = ADD_INGREDIENT_BUTTON_KEY) {
-            TextButton(
-                onClick = { addedIngredientFocus.focusNameAddedBy { actions.addIngredient() } },
-                enabled = isEditable,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                Text(stringResource(Res.string.recipe_editor_add_ingredient))
-            }
-            HorizontalDivider()
-        }
+        item { HorizontalDivider() }
         item {
             MemoField(
                 memo = editor.form.memo,

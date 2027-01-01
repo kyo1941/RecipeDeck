@@ -62,16 +62,15 @@ import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
-import com.example.recipedeck.ui.recipe.ADD_INGREDIENT_BUTTON_KEY
 import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.IngredientAmountFields
 import com.example.recipedeck.ui.recipe.IngredientRow
 import com.example.recipedeck.ui.recipe.MAX_SHOWN_FOUND_ITEMS
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
+import com.example.recipedeck.ui.recipe.ingredientRowsWithAddButton
 import com.example.recipedeck.ui.recipe.rememberAddedIngredientFocus
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.recipe_editor_add_ingredient
 import com.example.recipedeck.ui.resources.recipe_editor_discard
 import com.example.recipedeck.ui.resources.recipe_editor_keep_editing
 import com.example.recipedeck.ui.resources.recipe_load_failed
@@ -304,7 +303,12 @@ private fun SessionRecipeEditorForm(
                 )
             }
         }
-        items(editor.form.extraIngredients.rows, key = { "extra-${it.key}" }) { row ->
+        ingredientRowsWithAddButton(
+            addedIngredientFocus = addedIngredientFocus,
+            onAddIngredient = actions::addExtraIngredient,
+            isAddEnabled = isEditable,
+            addButtonModifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp),
+        ) { row, rowModifier, nameModifier ->
             val quantityKey = "extra-${row.key}"
             IngredientRow(
                 ingredient = row.ingredient,
@@ -326,18 +330,9 @@ private fun SessionRecipeEditorForm(
                 onFractionSlash = { actions.insertExtraIngredientFractionSlash(row.key) },
                 onUnitChange = { actions.changeExtraIngredientUnit(row.key, it) },
                 onRemove = { actions.removeExtraIngredient(row.key) },
-                modifier = addedIngredientFocus.rowModifier(row.key),
-                nameModifier = addedIngredientFocus.nameModifier(row.key),
+                modifier = rowModifier,
+                nameModifier = nameModifier,
             )
-        }
-        item(key = ADD_INGREDIENT_BUTTON_KEY) {
-            TextButton(
-                onClick = { addedIngredientFocus.focusNameAddedBy(actions::addExtraIngredient) },
-                enabled = isEditable,
-                modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp),
-            ) {
-                Text(stringResource(Res.string.recipe_editor_add_ingredient))
-            }
         }
     }
 }
