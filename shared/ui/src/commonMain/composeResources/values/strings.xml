@@ -95,7 +95,8 @@
     <string name="add_recipes_in_bulk_no_recipes">追加できるレシピはありません</string>
     <string name="recipe_cart_review">カートを見る（%1$d件）</string>
     <string name="recipe_cart_place">カートに入れる</string>
-    <string name="add_recipes_in_bulk_adjust">材料を調整</string>
+    <string name="add_recipes_in_bulk_adjust">材料</string>
+    <string name="add_recipes_in_bulk_adjust_spoken">材料を調整</string>
     <string name="add_recipes_in_bulk_decrease">−</string>
     <string name="add_recipes_in_bulk_increase">＋</string>
     <string name="add_recipes_in_bulk_decrease_multiplier">倍率を下げる</string>
