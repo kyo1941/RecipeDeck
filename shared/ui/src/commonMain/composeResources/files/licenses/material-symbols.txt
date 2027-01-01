@@ -2,6 +2,10 @@ Material Symbols
 https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7
 
 対象のファイル（元の VectorDrawable を、パスを変えずに、色の指定だけを変えたもの）
+- drawable/chef_hat.xml : symbols/android/chef_hat/materialsymbolsoutlined/chef_hat_24px.xml
+- drawable/chef_hat_filled.xml : symbols/android/chef_hat/materialsymbolsoutlined/chef_hat_fill1_24px.xml
+- drawable/shopping_cart.xml : symbols/android/shopping_cart/materialsymbolsoutlined/shopping_cart_24px.xml
+- drawable/shopping_cart_filled.xml : symbols/android/shopping_cart/materialsymbolsoutlined/shopping_cart_fill1_24px.xml
 - drawable/close.xml : symbols/android/close/materialsymbolsoutlined/close_24px.xml
 
 ----------------------------------------
