@@ -431,33 +431,47 @@ private fun SourceLabel(text: String) {
     )
 }
 
+private data class RemovalMenu(
+    val recipeSources: List<ShoppingListItemSourceUiModel.FromRecipe>,
+    val selectedRecipeIds: Set<RecipeId> = recipeSources.map { it.recipeId }.toSet(),
+    val isOpen: Boolean = true,
+) {
+    fun toggled(recipeId: RecipeId): RemovalMenu = when {
+        !isOpen -> this
+        recipeId in selectedRecipeIds -> copy(selectedRecipeIds = selectedRecipeIds - recipeId)
+        else -> copy(selectedRecipeIds = selectedRecipeIds + recipeId)
+    }
+
+    fun confirmed(): RemovalMenu? = if (isOpen) closed() else null
+
+    fun closed(): RemovalMenu = copy(isOpen = false)
+}
+
 @Composable
 private fun RemoveItemButton(recipeSources: List<ShoppingListItemSourceUiModel.FromRecipe>, onRemove: (Set<RecipeId>) -> Unit) {
-    var isChoosing by remember { mutableStateOf(false) }
-    var recipeIdsToKeep by remember { mutableStateOf(emptySet<RecipeId>()) }
-    val recipeIds = recipeSources.map { it.recipeId }.toSet()
+    var lastOpenedMenu by remember { mutableStateOf<RemovalMenu?>(null) }
 
     Box {
         TextButton(
             onClick = {
-                if (recipeIds.size > 1) {
-                    recipeIdsToKeep = emptySet()
-                    isChoosing = true
-                } else {
-                    onRemove(recipeIds)
-                }
+                val recipeIds = recipeSources.map { it.recipeId }.toSet()
+                if (recipeIds.size > 1) lastOpenedMenu = RemovalMenu(recipeSources) else onRemove(recipeIds)
             },
         ) { Text(stringResource(Res.string.shopping_list_remove_item)) }
-        DropdownMenu(expanded = isChoosing, onDismissRequest = { isChoosing = false }) {
-            RemovalChoices(
-                recipeSources = recipeSources,
-                selectedRecipeIds = recipeIds - recipeIdsToKeep,
-                onToggle = { recipeId -> recipeIdsToKeep = if (recipeId in recipeIdsToKeep) recipeIdsToKeep - recipeId else recipeIdsToKeep + recipeId },
-                onConfirm = {
-                    isChoosing = false
-                    onRemove(recipeIds - recipeIdsToKeep)
-                },
-            )
+        lastOpenedMenu?.let { menu ->
+            DropdownMenu(expanded = menu.isOpen, onDismissRequest = { lastOpenedMenu = lastOpenedMenu?.closed() }) {
+                RemovalChoices(
+                    recipeSources = menu.recipeSources,
+                    selectedRecipeIds = menu.selectedRecipeIds,
+                    onToggle = { recipeId -> lastOpenedMenu = lastOpenedMenu?.toggled(recipeId) },
+                    onConfirm = {
+                        lastOpenedMenu?.confirmed()?.let { confirmed ->
+                            lastOpenedMenu = confirmed
+                            onRemove(confirmed.selectedRecipeIds)
+                        }
+                    },
+                )
+            }
         }
     }
 }
