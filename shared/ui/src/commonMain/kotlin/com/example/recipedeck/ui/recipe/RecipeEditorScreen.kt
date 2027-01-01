@@ -211,8 +211,9 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val ingredientKeysRequiringName = editor.ingredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
+    val addedIngredientFocus = rememberAddedIngredientFocus(editor.form.ingredients, focusedNameKey = { focusedNameKey })
 
-    LazyColumn(modifier.fillMaxSize()) {
+    LazyColumn(modifier.fillMaxSize(), state = addedIngredientFocus.listState) {
         if (editor.offeredLeftover != null) {
             item {
                 LeftoverEditBanner(
@@ -253,10 +254,16 @@ private fun RecipeEditorForm(editor: RecipeEditorUiState, actions: RecipeEditorA
                 onFractionSlash = { actions.insertFractionSlash(row.key) },
                 onUnitChange = { actions.changeUnit(row.key, it) },
                 onRemove = { actions.removeIngredient(row.key) },
+                modifier = addedIngredientFocus.rowModifier(row.key),
+                nameModifier = addedIngredientFocus.nameModifier(row.key),
             )
         }
-        item {
-            TextButton(onClick = { actions.addIngredient() }, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+        item(key = ADD_INGREDIENT_BUTTON_KEY) {
+            TextButton(
+                onClick = { addedIngredientFocus.focusNameAddedBy { actions.addIngredient() } },
+                enabled = isEditable,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
                 Text(stringResource(Res.string.recipe_editor_add_ingredient))
             }
             HorizontalDivider()
@@ -362,6 +369,8 @@ internal fun IngredientRow(
     onFractionSlash: () -> Unit,
     onUnitChange: (AmountUnit?) -> Unit,
     onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    nameModifier: Modifier = Modifier,
     foundItems: ImmutableList<Item> = persistentListOf(),
     onItemSelect: (Item) -> Unit = {},
 ) {
@@ -369,7 +378,7 @@ internal fun IngredientRow(
     var editedName by remember { mutableStateOf(TextFieldValue(ingredient.name)) }
     val nameValue = editedName.copy(text = ingredient.name)
 
-    Column {
+    Column(modifier) {
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
             FoundItemsAboveName(
                 foundItems = foundItems,
@@ -391,7 +400,7 @@ internal fun IngredientRow(
                         enabled = isEditable,
                         errorMessage = nameErrorMessage,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        modifier = Modifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
+                        modifier = nameModifier.weight(1f).onFocusChanged { onNameFocusChange(it.isFocused) },
                     )
                     TextButton(onClick = onRemove, enabled = isEditable) {
                         Text(stringResource(Res.string.recipe_editor_remove_ingredient), style = MaterialTheme.typography.bodyMedium)

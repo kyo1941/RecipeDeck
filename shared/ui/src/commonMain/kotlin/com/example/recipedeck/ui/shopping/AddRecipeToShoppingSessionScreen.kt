@@ -62,12 +62,14 @@ import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.CloseBackHandler
 import com.example.recipedeck.ui.navigation.CloseButton
+import com.example.recipedeck.ui.recipe.ADD_INGREDIENT_BUTTON_KEY
 import com.example.recipedeck.ui.recipe.FoundItems
 import com.example.recipedeck.ui.recipe.IngredientAmountFields
 import com.example.recipedeck.ui.recipe.IngredientRow
 import com.example.recipedeck.ui.recipe.MAX_SHOWN_FOUND_ITEMS
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
+import com.example.recipedeck.ui.recipe.rememberAddedIngredientFocus
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.recipe_editor_add_ingredient
 import com.example.recipedeck.ui.resources.recipe_editor_discard
@@ -246,9 +248,11 @@ private fun SessionRecipeEditorForm(
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val extraKeysRequiringName = editor.extraIngredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
+    val addedIngredientFocus = rememberAddedIngredientFocus(editor.form.extraIngredients, focusedNameKey)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
+        state = addedIngredientFocus.listState,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (editor.saveStatus == SaveStatus.Failed) {
@@ -322,10 +326,16 @@ private fun SessionRecipeEditorForm(
                 onFractionSlash = { actions.insertExtraIngredientFractionSlash(row.key) },
                 onUnitChange = { actions.changeExtraIngredientUnit(row.key, it) },
                 onRemove = { actions.removeExtraIngredient(row.key) },
+                modifier = addedIngredientFocus.rowModifier(row.key),
+                nameModifier = addedIngredientFocus.nameModifier(row.key),
             )
         }
-        item {
-            TextButton(onClick = actions::addExtraIngredient, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp)) {
+        item(key = ADD_INGREDIENT_BUTTON_KEY) {
+            TextButton(
+                onClick = { addedIngredientFocus.focusNameAddedBy(actions::addExtraIngredient) },
+                enabled = isEditable,
+                modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp),
+            ) {
                 Text(stringResource(Res.string.recipe_editor_add_ingredient))
             }
         }
