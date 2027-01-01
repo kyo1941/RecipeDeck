@@ -100,6 +100,26 @@ class AddedIngredientFocusTest {
 
     @Test
     @TestCase(Situation.NORMAL)
+    fun 続けて足した後に前に足した行の材料名を押して画面が縮んでも最後に足した行へは送られない() = runComposeUiTest {
+        var height by mutableStateOf(700.dp)
+        val recipe = editing("豚")
+        setContent { EditorScreen(recipe, height) }
+        mainClock.autoAdvance = false
+        addButton().performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.advanceTimeByFrame()
+        addButton().performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.autoAdvance = true
+        nameFields()[1].performClick()
+        val before = nameFields()[1].getUnclippedBoundsInRoot()
+
+        height = 560.dp
+        waitForIdle()
+
+        assertEquals(before, nameFields()[1].getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
     fun 画面を開いただけではどの欄にもフォーカスが移らない() = runComposeUiTest {
         val recipe = editing("豚")
         setContent { EditorScreen(recipe) }

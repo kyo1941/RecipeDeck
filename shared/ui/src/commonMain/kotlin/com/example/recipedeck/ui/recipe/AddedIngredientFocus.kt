@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
@@ -41,6 +42,7 @@ internal class AddedIngredientFocus(
 ) {
     private val lastNameFocusRequester = FocusRequester()
     private val lastRowBringIntoViewRequester = BringIntoViewRequester()
+    private var focusingJob: Job? = null
 
     fun rowModifier(key: Long): Modifier =
         if (key == ingredientKeys().lastOrNull()) Modifier.bringIntoViewRequester(lastRowBringIntoViewRequester) else Modifier
@@ -53,9 +55,10 @@ internal class AddedIngredientFocus(
         val keysBefore = ingredientKeys()
         val buttonIndexBefore = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == ADD_INGREDIENT_BUTTON_KEY }?.index
 
+        focusingJob?.cancel()
         addIngredient()
         if (buttonIndexBefore == null) return
-        scope.launch {
+        focusingJob = scope.launch {
             val keysAfter = snapshotFlow(ingredientKeys).first { it != keysBefore }
             val addedKey = keysAfter.lastOrNull()?.takeUnless { it in keysBefore } ?: return@launch
             focusLastName(addedKey, rowIndex = buttonIndexBefore + keysAfter.size - keysBefore.size - 1)
