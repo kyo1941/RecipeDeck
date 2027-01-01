@@ -442,6 +442,8 @@ private data class RemovalMenu(
         else -> copy(selectedRecipeIds = selectedRecipeIds + recipeId)
     }
 
+    fun confirmed(): RemovalMenu? = if (isOpen) closed() else null
+
     fun closed(): RemovalMenu = copy(isOpen = false)
 }
 
@@ -463,8 +465,8 @@ private fun RemoveItemButton(recipeSources: List<ShoppingListItemSourceUiModel.F
                     selectedRecipeIds = menu.selectedRecipeIds,
                     onToggle = { recipeId -> lastOpenedMenu = lastOpenedMenu?.toggled(recipeId) },
                     onConfirm = {
-                        lastOpenedMenu?.takeIf { it.isOpen }?.let { confirmed ->
-                            lastOpenedMenu = confirmed.closed()
+                        lastOpenedMenu?.confirmed()?.let { confirmed ->
+                            lastOpenedMenu = confirmed
                             onRemove(confirmed.selectedRecipeIds)
                         }
                     },

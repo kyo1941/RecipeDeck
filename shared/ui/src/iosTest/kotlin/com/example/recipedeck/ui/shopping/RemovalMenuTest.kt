@@ -42,8 +42,6 @@ class RemovalMenuTest {
         mainClock.autoAdvance = false
     }
 
-    private fun ComposeUiTest.advanceWhileMenuIsClosing() = repeat(2) { mainClock.advanceTimeByFrame() }
-
     @Test
     @TestCase(Situation.NORMAL)
     fun 一部のレシピの分を外した後も消えるまでメニューの選択は変わらない() = runComposeUiTest {
@@ -51,8 +49,8 @@ class RemovalMenuTest {
         setContent { ShoppingList(list) }
         openMenuKeeping("トマト煮")
 
-        confirmButton().performClick()
-        advanceWhileMenuIsClosing()
+        confirmButton().performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.advanceTimeByFrame()
 
         val shownChoices = onAllNodes(isToggleable() and inMenu).fetchSemanticsNodes().associate {
             it.config[SemanticsProperties.Text].single().text to it.config.getOrNull(SemanticsProperties.ToggleableState)
@@ -61,7 +59,7 @@ class RemovalMenuTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.REJECTED)
     fun 続けて2回確定しても1回だけ外す() = runComposeUiTest {
         val list = EditedShoppingList()
         setContent { ShoppingList(list) }
@@ -73,16 +71,16 @@ class RemovalMenuTest {
     }
 
     @Test
-    @TestCase(Situation.NORMAL)
+    @TestCase(Situation.REJECTED)
     fun 消える途中のメニューで押しても選択は変わらない() = runComposeUiTest {
         val list = EditedShoppingList()
         setContent { ShoppingList(list) }
         openMenuKeeping("トマト煮")
 
-        confirmButton().performClick()
-        advanceWhileMenuIsClosing()
-        choice("トマト煮").performClick()
-        advanceWhileMenuIsClosing()
+        confirmButton().performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.advanceTimeByFrame()
+        choice("トマト煮").performSemanticsAction(SemanticsActions.OnClick)
+        mainClock.advanceTimeByFrame()
 
         assertEquals(ToggleableState.Off, choice("トマト煮").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
     }
