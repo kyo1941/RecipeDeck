@@ -8,11 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,12 +76,12 @@ class ChoosingPageTest {
     fun 文字を2倍にした狭い画面でもボタンの文言は折り返さず欠けない() = runComposeUiTest {
         setContent { Choosing(width = NARROW_WIDTH, fontScale = 2f) }
 
-        val lineHeight = onNodeWithText("−", useUnmergedTree = true).fetchSemanticsNode().size.height
-        val wrappedOrCutOff = listOf("材料", "カートに入れる").filter { label ->
-            val text = onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+        val lineHeight = onNodeWithContentDescription("倍率を下げる", useUnmergedTree = true).fetchSemanticsNode().size.height
+        val wrappedOrCutOff = listOf(hasContentDescription("材料を調整"), hasText("カートに入れる")).filter { label ->
+            val text = onNode(label, useUnmergedTree = true).fetchSemanticsNode()
             text.size.height > lineHeight || text.boundsInRoot.size != text.size.toSize()
         }
-        assertEquals(emptyList(), wrappedOrCutOff)
+        assertEquals(emptyList(), wrappedOrCutOff.map { it.description })
     }
 
     @Test
@@ -108,7 +111,7 @@ class ChoosingPageTest {
     fun 幅の狭い画面でも標準の文字なら倍率とカートに入れるが1行に並ぶ() = runComposeUiTest {
         setContent { Choosing(width = NARROW_WIDTH, fontScale = 1f) }
 
-        assertEquals(textBounds("−").top, textBounds("カートに入れる").top)
+        assertEquals(spokenTextBounds("倍率を下げる").top, textBounds("カートに入れる").top)
     }
 
     @Test
@@ -117,9 +120,41 @@ class ChoosingPageTest {
         setContent { Choosing(width = NARROW_WIDTH, fontScale = 1f) }
 
         assertEquals(
-            textBounds(RECIPE_NAME).left to textBounds("材料").right,
-            textBounds("−").left to textBounds("カートに入れる").right,
+            textBounds(RECIPE_NAME).left to spokenTextBounds("材料を調整").right,
+            spokenTextBounds("倍率を下げる").left to textBounds("カートに入れる").right,
         )
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 押せる所の読み上げの文言はどれも1つだけになる() = runComposeUiTest {
+        setContent { Choosing(width = NARROW_WIDTH, fontScale = 1f) }
+
+        val spokenTexts = onAllNodes(hasClickAction()).fetchSemanticsNodes().map { button ->
+            button.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } +
+                button.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }
+        }
+        assertEquals(emptyList(), spokenTexts.filter { it.size != 1 })
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 倍率を上げると読み上げる操作を押すと倍率を上げる() = runComposeUiTest {
+        var increaseCount = 0
+        setContent { Choosing(width = NARROW_WIDTH, fontScale = 1f, onMultiplierIncrease = { increaseCount++ }) }
+
+        onNodeWithContentDescription("倍率を上げる").performClick()
+
+        assertEquals(1, increaseCount)
+    }
+
+    @Test
+    @TestCase(Situation.REJECTED)
+    fun 倍率をこれ以上下げられない間は倍率を下げる操作を押せない() = runComposeUiTest {
+        val lowestMultiplier = AddRecipesInBulkState().withMultiplierDecreased(recipe.id).withMultiplierDecreased(recipe.id)
+        setContent { Choosing(width = NARROW_WIDTH, fontScale = 1f, state = lowestMultiplier) }
+
+        onNodeWithContentDescription("倍率を下げる").assertIsNotEnabled()
     }
 
     @Test
@@ -143,6 +178,9 @@ class ChoosingPageTest {
 
     private fun ComposeUiTest.textBounds(text: String) = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
+    private fun ComposeUiTest.spokenTextBounds(spokenText: String) =
+        onNodeWithContentDescription(spokenText, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
     private fun cartHolding(recipeCount: Int): AddRecipesInBulkState = (1..recipeCount).fold(AddRecipesInBulkState()) { state, number ->
         val placed = recipe.copy(id = RecipeId("recipe-in-cart-$number"))
         assertNotNull(state.placementStarted(placed.id)).placementFinished(placed.id, GetRecipeResult.Found(placed, persistentListOf()))
@@ -153,6 +191,7 @@ class ChoosingPageTest {
         width: Dp,
         fontScale: Float,
         state: AddRecipesInBulkState = AddRecipesInBulkState(),
+        onMultiplierIncrease: () -> Unit = {},
         onCartOpen: () -> Unit = {},
     ) {
         CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale)) {
@@ -160,7 +199,7 @@ class ChoosingPageTest {
                 ChoosingPage(
                     open = AddRecipesInBulkUiState.Open(persistentListOf(recipe), state, RecipeCartPreview.Empty),
                     choosingPage = AddRecipesInBulkPage.Choosing(),
-                    onMultiplierIncrease = {},
+                    onMultiplierIncrease = { onMultiplierIncrease() },
                     onMultiplierDecrease = {},
                     onRecipePlace = {},
                     onChoosableRecipeEdit = {},
