@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +70,7 @@ import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.LoadFailedMessage
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
+import com.example.recipedeck.ui.TopBarSurface
 import com.example.recipedeck.ui.amount.amountText
 import com.example.recipedeck.ui.amount.text
 import com.example.recipedeck.ui.navigation.CloseBackHandler
@@ -195,7 +197,7 @@ private fun LoadFailedPage(onRetry: () -> Unit, onCloseRequest: () -> Unit, modi
 }
 
 @Composable
-private fun EditingPage(
+internal fun EditingPage(
     editingPage: AddRecipesInBulkPage.Editing,
     editorActions: SessionRecipeEditorActions,
     onEditorRetry: () -> Unit,
@@ -258,14 +260,42 @@ private fun EditingFrame(
     CloseBackHandler(onCloseRequest = actions::requestClose)
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.add_recipes_in_bulk_editor_title)) },
-                navigationIcon = { CloseButton(onCloseRequest = actions::requestClose, enabled = true) },
-                actions = topBarActions,
-            )
-        },
+        topBar = { EditingTopBar(onCloseRequest = actions::requestClose, actions = topBarActions) },
     ) { innerPadding -> content(Modifier.padding(innerPadding)) }
+}
+
+@Composable
+private fun EditingTopBar(onCloseRequest: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+    TopBarSurface {
+        Layout(
+            content = {
+                CloseButton(onCloseRequest = onCloseRequest, enabled = true)
+                Text(
+                    stringResource(Res.string.add_recipes_in_bulk_editor_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                Row(content = actions)
+            },
+        ) { measurables, constraints ->
+            val (close, title, action) = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+            val width = constraints.maxWidth
+            val buttonsHeight = maxOf(close.height, action.height)
+            val fitsInOneLine = close.width + title.width + action.width <= width
+            val height = if (fitsInOneLine) maxOf(buttonsHeight, title.height) else buttonsHeight + title.height
+            val buttonsCenter = if (fitsInOneLine) height / 2 else buttonsHeight / 2
+
+            layout(width, height) {
+                close.placeRelative(0, buttonsCenter - close.height / 2)
+                action.placeRelative(width - action.width, buttonsCenter - action.height / 2)
+                if (fitsInOneLine) {
+                    title.placeRelative(close.width, (height - title.height) / 2)
+                } else {
+                    title.placeRelative(12.dp.roundToPx(), buttonsHeight)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -767,6 +797,12 @@ private fun EditingPageChoosableRecipePreview() {
         "選ぶ一覧からは調整を始められるはず"
     }.editorLoadFinished(recipeId, previewRecipeFound())
     EditingPagePreview(editing)
+}
+
+@Preview(widthDp = 360, heightDp = 800, fontScale = 2f)
+@Composable
+private fun EditingPageLargeTextPreview() {
+    EditingPageChoosableRecipePreview()
 }
 
 @Preview
