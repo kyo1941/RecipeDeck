@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -394,8 +395,11 @@ private fun ChoosableRecipeContent(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(choice.name, Modifier.weight(1f).padding(start = ACTION_TEXT_INSET), style = MaterialTheme.typography.bodyLarge)
-            RowAction(onClick = onEdit, modifier = Modifier.semantics { contentDescription = adjust }) {
-                Text(stringResource(Res.string.add_recipes_in_bulk_adjust))
+            RowAction(onClick = onEdit) {
+                Text(
+                    stringResource(Res.string.add_recipes_in_bulk_adjust),
+                    Modifier.clearAndSetSemantics { contentDescription = adjust },
+                )
             }
         }
         FlowRow(
@@ -416,30 +420,32 @@ private fun MultiplierStepper(choice: ChoosableRecipe, onIncrease: () -> Unit, o
     val symbolModifier = Modifier.widthIn(min = MIN_ACTION_WIDTH - ACTION_TEXT_INSET * 2)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        RowAction(
-            onClick = onDecrease,
-            enabled = choice.canDecreaseMultiplier,
-            modifier = Modifier.semantics { contentDescription = decrease },
-        ) { Text(stringResource(Res.string.add_recipes_in_bulk_decrease), symbolModifier) }
+        RowAction(onClick = onDecrease, enabled = choice.canDecreaseMultiplier) {
+            Text(
+                stringResource(Res.string.add_recipes_in_bulk_decrease),
+                symbolModifier.clearAndSetSemantics { contentDescription = decrease },
+            )
+        }
         ChosenMultiplier(choice.multiplierToApply)
-        RowAction(
-            onClick = onIncrease,
-            enabled = choice.canIncreaseMultiplier,
-            modifier = Modifier.semantics { contentDescription = increase },
-        ) { Text(stringResource(Res.string.add_recipes_in_bulk_increase), symbolModifier, textAlign = TextAlign.Center) }
+        RowAction(onClick = onIncrease, enabled = choice.canIncreaseMultiplier) {
+            Text(
+                stringResource(Res.string.add_recipes_in_bulk_increase),
+                symbolModifier.clearAndSetSemantics { contentDescription = increase },
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
 @Composable
 private fun RowAction(
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     label: @Composable RowScope.() -> Unit,
 ) {
     TextButton(
         onClick = onClick,
-        modifier = modifier.widthIn(min = MIN_ACTION_WIDTH),
+        modifier = Modifier.widthIn(min = MIN_ACTION_WIDTH),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = ACTION_TEXT_INSET),
         content = label,
