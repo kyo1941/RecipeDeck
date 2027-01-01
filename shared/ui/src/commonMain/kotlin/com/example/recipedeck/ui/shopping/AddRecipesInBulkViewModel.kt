@@ -7,6 +7,7 @@ import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.amount.AmountUnit
 import com.example.recipedeck.domain.amount.Multiplier
 import com.example.recipedeck.domain.item.Item
+import com.example.recipedeck.domain.recipe.Recipe
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.domain.recipe.RecipeStatus
 import com.example.recipedeck.domain.shopping.SessionRecipeId
@@ -115,7 +116,7 @@ class AddRecipesInBulkViewModel(
     fun place(recipeId: RecipeId) {
         val open = _uiState.value as? AddRecipesInBulkUiState.Open ?: return
         val placing = open.state.placementStarted(recipeId) ?: return
-        _uiState.value = open.withState(placing)
+        _uiState.value = open.copy(state = placing)
         viewModelScope.launch {
             val result = getRecipe(recipeId)
             when (result) {
@@ -130,7 +131,7 @@ class AddRecipesInBulkViewModel(
     fun editChoosableRecipe(recipeId: RecipeId) {
         val open = _uiState.value as? AddRecipesInBulkUiState.Open ?: return
         val started = open.state.choosableRecipeEditingStarted(recipeId) ?: return
-        _uiState.value = open.withState(started)
+        _uiState.value = open.copy(state = started)
         viewModelScope.launch { loadEditor(recipeId) }
     }
 
@@ -140,7 +141,7 @@ class AddRecipesInBulkViewModel(
         val open = _uiState.value as? AddRecipesInBulkUiState.Open ?: return
         val retrying = open.state.editorLoadRetried() ?: return
         val recipeId = (retrying.page as? AddRecipesInBulkPage.Editing)?.recipeId ?: return
-        _uiState.value = open.withState(retrying)
+        _uiState.value = open.copy(state = retrying)
         viewModelScope.launch { loadEditor(recipeId) }
     }
 
@@ -183,7 +184,7 @@ class AddRecipesInBulkViewModel(
     fun confirmShoppingListAddition() {
         val open = _uiState.value as? AddRecipesInBulkUiState.Open ?: return
         val saving = open.state.shoppingListAdditionConfirmed() ?: return
-        _uiState.value = open.withState(saving)
+        _uiState.value = open.copy(state = saving)
         viewModelScope.launch {
             when (val result = addRecipesToShoppingSession(saving.contents.toShoppingListAdditionInputs())) {
                 is AddRecipesToShoppingSessionResult.Added -> {
@@ -222,7 +223,7 @@ class AddRecipesInBulkViewModel(
         current.editingFinished() ?: current.also { logger.e { "カートの Recipe に足し込めないほど大きな分量になった" } }
     }
 
-    private fun updateState(transform: (AddRecipesInBulkState) -> AddRecipesInBulkState) = updateOpen { it.withState(transform(it.state)) }
+    private fun updateState(transform: (AddRecipesInBulkState) -> AddRecipesInBulkState) = updateOpen { it.copy(state = transform(it.state)) }
 
     private fun updateStatus(transform: (AddRecipesInBulkState) -> AddRecipesInBulkStatus) = updateOpen { it.withStatus(transform(it.state)) }
 
@@ -276,18 +277,27 @@ sealed interface AddRecipesInBulkUiState {
     data object Loading : AddRecipesInBulkUiState
     data object LoadFailed : AddRecipesInBulkUiState
     data class Open(
-        val choosableRecipes: ImmutableList<ChoosableRecipe>,
+        private val readyRecipes: ImmutableList<Recipe>,
         val state: AddRecipesInBulkState,
         val preview: RecipeCartPreview,
     ) : AddRecipesInBulkUiState {
+        val choosableRecipes: ImmutableList<ChoosableRecipe>
+            get() = readyRecipes.map { recipe ->
+                ChoosableRecipe(
+                    id = recipe.id,
+                    name = recipe.name.value,
+                    multiplierToApply = state.multiplierToApplyOf(recipe.id),
+                    canDecreaseMultiplier = state.canDecreaseMultiplier(recipe.id),
+                    canIncreaseMultiplier = state.canIncreaseMultiplier(recipe.id),
+                    isPlacing = state.isPlacing(recipe.id),
+                )
+            }.toImmutableList()
+
         val recipesInCart: ImmutableList<RecipeInCart> =
             state.contents.entries.map { RecipeInCart(it, canEdit = state.canEditCartEntry(it.recipeId)) }.toImmutableList()
 
-        fun withState(state: AddRecipesInBulkState): Open =
-            copy(choosableRecipes = choosableRecipes.map { ChoosableRecipe.of(it.id, it.name, state) }.toImmutableList(), state = state)
-
         fun withStatus(status: AddRecipesInBulkStatus): AddRecipesInBulkUiState = when (status) {
-            is AddRecipesInBulkStatus.InProgress -> withState(status.state)
+            is AddRecipesInBulkStatus.InProgress -> copy(state = status.state)
             AddRecipesInBulkStatus.Finished -> Closed
         }
     }
@@ -301,18 +311,7 @@ data class ChoosableRecipe(
     val canDecreaseMultiplier: Boolean,
     val canIncreaseMultiplier: Boolean,
     val isPlacing: Boolean,
-) {
-    companion object {
-        fun of(id: RecipeId, name: String, state: AddRecipesInBulkState): ChoosableRecipe = ChoosableRecipe(
-            id = id,
-            name = name,
-            multiplierToApply = state.multiplierToApplyOf(id),
-            canDecreaseMultiplier = state.canDecreaseMultiplier(id),
-            canIncreaseMultiplier = state.canIncreaseMultiplier(id),
-            isPlacing = state.isPlacing(id),
-        )
-    }
-}
+)
 
 data class RecipeInCart(val entry: RecipeCartEntry, val canEdit: Boolean)
 
@@ -380,17 +379,13 @@ private fun AddRecipesInBulkUiState.recipeListRead(result: GetRecipeListResult):
 }
 
 private fun GetRecipeListResult.toUiState(): AddRecipesInBulkUiState = when (this) {
-    is GetRecipeListResult.Listed -> {
-        val state = AddRecipesInBulkState()
-        AddRecipesInBulkUiState.Open(
-            choosableRecipes = recipes
-                .filter { it.status == RecipeStatus.READY }
-                .sortedWith(compareBy({ it.name.value }, { it.id.value }))
-                .map { ChoosableRecipe.of(it.id, it.name.value, state) }
-                .toImmutableList(),
-            state = state,
-            preview = RecipeCartPreview.Empty,
-        )
-    }
+    is GetRecipeListResult.Listed -> AddRecipesInBulkUiState.Open(
+        readyRecipes = recipes
+            .filter { it.status == RecipeStatus.READY }
+            .sortedWith(compareBy({ it.name.value }, { it.id.value }))
+            .toImmutableList(),
+        state = AddRecipesInBulkState(),
+        preview = RecipeCartPreview.Empty,
+    )
     is GetRecipeListResult.Unexpected -> AddRecipesInBulkUiState.LoadFailed
 }

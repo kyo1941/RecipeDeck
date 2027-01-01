@@ -108,6 +108,7 @@ import com.example.recipedeck.ui.resources.session_recipe_editor_times_multiplie
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
 import com.example.recipedeck.usecase.recipe.GetRecipeResult
 import com.example.recipedeck.usecase.recipe.RecipeIngredientWithItem
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -585,10 +586,12 @@ private fun previewRecipeFound(): GetRecipeResult.Found {
     )
 }
 
-private val previewChoosableRecipes = persistentListOf(
-    ChoosableRecipe(RecipeId("recipe-1"), "麻婆豆腐", checkNotNull(Multiplier.of(2)) { "2 は倍率になる" }, true, true, isPlacing = false),
-    ChoosableRecipe(RecipeId("recipe-2"), "味噌汁", MultiplierChoices.DEFAULT, true, true, isPlacing = false),
-)
+private val previewReadyRecipes: ImmutableList<Recipe>
+    get() {
+        val mapoTofu = previewRecipeFound().recipe
+        val misoSoup = mapoTofu.copy(id = RecipeId("recipe-2"), name = checkNotNull(NotBlankString.of("味噌汁")) { "空白でない名前を渡している" })
+        return persistentListOf(mapoTofu, misoSoup)
+    }
 
 private val previewState: AddRecipesInBulkState
     get() {
@@ -689,7 +692,7 @@ private fun LoadFailedPagePreview() {
 private fun ChoosingPagePreview(page: AddRecipesInBulkPage.Choosing) {
     ScreenPreview {
         ChoosingPage(
-            open = AddRecipesInBulkUiState.Open(previewChoosableRecipes, previewState.copy(page = page), RecipeCartPreview.Empty),
+            open = AddRecipesInBulkUiState.Open(previewReadyRecipes, previewState.copy(page = page), RecipeCartPreview.Empty),
             choosingPage = page,
             onMultiplierIncrease = {},
             onMultiplierDecrease = {},
@@ -708,7 +711,7 @@ private fun ChoosingPagePreview(page: AddRecipesInBulkPage.Choosing) {
 private fun CartPagePreview(state: AddRecipesInBulkState, preview: RecipeCartPreview) {
     ScreenPreview {
         CartPage(
-            open = AddRecipesInBulkUiState.Open(previewChoosableRecipes, state, preview),
+            open = AddRecipesInBulkUiState.Open(previewReadyRecipes, state, preview),
             cartPage = checkNotNull(state.page as? AddRecipesInBulkPage.Cart) { "カートを開いた状態を渡している" },
             onBackToChoosing = {},
             onCartViewSelect = {},
