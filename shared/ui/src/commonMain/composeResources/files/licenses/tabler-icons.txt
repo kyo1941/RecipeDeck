@@ -2,7 +2,6 @@ Tabler Icons
 https://github.com/tabler/tabler-icons/tree/c85b1d2a4cb0ec82b50c72473d04876f6dcffe42
 
 対象のファイル（元の SVG を、パスを変えずに Android の VectorDrawable の形式へ移したもの）
-- drawable/basket.xml : icons/outline/basket.svg
 - drawable/chef_hat.xml : icons/outline/chef-hat.svg
 - drawable/chef_hat_filled.xml : icons/filled/chef-hat.svg
 - drawable/shopping_cart.xml : icons/outline/shopping-cart.svg

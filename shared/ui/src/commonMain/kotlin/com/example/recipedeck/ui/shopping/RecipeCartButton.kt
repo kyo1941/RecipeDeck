@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.iconSizeFollowingText
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.basket
+import com.example.recipedeck.ui.resources.shopping_basket
 import com.example.recipedeck.ui.resources.recipe_cart_review
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -56,7 +56,7 @@ private fun CountedBasket(recipeCount: Int, enabled: Boolean) {
     CompositionLocalProvider(LocalDensity provides Density(density * scale, fontScale = 1f)) {
         BadgedBox(badge = { if (recipeCount > 0) RecipeCount(recipeCount) }) {
             Icon(
-                painterResource(Res.drawable.basket),
+                painterResource(Res.drawable.shopping_basket),
                 contentDescription = stringResource(Res.string.recipe_cart_review, recipeCount),
                 modifier = Modifier.size(BASKET_SIZE),
                 tint = if (enabled) textButtonColors.contentColor else textButtonColors.disabledContentColor,
