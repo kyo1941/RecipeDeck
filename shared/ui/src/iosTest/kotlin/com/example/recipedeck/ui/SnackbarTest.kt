@@ -1,6 +1,7 @@
 package com.example.recipedeck.ui
 
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -11,20 +12,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.SystemFont
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.recipedeck.domain.shopping.SessionRecipeId
@@ -46,18 +51,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalTextApi::class)
 class SnackbarTest {
-    private val inSnackbar = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
-
-    private fun ComposeUiTest.messageLayouts(): List<TextLayoutResult> =
-        onAllNodes(inSnackbar and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and !hasAnyAncestor(hasClickAction()), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .flatMap { node -> mutableListOf<TextLayoutResult>().also { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) } }
+    private val isMessage = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)) and
+        (SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) or SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)) and
+        !hasClickAction()
 
     private fun ComposeUiTest.assertMessageFitsInTwoLines() {
-        val layouts = messageLayouts()
-        assertTrue(layouts.sumOf { it.lineCount } in 1..2, layouts.joinToString { "${it.layoutInput.text}: ${it.lineCount}行" })
+        val message = onNode(isMessage).fetchSemanticsNode()
+        val lineDistance = message.getAlignmentLinePosition(LastBaseline) - message.getAlignmentLinePosition(FirstBaseline)
+        assertTrue(lineDistance < LINE_HEIGHT * 2, "最初の行と最後の行が ${lineDistance}dp 離れていて、3行以上になっている")
     }
 
     @Test
@@ -134,12 +137,10 @@ class SnackbarTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 省略した品目名も読み上げでは全体を続けて読む() = runComposeUiTest {
+    fun 省略した品目名も読み上げでは全体を1つの文で読む() = runComposeUiTest {
         setContent { ShoppingList(undoTarget = itemRemoval(LONG_ITEM_NAME, isWholeItem = true)) }
 
-        val read = onNodeWithText(LONG_ITEM_NAME).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)
-
-        assertEquals(listOf(LONG_ITEM_NAME, "リストから外しました"), read?.map { it.text })
+        onNodeWithContentDescription("${LONG_ITEM_NAME}をリストから外しました").assertExists()
     }
 
     @Test
@@ -153,7 +154,7 @@ class SnackbarTest {
         undoTarget = itemRemoval("豆腐", isWholeItem = true)
         repeat(3) { mainClock.advanceTimeByFrame() }
 
-        val shownItemNames = listOf("長ネギ", "豆腐").filter { onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        val shownItemNames = listOf("長ネギ", "豆腐").filter { onAllNodesWithContentDescription("${it}をリストから外しました").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("長ネギ", "豆腐"), shownItemNames)
     }
 
@@ -173,14 +174,23 @@ class SnackbarTest {
         ShoppingListUndoTarget.ItemRemoval(displayName, sourceIds = emptySet(), isWholeItem = isWholeItem)
 
     /**
-     * 画面の密度は 1 から変えない。
-     * テストは iOS だけで動き、iOS の仮名は Android より幅が狭いため、密度を上げると、Android では3行になる文言も2行と数える。
-     * 1 なら字送りが整数に丸められ、ほとんどの字が Android と同じ幅になる。
+     * iOS の既定の書体は、仮名の幅が Android より狭く、しかも実行するたびに変わりうる。
+     * 既定のままだと、Android では3行になる文言も2行と数えるので、どの字も Android と同じ幅（文字の大きさと同じ）になる書体で描く。
      */
     @Composable
     private fun NarrowScreen(content: @Composable (Modifier) -> Unit) {
         CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1f)) {
-            ScreenPreview { content(Modifier.requiredSize(360.dp, 640.dp)) }
+            ScreenPreview {
+                val fullWidthFont = FontFamily(SystemFont("Hiragino Sans"))
+                val typography = MaterialTheme.typography
+                val fullWidthTypography = typography.copy(
+                    bodyMedium = typography.bodyMedium.copy(fontFamily = fullWidthFont),
+                    labelLarge = typography.labelLarge.copy(fontFamily = fullWidthFont),
+                )
+                val textWidth = rememberTextMeasurer().measure("アプリを閉じる", fullWidthTypography.bodyMedium).size.width
+                check(textWidth == 7 * 15) { "字の幅が Android と違う（7文字で ${textWidth}dp）" }
+                MaterialTheme(typography = fullWidthTypography) { content(Modifier.requiredSize(360.dp, 640.dp)) }
+            }
         }
     }
 
@@ -245,6 +255,7 @@ class SnackbarTest {
     }
 
     private companion object {
+        const val LINE_HEIGHT = 22
         const val LONG_ITEM_NAME = "有機栽培のカットトマト缶（食塩不使用・4個パック）"
     }
 }
