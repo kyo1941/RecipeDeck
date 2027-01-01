@@ -16,8 +16,8 @@
     <string name="shopping_list_remove_item">外す</string>
     <string name="shopping_list_remove_item_confirm">選んだ分を外す</string>
     <string name="shopping_list_remove_item_failed">リストから外せませんでした。端末の空き容量が足りない場合は、空き容量を増やしてからもう一度お試しください</string>
-    <string name="shopping_list_removed_item">%1$sをリストから外しました</string>
-    <string name="shopping_list_removed_part_of_item">%1$sを、選んだレシピの分だけ外しました</string>
+    <string name="shopping_list_removed_item">リストから外しました</string>
+    <string name="shopping_list_removed_part_of_item">選んだ分だけ外しました</string>
     <string name="shopping_list_finish">買い物を終える</string>
     <string name="shopping_list_finish_title">買い物を終えますか？</string>
     <string name="shopping_list_finish_message">買い物リストとチェックを削除します\n元に戻せません</string>
