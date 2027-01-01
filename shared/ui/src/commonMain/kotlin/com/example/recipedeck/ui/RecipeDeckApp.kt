@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -17,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.AndroidUiModes
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.scene.DialogSceneStrategy
@@ -41,13 +44,14 @@ import com.example.recipedeck.ui.recipe.RecipeScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipesInBulkScreenHolder
 import com.example.recipedeck.ui.shopping.ShoppingListScreenHolder
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun RecipeDeckApp(viewModels: ScreenViewModels) {
     RecipeDeckTheme {
         val navigation = rememberRecipeDeckNavigation()
-        Scaffold(bottomBar = { TopLevelNavigationBar(navigation) }) { innerPadding ->
+        Scaffold(bottomBar = { TopLevelNavigationBar(navigation.currentDestination, navigation::select) }) { innerPadding ->
             NavDisplay(
                 entries = navigation.displayedEntries { route -> screenOf(route, viewModels, navigation) },
                 sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
@@ -125,21 +129,41 @@ private fun fullScreenModal(route: Route, content: @Composable () -> Unit) =
     }
 
 @Composable
-private fun TopLevelNavigationBar(navigation: RecipeDeckNavigation) {
+private fun TopLevelNavigationBar(currentDestination: TopLevelDestination, onSelect: (TopLevelDestination) -> Unit) {
     Column {
         HorizontalDivider()
         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
             TopLevelDestination.entries.forEach { destination ->
+                val selected = destination == currentDestination
                 NavigationBarItem(
-                    selected = navigation.currentDestination == destination,
-                    onClick = { navigation.select(destination) },
-                    icon = {},
+                    selected = selected,
+                    onClick = { onSelect(destination) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(if (selected) destination.selectedIcon else destination.icon),
+                            contentDescription = null,
+                        )
+                    },
                     label = { Text(stringResource(destination.label)) },
                     colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
                         indicatorColor = Color.Transparent,
                     ),
                 )
+            }
+        }
+    }
+}
+
+@Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
+@Composable
+private fun TopLevelNavigationBarPreview() {
+    RecipeDeckTheme {
+        Column {
+            TopLevelDestination.entries.forEach { destination ->
+                TopLevelNavigationBar(currentDestination = destination, onSelect = {})
             }
         }
     }
