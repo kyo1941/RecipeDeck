@@ -446,8 +446,6 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
   - 終えたら「買い物リストはまだありません」の表示になる。直前の追加や、外した品目を「元に戻す」Snackbar が出ていれば消す
   - 終えられなかったときは、リストを残したまま Snackbar で知らせる。もう一度終える操作をして失敗したら、また知らせる
 - Recipe の作成・編集と Session への追加は、フッターを覆うフルスクリーンダイアログで出す。上部に閉じる操作と保存を置き、入力が失われるときは、閉じる前に確かめる。フルスクリーンダイアログを開いている間は別のタブへ移れないので、同じ画面が2つのタブに開くことはない
-  - 閉じる操作は、どのフルスクリーンダイアログでも、両 OS とも × のアイコンにする。文字の「キャンセル」は、文字を大きくすると上部の幅を取り、題名や保存が1行に収まらなくなるためである。[HIG の Icons](https://developer.apple.com/design/human-interface-guidelines/icons) の標準のアイコンの表でも、Cancel は × の形（`xmark`）になっている。読み上げは、Android では「閉じる」、iOS では「キャンセル」にする
-  - 閉じる操作のアイコンは、端末の設定で文字を大きくしたら一緒に大きくする。1.5 倍で止め、題名の幅を残す
   - iOS：[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) は、タブバーを隠してよいのはモーダルが覆うときだけとしている。[HIG の Modality](https://developer.apple.com/design/human-interface-guidelines/modality) は、込み入った作業や編集にフルスクリーンダイアログを挙げている
   - Android：Material の全画面ダイアログ（[Material Components for Android の Dialog](https://github.com/material-components/material-components-android/blob/master/docs/components/Dialog.md) の Full-screen dialog）にあたる。下層の画面でナビゲーションバーを出すか隠すかは、Android の公式のガイドでは決まっていない
   - 閲覧だけの画面を作るときは、フッターを出したまま積む（HIG の Tab bars）
@@ -478,8 +476,8 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
   - 反映は、残った編集の全体をまとめて編集の状態に入れる。材料だけ、メモだけのような部分的な反映はしない
   - 閉じるときは確かめる（上の項）ので、残った編集が残るのは、途中でアプリが終わった場合だけになる（新規作成の保存直後にアプリが終わった場合の扱いは [architecture.md](architecture.md#ui-の方針) を参照）
 - 戻る操作は、各 OS の慣習に従う
-  - Android：タブの中で積んだ画面を1つずつ戻る。開始のタブ以外のタブの最初の画面で戻ると、開始のタブへ移り、開始のタブで積んだ画面をそのまま見せる。開始のタブの最初の画面で戻ると、アプリを閉じる（開始の画面を通って閉じる。[Principles of navigation](https://developer.android.com/guide/navigation/principles) の Fixed start destination、[Multiple back stacks recipe](https://developer.android.com/guide/navigation/navigation-3/recipes/multiple-backstacks)）。フルスクリーンダイアログは、戻る操作と上部の閉じる操作で閉じる
-  - iOS：左端のスワイプは、タブの中で積んだ画面を戻るだけで、タブは移らない（[interactivePopGestureRecognizer](https://developer.apple.com/documentation/uikit/uinavigationcontroller/interactivepopgesturerecognizer) はナビゲーションの積み重ねを戻す。[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) では、タブはアプリの最上位の区分で、それぞれの状態を保つ）。iOS では戻る操作でアプリを閉じることはなく、アプリが自分を終わらせる API もない（[QA1561](https://developer.apple.com/library/archive/qa/qa1561/_index.html)）。フルスクリーンダイアログは、左端のスワイプでは閉じず、上部の閉じる操作で閉じる
+  - Android：タブの中で積んだ画面を1つずつ戻る。開始のタブ以外のタブの最初の画面で戻ると、開始のタブへ移り、開始のタブで積んだ画面をそのまま見せる。開始のタブの最初の画面で戻ると、アプリを閉じる（開始の画面を通って閉じる。[Principles of navigation](https://developer.android.com/guide/navigation/principles) の Fixed start destination、[Multiple back stacks recipe](https://developer.android.com/guide/navigation/navigation-3/recipes/multiple-backstacks)）。フルスクリーンダイアログは、戻る操作と上部の「×」で閉じる
+  - iOS：左端のスワイプは、タブの中で積んだ画面を戻るだけで、タブは移らない（[interactivePopGestureRecognizer](https://developer.apple.com/documentation/uikit/uinavigationcontroller/interactivepopgesturerecognizer) はナビゲーションの積み重ねを戻す。[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) では、タブはアプリの最上位の区分で、それぞれの状態を保つ）。iOS では戻る操作でアプリを閉じることはなく、アプリが自分を終わらせる API もない（[QA1561](https://developer.apple.com/library/archive/qa/qa1561/_index.html)）。フルスクリーンダイアログは、左端のスワイプでは閉じず、上部の「×」で閉じる
 - Recipe の一覧には、下書きも含めてすべての Recipe を出す
   - 1行には、名前と、その下に材料の件数を小さく出す。材料をまだ入れていない Recipe を、開かずに見分けられるようにするためである。件数は材料の行の数で、同じ Item の行が2つあれば2件と数える。Recipe の画面に並ぶ行の数と合わせるためである
   - 長い名前は、省略せずに折り返す
