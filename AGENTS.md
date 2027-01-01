@@ -34,7 +34,7 @@ node .github/scripts/test-cases.js
 Gradle と xcodebuild は、1台の Mac で同時に1つを目安にし、多くても合わせて2つまでにする。エミュレータかシミュレータを使っている間は1つにする。
 
 - xcodebuild も中で Gradle を呼ぶので、1つと数える
-- メモリ 24GB・10 コアの Mac での実測による。Gradle のデーモンは、`gradle.properties` のヒープの上限（2GB）を超えて最大 5.5GB を使い、2つ重なるとコアをほぼ使い切った。エミュレータは 2.5GB を使った
+- メモリ 24GB・10 コアの Mac での実測による。Gradle のデーモンは、`gradle.properties` のヒープの上限（3GB）を超えて、普段のビルドでも iOS のリリース用のビルドでも最大 5.5GB を使い、2つ重なるとコアをほぼ使い切った。エミュレータは 2.5GB を使った
 
 ```sh
 ./gradlew :shared:domain:jvmTest :shared:domain:iosSimulatorArm64Test
@@ -85,6 +85,12 @@ iOS アプリのビルドは時間がかかるので、draft を外す前と、�
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-derived CODE_SIGNING_ALLOWED=NO build
 ```
 
+iOS のリリース用のビルドは、デバッグのビルドが通っても、最適化のときのメモリ不足などで失敗することがある。CI では流していないので、ビルドの設定か、Gradle・Kotlin・ライブラリの版を変えた PR で、draft を外す前に流す。
+
+```sh
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios-derived CODE_SIGNING_ALLOWED=NO build
+```
+
 Android の端末テストはエミュレータか実機が要るので、次の PR で流す。
 
 - `:shared:data` のコード、データベースのスキーマ、Room か SQLite の版を変えた PR：draft を外す前に流す
@@ -94,7 +100,7 @@ Android の端末テストはエミュレータか実機が要るので、次の
 ./gradlew :shared:data:connectedAndroidDeviceTest
 ```
 
-draft の PR では、変更に関わるコマンドだけでよい。draft を外す前（draft にしない PR は、出す前）に、すべて流す。端末テストだけは、上の条件に当たるときに流す。
+draft の PR では、変更に関わるコマンドだけでよい。draft を外す前（draft にしない PR は、出す前）に、すべて流す。iOS のリリース用のビルドと端末テストだけは、上の条件に当たるときに流す。
 
 ## 画面の画像と動画
 
