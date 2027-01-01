@@ -324,6 +324,9 @@ erDiagram
 - ViewModel は画面の状態を `StateFlow` で公開し、`viewModelScope` から UseCase を呼ぶ
   - 互いに関係し合う状態は、1つの UiState にまとめて1つの `StateFlow` で公開する。別々に流すと、片方だけが新しくなって食い違うためである
   - 互いに独立した状態は、別の `StateFlow` で公開してよい。1つにまとめるか分けるかは、流れる値どうしの関係で決める（[Android の UI layer のガイド](https://developer.android.com/topic/architecture/ui-layer) の「Additional considerations」）。今の画面はどれも関係し合う状態しか持たないので1つだが、買い物リストの保存の失敗の知らせは、リストの中身と独立していて、監視を止めるかの方針も違うので分けている（「実装の進め方」の 17-5）
+  - 文字を打つ画面では、打った内容の正本を、公開する UiState の `MutableStateFlow` に持ち、打った処理の中で書き換える。読み込みの結果のように遅れて届くものは、届いたときに同じ `MutableStateFlow` に書く
+    - 打った内容を別の Flow に持ち、`combine` と `stateIn` で UiState を作る形にはしない。打った内容が、コルーチンが動くまで画面に戻らないことがあり、その間に打った次の文字が古い文字に足されて、前の文字が消えるためである。iOS で、材料名を速く打つと文字が落ちた
+    - 打った内容がすぐ戻ることを守るテストは、コルーチンを進めずに `uiState` を読んで確かめる。`UnconfinedTestDispatcher` では、遅れがあってもその場で進むので、見つからない
 - UseCase の結果を UiState に変えるのは ViewModel で、間に層を挟まない。別の層が要るのは、同じ変換をプラットフォームごとに別々の ViewModel へ渡す場面だが、Compose Multiplatform では ViewModel が共通なので、その場面はない。どう使うかは画面ごとの責務なので、結果への反応を1か所にまとめない
   - 変換は、ViewModel の状態を読まず、UseCase の結果と入力だけから UiState を作る関数にする。同じ変換が複数の画面で要るようになったら、ViewModel の外へ移す。移しても UseCase と画面は変わらない
   - 複数の画面で使う表示の処理（分量を文字にするなど）は、`:shared:ui` の関数にする
