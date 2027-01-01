@@ -3,21 +3,18 @@ package com.example.recipedeck.ui.shopping
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalTextStyle
@@ -30,7 +27,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -82,6 +77,7 @@ import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_adjust
+import com.example.recipedeck.ui.resources.add_recipes_in_bulk_adjust_spoken
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_decrease_multiplier
 import com.example.recipedeck.ui.resources.add_recipes_in_bulk_discard
@@ -108,7 +104,6 @@ import com.example.recipedeck.ui.resources.recipe_cart_preview_failed
 import com.example.recipedeck.ui.resources.recipe_cart_remove
 import com.example.recipedeck.ui.resources.recipe_cart_removed
 import com.example.recipedeck.ui.resources.recipe_cart_removed_undo
-import com.example.recipedeck.ui.resources.recipe_cart_review
 import com.example.recipedeck.ui.resources.recipe_cart_title
 import com.example.recipedeck.ui.resources.recipe_cart_update
 import com.example.recipedeck.ui.resources.recipe_cart_view_items
@@ -277,42 +272,20 @@ private fun EditingFrame(
 private fun ChoosingFrame(
     onCloseRequest: () -> Unit,
     modifier: Modifier,
-    topBarActions: @Composable () -> Unit = {},
+    topBarActions: @Composable RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     CloseBackHandler(onCloseRequest = onCloseRequest)
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { ChoosingTopBar(onCloseRequest, topBarActions) },
-    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
-}
-
-/** `TopAppBar` は操作の幅を先に取り、文字が大きいと題名を1文字ずつ縦に並べてしまうので、操作を次の行に送れるように自分で並べる。 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ChoosingTopBar(onCloseRequest: () -> Unit, actions: @Composable () -> Unit) {
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(TopAppBarDefaults.windowInsets)
-            .heightIn(min = TopAppBarDefaults.TopAppBarExpandedHeight)
-            .padding(horizontal = 4.dp)
-            .semantics { isTraversalGroup = true },
-        horizontalArrangement = Arrangement.End,
-        verticalArrangement = Arrangement.Center,
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CloseButton(onCloseRequest = onCloseRequest, enabled = true)
-            Text(
-                stringResource(Res.string.add_recipes_in_bulk_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 4.dp),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.add_recipes_in_bulk_title)) },
+                navigationIcon = { CloseButton(onCloseRequest = onCloseRequest, enabled = true) },
+                actions = topBarActions,
             )
-        }
-        Spacer(Modifier.weight(1f))
-        actions()
-    }
+        },
+    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
 }
 
 @Composable
@@ -335,9 +308,7 @@ internal fun ChoosingPage(
         onCloseRequest = onCloseRequest,
         modifier = modifier,
         topBarActions = {
-            TextButton(onClick = onCartOpen, enabled = state.canOpenCart) {
-                Text(stringResource(Res.string.recipe_cart_review, state.contents.entries.size))
-            }
+            RecipeCartButton(recipeCount = state.contents.entries.size, enabled = state.canOpenCart, onClick = onCartOpen)
         },
     ) { contentModifier ->
         if (open.choosableRecipes.isEmpty()) {
@@ -377,44 +348,71 @@ private fun ChoosableRecipeContent(
     onPlace: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    ListItem(
-        headlineContent = {
-            Column {
-                Text(choice.name)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onEdit) { Text(stringResource(Res.string.add_recipes_in_bulk_adjust)) }
-                    Spacer(Modifier.weight(1f))
-                    MultiplierStepper(choice, onMultiplierIncrease, onMultiplierDecrease)
-                    TextButton(onClick = onPlace, enabled = !choice.isPlacing) { Text(stringResource(Res.string.recipe_cart_place)) }
-                }
+    val adjust = stringResource(Res.string.add_recipes_in_bulk_adjust_spoken)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = ROW_EDGE - ACTION_TEXT_INSET, vertical = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(choice.name, Modifier.weight(1f).padding(start = ACTION_TEXT_INSET), style = MaterialTheme.typography.bodyLarge)
+            RowAction(onClick = onEdit, modifier = Modifier.semantics { contentDescription = adjust }) {
+                Text(stringResource(Res.string.add_recipes_in_bulk_adjust))
             }
-        },
-    )
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            MultiplierStepper(choice, onMultiplierIncrease, onMultiplierDecrease)
+            RowAction(onClick = onPlace, enabled = !choice.isPlacing) { Text(stringResource(Res.string.recipe_cart_place)) }
+        }
+    }
 }
 
 @Composable
 private fun MultiplierStepper(choice: ChoosableRecipe, onIncrease: () -> Unit, onDecrease: () -> Unit) {
     val decrease = stringResource(Res.string.add_recipes_in_bulk_decrease_multiplier)
     val increase = stringResource(Res.string.add_recipes_in_bulk_increase_multiplier)
+    val symbolModifier = Modifier.widthIn(min = MIN_ACTION_WIDTH - ACTION_TEXT_INSET * 2)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(
+        RowAction(
             onClick = onDecrease,
             enabled = choice.canDecreaseMultiplier,
             modifier = Modifier.semantics { contentDescription = decrease },
-        ) { Text(stringResource(Res.string.add_recipes_in_bulk_decrease)) }
+        ) { Text(stringResource(Res.string.add_recipes_in_bulk_decrease), symbolModifier) }
         ChosenMultiplier(choice.multiplierToApply)
-        TextButton(
+        RowAction(
             onClick = onIncrease,
             enabled = choice.canIncreaseMultiplier,
             modifier = Modifier.semantics { contentDescription = increase },
-        ) { Text(stringResource(Res.string.add_recipes_in_bulk_increase)) }
+        ) { Text(stringResource(Res.string.add_recipes_in_bulk_increase), symbolModifier, textAlign = TextAlign.Center) }
     }
 }
+
+@Composable
+private fun RowAction(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    label: @Composable RowScope.() -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.widthIn(min = MIN_ACTION_WIDTH),
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = ACTION_TEXT_INSET),
+        content = label,
+    )
+}
+
+private val ROW_EDGE = 16.dp
+private val ACTION_TEXT_INSET = 12.dp
+private val MIN_ACTION_WIDTH = 48.dp
 
 @Composable
 private fun ChosenMultiplier(multiplier: Multiplier) {
