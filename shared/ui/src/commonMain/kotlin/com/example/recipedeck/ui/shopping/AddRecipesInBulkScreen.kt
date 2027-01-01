@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.recipedeck.domain.NotBlankString
 import com.example.recipedeck.domain.amount.Amount
@@ -278,7 +279,12 @@ private fun EditingTopBar(onCloseRequest: () -> Unit, actions: @Composable RowSc
                 Row(content = actions)
             },
         ) { measurables, constraints ->
-            val (close, title, action) = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+            val (closeMeasurable, titleMeasurable, actionMeasurable) = measurables
+            val titleInset = 12.dp.roundToPx()
+            val available = constraints.copy(minWidth = 0, minHeight = 0)
+            val close = closeMeasurable.measure(available)
+            val title = titleMeasurable.measure(available.offset(horizontal = -titleInset))
+            val action = actionMeasurable.measure(available)
             val width = constraints.maxWidth
             val buttonsHeight = maxOf(close.height, action.height)
             val fitsInOneLine = close.width + title.width + action.width <= width
@@ -291,7 +297,7 @@ private fun EditingTopBar(onCloseRequest: () -> Unit, actions: @Composable RowSc
                 if (fitsInOneLine) {
                     title.placeRelative(close.width, (height - title.height) / 2)
                 } else {
-                    title.placeRelative(12.dp.roundToPx(), buttonsHeight)
+                    title.placeRelative(titleInset, buttonsHeight)
                 }
             }
         }
