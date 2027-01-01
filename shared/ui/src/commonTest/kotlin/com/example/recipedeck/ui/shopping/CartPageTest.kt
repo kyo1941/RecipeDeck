@@ -67,7 +67,8 @@ class CartPageTest {
 
         val spaceAbove = onNodeWithText(FAILURE).getUnclippedBoundsInRoot().top - onNode(isToggleable()).getUnclippedBoundsInRoot().bottom
         val spaceBelow = onNodeWithTag(CART_PAGE).getUnclippedBoundsInRoot().bottom - onNodeWithText(RETRY).getUnclippedBoundsInRoot().bottom
-        assertTrue(spaceAbove - spaceBelow in (-8).dp..8.dp, "上の空きは $spaceAbove、下の空きは $spaceBelow")
+        val expectedDifference = ITEM_SPACING - RETRY_TOUCH_MARGIN
+        assertTrue(spaceAbove - spaceBelow - expectedDifference in (-2).dp..2.dp, "上の空きは $spaceAbove、下の空きは $spaceBelow")
     }
 
     @Test
@@ -109,6 +110,8 @@ class CartPageTest {
     }
 
     private companion object {
+        val ITEM_SPACING = 8.dp
+        val RETRY_TOUCH_MARGIN = 4.dp
         const val CART_PAGE = "カートの画面"
         const val FAILURE = "買い物リストでの見え方を出せませんでした"
         const val RETRY = "もう一度読み込む"
