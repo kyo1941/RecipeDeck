@@ -160,7 +160,7 @@ private fun TopLevelNavigationBar(currentDestination: TopLevelDestination, onSel
 @Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
 @Composable
 private fun TopLevelNavigationBarPreview() {
-    RecipeDeckTheme {
+    ScreenPreview {
         Column {
             TopLevelDestination.entries.forEach { destination ->
                 TopLevelNavigationBar(currentDestination = destination, onSelect = {})
