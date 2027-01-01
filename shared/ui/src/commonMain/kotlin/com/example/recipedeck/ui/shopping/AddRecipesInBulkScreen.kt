@@ -467,10 +467,6 @@ internal fun CartPage(
 
 private val CART_ITEM_SPACING = 8.dp
 
-/**
- * 最後の項目（見え方の失敗）を、上の項目を除いた残りの中央に置く。
- * 失敗の項目の高さを画面に合わせると、上の項目の分だけはみ出して、収まる画面でも送れてしまうため、高さは変えずに位置で寄せる。
- */
 private object PreviewFailureCentered : Arrangement.Vertical {
     override val spacing = CART_ITEM_SPACING
 
