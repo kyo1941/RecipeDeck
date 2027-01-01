@@ -68,8 +68,9 @@ import com.example.recipedeck.ui.recipe.IngredientRow
 import com.example.recipedeck.ui.recipe.MAX_SHOWN_FOUND_ITEMS
 import com.example.recipedeck.ui.recipe.SaveFailedMessage
 import com.example.recipedeck.ui.recipe.SaveStatus
+import com.example.recipedeck.ui.recipe.ingredientRowsWithAddButton
+import com.example.recipedeck.ui.recipe.rememberAddedIngredientFocus
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.recipe_editor_add_ingredient
 import com.example.recipedeck.ui.resources.recipe_editor_discard
 import com.example.recipedeck.ui.resources.recipe_editor_keep_editing
 import com.example.recipedeck.ui.resources.recipe_load_failed
@@ -246,9 +247,11 @@ private fun SessionRecipeEditorForm(
     val isEditable = editor.saveStatus != SaveStatus.Saving
     val extraKeysRequiringName = editor.extraIngredientKeysRequiringName
     val shownFoundItems = editor.shownFoundItems
+    val addedIngredientFocus = rememberAddedIngredientFocus(editor.form.extraIngredients, focusedNameKey)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
+        state = addedIngredientFocus.listState,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (editor.saveStatus == SaveStatus.Failed) {
@@ -300,7 +303,12 @@ private fun SessionRecipeEditorForm(
                 )
             }
         }
-        items(editor.form.extraIngredients.rows, key = { "extra-${it.key}" }) { row ->
+        ingredientRowsWithAddButton(
+            addedIngredientFocus = addedIngredientFocus,
+            onAddIngredient = actions::addExtraIngredient,
+            isAddEnabled = isEditable,
+            addButtonModifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp),
+        ) { row, rowModifier, nameModifier ->
             val quantityKey = "extra-${row.key}"
             IngredientRow(
                 ingredient = row.ingredient,
@@ -322,12 +330,9 @@ private fun SessionRecipeEditorForm(
                 onFractionSlash = { actions.insertExtraIngredientFractionSlash(row.key) },
                 onUnitChange = { actions.changeExtraIngredientUnit(row.key, it) },
                 onRemove = { actions.removeExtraIngredient(row.key) },
+                modifier = rowModifier,
+                nameModifier = nameModifier,
             )
-        }
-        item {
-            TextButton(onClick = actions::addExtraIngredient, enabled = isEditable, modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 16.dp)) {
-                Text(stringResource(Res.string.recipe_editor_add_ingredient))
-            }
         }
     }
 }
