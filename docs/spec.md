@@ -477,7 +477,7 @@ AI の応答が遅い場合や利用しない場合は、該当 UseCase への�
   - 閉じるときは確かめる（上の項）ので、残った編集が残るのは、途中でアプリが終わった場合だけになる（新規作成の保存直後にアプリが終わった場合の扱いは [architecture.md](architecture.md#ui-の方針) を参照）
 - 戻る操作は、各 OS の慣習に従う
   - Android：タブの中で積んだ画面を1つずつ戻る。開始のタブ以外のタブの最初の画面で戻ると、開始のタブへ移り、開始のタブで積んだ画面をそのまま見せる。開始のタブの最初の画面で戻ると、アプリを閉じる（開始の画面を通って閉じる。[Principles of navigation](https://developer.android.com/guide/navigation/principles) の Fixed start destination、[Multiple back stacks recipe](https://developer.android.com/guide/navigation/navigation-3/recipes/multiple-backstacks)）。フルスクリーンダイアログは、戻る操作と上部の「×」で閉じる
-  - iOS：左端のスワイプは、タブの中で積んだ画面を戻るだけで、タブは移らない（[interactivePopGestureRecognizer](https://developer.apple.com/documentation/uikit/uinavigationcontroller/interactivepopgesturerecognizer) はナビゲーションの積み重ねを戻す。[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) では、タブはアプリの最上位の区分で、それぞれの状態を保つ）。iOS では戻る操作でアプリを閉じることはなく、アプリが自分を終わらせる API もない（[QA1561](https://developer.apple.com/library/archive/qa/qa1561/_index.html)）。フルスクリーンダイアログは、左端のスワイプでは閉じず、上部の「キャンセル」で閉じる
+  - iOS：左端のスワイプは、タブの中で積んだ画面を戻るだけで、タブは移らない（[interactivePopGestureRecognizer](https://developer.apple.com/documentation/uikit/uinavigationcontroller/interactivepopgesturerecognizer) はナビゲーションの積み重ねを戻す。[HIG の Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) では、タブはアプリの最上位の区分で、それぞれの状態を保つ）。iOS では戻る操作でアプリを閉じることはなく、アプリが自分を終わらせる API もない（[QA1561](https://developer.apple.com/library/archive/qa/qa1561/_index.html)）。フルスクリーンダイアログは、左端のスワイプでは閉じず、上部の「×」で閉じる
 - Recipe の一覧には、下書きも含めてすべての Recipe を出す
   - 1行には、名前と、その下に材料の件数を小さく出す。材料をまだ入れていない Recipe を、開かずに見分けられるようにするためである。件数は材料の行の数で、同じ Item の行が2つあれば2件と数える。Recipe の画面に並ぶ行の数と合わせるためである
   - 長い名前は、省略せずに折り返す
