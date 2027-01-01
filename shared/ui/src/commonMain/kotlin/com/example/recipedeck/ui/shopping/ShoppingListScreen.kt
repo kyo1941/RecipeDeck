@@ -95,6 +95,7 @@ import com.example.recipedeck.ui.resources.shopping_list_remove_item
 import com.example.recipedeck.ui.resources.shopping_list_remove_item_confirm
 import com.example.recipedeck.ui.resources.shopping_list_remove_item_failed
 import com.example.recipedeck.ui.resources.shopping_list_removed_item
+import com.example.recipedeck.ui.resources.shopping_list_removed_item_name_suffix
 import com.example.recipedeck.ui.resources.shopping_list_removed_part_of_item
 import com.example.recipedeck.ui.resources.shopping_list_unpurchased_item_count
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
@@ -167,6 +168,7 @@ fun ShoppingListScreen(
         onPurchaseSaveFailureNoticeFinished()
     }
     val addedMessage = stringResource(Res.string.added_to_shopping_list)
+    val removedItemNameSuffix = stringResource(Res.string.shopping_list_removed_item_name_suffix)
     val removedItemMessage = stringResource(Res.string.shopping_list_removed_item)
     val removedPartOfItemMessage = stringResource(Res.string.shopping_list_removed_part_of_item)
     val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
@@ -178,6 +180,7 @@ fun ShoppingListScreen(
             is ShoppingListUndoTarget.ItemRemoval -> snackbarHostState.showSnackbar(
                 ItemRemovalSnackbarVisuals(
                     itemName = undoTarget.displayName,
+                    itemNameSuffix = removedItemNameSuffix,
                     removedMessage = if (undoTarget.isWholeItem) removedItemMessage else removedPartOfItemMessage,
                     actionLabel = undoLabel,
                 ),
