@@ -30,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -94,6 +95,7 @@ import com.example.recipedeck.ui.resources.shopping_list_remove_item
 import com.example.recipedeck.ui.resources.shopping_list_remove_item_confirm
 import com.example.recipedeck.ui.resources.shopping_list_remove_item_failed
 import com.example.recipedeck.ui.resources.shopping_list_removed_item
+import com.example.recipedeck.ui.resources.shopping_list_removed_item_name_suffix
 import com.example.recipedeck.ui.resources.shopping_list_removed_part_of_item
 import com.example.recipedeck.ui.resources.shopping_list_unpurchased_item_count
 import com.example.recipedeck.ui.resources.shopping_list_unspecified_amount
@@ -165,18 +167,26 @@ fun ShoppingListScreen(
         snackbarHostState.showSnackbar(purchaseSaveFailedMessage, duration = SnackbarDuration.Long)
         onPurchaseSaveFailureNoticeFinished()
     }
-    val undoMessage = when (undoTarget) {
-        null -> ""
-        is ShoppingListUndoTarget.RecipeAddition -> stringResource(Res.string.added_to_shopping_list)
-        is ShoppingListUndoTarget.ItemRemoval -> stringResource(
-            if (undoTarget.isWholeItem) Res.string.shopping_list_removed_item else Res.string.shopping_list_removed_part_of_item,
-            undoTarget.displayName,
-        )
-    }
+    val addedMessage = stringResource(Res.string.added_to_shopping_list)
+    val removedItemNameSuffix = stringResource(Res.string.shopping_list_removed_item_name_suffix)
+    val removedItemMessage = stringResource(Res.string.shopping_list_removed_item)
+    val removedPartOfItemMessage = stringResource(Res.string.shopping_list_removed_part_of_item)
     val undoLabel = stringResource(Res.string.added_to_shopping_list_undo)
     LaunchedEffect(undoTarget) {
-        if (undoTarget == null) return@LaunchedEffect
-        when (snackbarHostState.showSnackbar(undoMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)) {
+        val result = when (undoTarget) {
+            null -> return@LaunchedEffect
+            is ShoppingListUndoTarget.RecipeAddition ->
+                snackbarHostState.showSnackbar(addedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)
+            is ShoppingListUndoTarget.ItemRemoval -> snackbarHostState.showSnackbar(
+                ItemRemovalSnackbarVisuals(
+                    itemName = undoTarget.displayName,
+                    itemNameSuffix = removedItemNameSuffix,
+                    removedMessage = if (undoTarget.isWholeItem) removedItemMessage else removedPartOfItemMessage,
+                    actionLabel = undoLabel,
+                ),
+            )
+        }
+        when (result) {
             SnackbarResult.ActionPerformed -> onUndo()
             SnackbarResult.Dismissed -> onUndoTargetDiscardIfStill(undoTarget)
         }
@@ -196,7 +206,14 @@ fun ShoppingListScreen(
     }
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                when (val visuals = data.visuals) {
+                    is ItemRemovalSnackbarVisuals -> ItemRemovalSnackbar(visuals, onUndo = data::performAction)
+                    else -> Snackbar(data)
+                }
+            }
+        },
         topBar = { ShoppingListTopBar(uiState, onAddRecipeClick) },
         bottomBar = {
             if (uiState is ShoppingListUiState.Shown) {
