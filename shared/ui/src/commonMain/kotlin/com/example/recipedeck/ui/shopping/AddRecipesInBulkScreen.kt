@@ -60,6 +60,7 @@ import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.ConfirmationDialog
 import com.example.recipedeck.ui.ConfirmationMeaning
 import com.example.recipedeck.ui.LoadFailedContent
+import com.example.recipedeck.ui.LoadFailedMessage
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.amountText
@@ -499,7 +500,7 @@ private fun LazyListScope.previewItems(
     when (preview) {
         RecipeCartPreview.Empty -> Unit
         RecipeCartPreview.Failed -> item {
-            LoadFailedContent(stringResource(Res.string.recipe_cart_preview_failed), onRetry, Modifier.fillParentMaxWidth())
+            LoadFailedMessage(stringResource(Res.string.recipe_cart_preview_failed), onRetry, Modifier.fillParentMaxWidth())
         }
         is RecipeCartPreview.Shown -> shownItems(preview)
     }
@@ -677,6 +678,16 @@ private fun EditingPageChoosableRecipePreview() {
 private fun EditingPageCartEntryPreview() {
     val recipeId = previewState.contents.entries.single().recipeId
     EditingPagePreview(previewState.cartOpened().cartEntryEditingStarted(recipeId))
+}
+
+@Preview
+@Composable
+private fun EditingPageLoadFailedPreview() {
+    val recipeId = RecipeId("recipe-1")
+    val editing = checkNotNull(AddRecipesInBulkState().choosableRecipeEditingStarted(recipeId)) {
+        "選ぶ一覧からは調整を始められるはず"
+    }.editorLoadFinished(recipeId, GetRecipeResult.Unexpected(IllegalStateException()))
+    EditingPagePreview(editing)
 }
 
 @Preview
