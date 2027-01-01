@@ -6,6 +6,7 @@ https://github.com/tabler/tabler-icons/tree/c85b1d2a4cb0ec82b50c72473d04876f6dcf
 - drawable/chef_hat_filled.xml : icons/filled/chef-hat.svg
 - drawable/shopping_cart.xml : icons/outline/shopping-cart.svg
 - drawable/shopping_cart_filled.xml : icons/filled/shopping-cart.svg
+- drawable/x.xml : icons/outline/x.svg
 
 ----------------------------------------
 
