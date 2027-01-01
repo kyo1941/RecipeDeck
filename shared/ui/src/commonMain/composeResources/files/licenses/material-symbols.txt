@@ -3,6 +3,7 @@ https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ff
 
 対象のファイル（元の VectorDrawable を、パスを変えずに、色の指定だけを変えたもの）
 - drawable/close.xml : symbols/android/close/materialsymbolsoutlined/close_24px.xml
+- drawable/shopping_basket.xml : symbols/android/shopping_basket/materialsymbolsoutlined/shopping_basket_24px.xml
 
 ----------------------------------------
 

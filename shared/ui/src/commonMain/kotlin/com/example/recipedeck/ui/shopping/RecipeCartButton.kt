@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.iconSizeFollowingText
 import com.example.recipedeck.ui.resources.Res
-import com.example.recipedeck.ui.resources.shopping_basket
 import com.example.recipedeck.ui.resources.recipe_cart_review
+import com.example.recipedeck.ui.resources.shopping_basket
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -49,7 +49,7 @@ internal fun RecipeCartButton(recipeCount: Int, enabled: Boolean, onClick: () ->
 private fun CountedBasket(recipeCount: Int, enabled: Boolean) {
     val textButtonColors = ButtonDefaults.textButtonColors()
     val density = LocalDensity.current.density
-    val scale = iconSizeFollowingText() / BASKET_SIZE
+    val scale = iconSizeFollowingText(BASKET_SIZE) / BASKET_SIZE
 
     // BadgedBox は数字の位置を固定の dp で決めるので、かごだけを大きくすると数字がかごからずれる。
     // かごと数字を、同じ割合でまとめて大きくする。
