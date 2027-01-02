@@ -41,6 +41,10 @@
     - キーボードが出ている間は、画面ごと上へずらさず、画面の高さをキーボードの上までに縮める。ずらすと、閉じる操作と保存を置いた上部のバーが画面の外に出るためである。キーボードの分の余白は、`RecipeDeckApp` でまとめて空ける。両 OS とも既定ではずらすので、次のようにする
       - Android：`Dialog` を `decorFitsSystemWindows = false` で出す
       - iOS：`ComposeUIViewController` の `onFocusBehavior` を `DoNothing` にする。入力欄はフルスクリーンダイアログの中だけに置いている。`Dialog` の外に置くときは、キーボードに隠れないように画面の側で余白を空ける
+  - フッターのバー（[spec.md](spec.md#画面の構成)）は、OS ごとのソースセットに置く。どちらも、選んでいるタブを受け取り、押されたタブを知らせるだけにし、選んでいるタブと画面の積み重ねは共通のコードだけが持つ
+    - iOS は `UITabBar` を `UIKitView` で Compose の画面に重ねる。画面の切り替えまで持つ `UITabBarController` を使わないのは、積み重ねの持ち主が Swift 側と共通のコードの2つに分かれるためである
+    - `UIKitView` は `placedAsOverlay = true` で Compose の描画の上に置く。既定では描画の下に置かれ、後ろの画面がガラスに透けない。この指定は Compose Multiplatform の実験的な API なので、版を上げるときは、後ろが透けることと、ダイアログがバーを覆うことを確かめる
+    - バーの後ろに隠れる高さは `LocalNavigationBarOverlap` で画面に渡す。Android では 0 になる
 
 ## モジュール構成
 
