@@ -15,6 +15,7 @@ private val appGraph: AppGraph by lazy {
     createGraphFactory<AppGraph.Factory>().create(
         databaseBuilder = recipeDeckDatabaseBuilder(),
         leftoverRecipeEditStore = DataStoreLeftoverRecipeEditStore("${applicationSupportPath()}/$LEFTOVER_RECIPE_EDITS_FILE_NAME"),
+        appearanceStore = DataStoreAppearanceStore("${applicationSupportPath()}/$APPEARANCE_FILE_NAME"),
         openSourceLibraryCatalog = BundledOpenSourceLibraryCatalog(BundledOpenSourceLibraryCatalog.IOS),
         appVersion = AppVersion(NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: ""),
     )

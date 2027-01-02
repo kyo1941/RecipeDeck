@@ -36,6 +36,9 @@ kotlin {
             implementation(libs.kermit)
             api(libs.androidx.lifecycle.viewmodel.compose)
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+        }
         commonTest.dependencies {
             implementation(project(":shared:testing"))
             implementation(libs.kotlin.test)

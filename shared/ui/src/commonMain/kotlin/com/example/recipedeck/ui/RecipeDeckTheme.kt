@@ -103,9 +103,9 @@ private val RecipeDeckShapes = Shapes(
 )
 
 @Composable
-internal fun RecipeDeckTheme(content: @Composable () -> Unit) {
+internal fun RecipeDeckTheme(isDark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (isDark) DarkColors else LightColors,
         shapes = RecipeDeckShapes,
         typography = RecipeDeckTypography,
         content = content,

@@ -14,9 +14,16 @@ import com.example.recipedeck.ui.resources.navigation_back
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun SettingsFrame(title: String, onBack: () -> Unit, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+internal fun SettingsFrame(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier,
+    snackbarHost: @Composable () -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
+) {
     Scaffold(
         modifier = modifier,
+        snackbarHost = snackbarHost,
         topBar = {
             TopAppBar(
                 title = { Text(title, modifier = Modifier.semantics { heading() }) },
