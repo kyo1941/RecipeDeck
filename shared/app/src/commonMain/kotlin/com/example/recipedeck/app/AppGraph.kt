@@ -30,6 +30,11 @@ import com.example.recipedeck.ui.recipe.LeftoverRecipeEditStore
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
+import com.example.recipedeck.ui.settings.AppVersion
+import com.example.recipedeck.ui.settings.OpenSourceLibraryCatalog
+import com.example.recipedeck.ui.settings.OpenSourceLibraryListViewModel
+import com.example.recipedeck.ui.settings.OpenSourceLicenseViewModel
+import com.example.recipedeck.ui.settings.OpenSourceLicenseViewModelFactory
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModel
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionViewModelFactory
 import com.example.recipedeck.ui.shopping.AddRecipesInBulkViewModel
@@ -71,6 +76,7 @@ import kotlin.time.Clock
 
 @DependencyGraph(AppScope::class)
 interface AppGraph : ScreenViewModels {
+    val appVersion: AppVersion
     val findDuplicateCandidatesUseCase: FindDuplicateCandidatesUseCase
     val searchItemsUseCase: SearchItemsUseCase
     val createItemUseCase: CreateItemUseCase
@@ -92,6 +98,8 @@ interface AppGraph : ScreenViewModels {
         fun create(
             @Provides databaseBuilder: RoomDatabase.Builder<RecipeDeckDatabase>,
             @Provides leftoverRecipeEditStore: LeftoverRecipeEditStore,
+            @Provides openSourceLibraryCatalog: OpenSourceLibraryCatalog,
+            @Provides appVersion: AppVersion,
         ): AppGraph
     }
 
@@ -405,4 +413,12 @@ interface AppGraph : ScreenViewModels {
         itemCandidateSearcher = itemCandidateSearcher,
         undoableRecipeAdditions = undoableRecipeAdditions,
     )
+
+    @Provides
+    fun provideOpenSourceLibraryListViewModel(openSourceLibraryCatalog: OpenSourceLibraryCatalog): OpenSourceLibraryListViewModel =
+        OpenSourceLibraryListViewModel(openSourceLibraryCatalog)
+
+    @Provides
+    fun provideOpenSourceLicenseViewModelFactory(openSourceLibraryCatalog: OpenSourceLibraryCatalog): OpenSourceLicenseViewModelFactory =
+        OpenSourceLicenseViewModelFactory { libraryId -> OpenSourceLicenseViewModel(libraryId, openSourceLibraryCatalog) }
 }

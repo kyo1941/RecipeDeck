@@ -1,0 +1,12 @@
+{
+  "uniqueId": "com.google.material:material-symbols",
+  "name": "Material Symbols",
+  "website": "https://github.com/google/material-design-icons",
+  "licenses": [
+    "Apache-2.0"
+  ],
+  "targets": [
+    "android",
+    "metadata"
+  ]
+}

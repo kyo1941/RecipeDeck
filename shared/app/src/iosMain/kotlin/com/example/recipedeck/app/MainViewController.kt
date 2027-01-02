@@ -3,9 +3,11 @@ package com.example.recipedeck.app
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.example.recipedeck.data.recipeDeckDatabaseBuilder
+import com.example.recipedeck.ui.settings.AppVersion
 import dev.zacsweers.metro.createGraphFactory
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSBundle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
@@ -13,6 +15,8 @@ private val appGraph: AppGraph by lazy {
     createGraphFactory<AppGraph.Factory>().create(
         databaseBuilder = recipeDeckDatabaseBuilder(),
         leftoverRecipeEditStore = DataStoreLeftoverRecipeEditStore("${applicationSupportPath()}/$LEFTOVER_RECIPE_EDITS_FILE_NAME"),
+        openSourceLibraryCatalog = BundledOpenSourceLibraryCatalog(BundledOpenSourceLibraryCatalog.IOS),
+        appVersion = AppVersion(NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: ""),
     )
 }
 

@@ -24,6 +24,12 @@
 - Android と iOS のローカルの保存は Room 3（`androidx.room3`）を使う。Room 2 系（`androidx.room`）も KMP に対応しているが、Room 3 はドライバ（`SQLiteDriver`）を必須にして、Android だけの古い経路（SupportSQLite）を外した。そのため、Android と iOS で同じコードの経路を通しやすい。コードの生成には KSP を使う
   - ドライバは、Android・iOS とも、アプリに同梱する SQLite（`BundledSQLiteDriver`）を使う。OS の SQLite を使うドライバ（`AndroidSQLiteDriver`）では、Room 2 と同じく、トランザクションをスレッドに縛る Android だけの経路になり（「データ層の方針」）、SQLite の版も OS の版で変わる（minSdk 24 の端末では古い）。代わりに、アプリのサイズが同梱の SQLite の分だけ増える
 - 残った編集（「UI の方針」）は、型付きの DataStore（`datastore-core-okio`）に JSON で書く。版は 1.2.1
+- オープンソースライセンスの一覧は、AboutLibraries の Gradle プラグインで、ビルドのたびに依存関係から作る。手で書くと、ライブラリを足したときや版を上げたときに漏れるためである。一覧はすべての依存が見える `:shared:app` で作り、画面は自前で作る
+  - 版は 15.3.0 にする。Compose Multiplatform 1.12・Kotlin 2.4 向けの版で、次の 15.4 は Compose Multiplatform 1.13・Kotlin 2.5 向けである
+  - 許可したライセンス（今は Apache-2.0）以外のものか、ライセンスの分からないライブラリが入ったら、ビルドを止める。全文のないライセンスを、気づかずに配布しないためである。足すときは、全文を `config/aboutlibraries/licenses` に置き、許可の一覧に加える
+  - ビルドのたびに通信しないよう、ライセンスの全文は `config/aboutlibraries` に置いたものを使う。段落の中の改行は外して置く。原文の改行のままだと、画面の幅での折り返しと重なり、1語だけの行が並ぶためである。依存関係に現れないもの（取り込んだアイコンなど）も、ここに書く
+  - プラグインは iOS のターゲットを見分けられないので、iOS では、共通のコードから見える依存（`metadata`）を出す。iOS のアプリに入るライブラリをすべて含む。アプリには入らないもの（`kotlinx-browser` など）も少し混ざるが、表記が足りなくなることはないので許容する
+  - 作った一覧を読めるかは、`:shared:app` のテストで確かめる。プラグインの版を上げて出力の形が変わっても、ビルドは通り、画面を開いたときに落ちるためである
 - ログは Kermit を使う。共通のコードから Android の Logcat と iOS の OSLog の両方へ出せるためである（「UI の方針」）
 - 規約の一部は detekt で確かめ、CI でも流す。既定の規則は使わず、`config/detekt/detekt.yml` に書いた規則だけを使う。既定の規則には、規約で決めていない上限（1行の長さ、関数の数など）や、Composable の名前と Preview を誤って指摘するものが多いためである
   - 入れるのは、規約やこのファイルで決めたことを見分けられる規則と、破るとほぼ必ず誤りか消し忘れで、指摘されたら直すだけで済む規則にする。違反は必ず CI で落とす
@@ -51,7 +57,7 @@
 | `:shared:usecase` | UseCase の KMP モジュール。`:shared:domain` に依存し、ターゲットも同じ。パッケージは `ingredient` / `item` / `recipe` / `shopping`。`ingredient` には、Recipe と Session の両方で使う材料の入力を置く |
 | `:shared:data` | データ層の KMP モジュール。ターゲットは Android・iosArm64・iosSimulatorArm64。`:shared:domain` に依存し、Repository と `TransactionRunner` の具象、製品のデータベースの作り方を置く。Room は `api` で公開する（下の段落） |
 | `:shared:ui` | 画面の KMP モジュール。ターゲットは Android・iosArm64・iosSimulatorArm64。`:shared:usecase` に依存し、画面と ViewModel を置く |
-| `:shared:app` | アプリを組み立てる KMP モジュール。ターゲットは `:shared:ui` と同じ。`:shared:ui`・`:shared:usecase`・`:shared:data` に依存し、DI の組み立てと、残った編集の DataStore の具象を持つ。アプリの入口（`:androidApp`・`iosApp`）はこのモジュールに依存する。iOS 向けの framework（`Shared`）もここから作る |
+| `:shared:app` | アプリを組み立てる KMP モジュール。ターゲットは `:shared:ui` と同じ。`:shared:ui`・`:shared:usecase`・`:shared:data` に依存し、DI の組み立てと、残った編集の DataStore の具象、ライブラリの一覧を読む具象を持つ。アプリの入口（`:androidApp`・`iosApp`）はこのモジュールに依存する。iOS 向けの framework（`Shared`）もここから作る |
 | `:shared:testing` | テストのコードだけが使う KMP モジュール。ターゲットは `:shared:domain` と同じ。どのモジュールのテストでも同じ場面の分け方を使えるよう、テストに場面を付けるアノテーション（`@TestCase`）を置く。各モジュールの `commonTest` からだけ依存し、製品のコードからは依存しない |
 | `iosApp` | iOS アプリの入口。Gradle のモジュールではなく Xcode のプロジェクトで、`:shared:app` の framework を組み込み、その画面を表示する |
 

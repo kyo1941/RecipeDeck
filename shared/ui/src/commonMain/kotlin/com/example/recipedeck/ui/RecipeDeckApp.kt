@@ -41,6 +41,10 @@ import com.example.recipedeck.ui.navigation.withoutAnimationOnDestinationChange
 import com.example.recipedeck.ui.recipe.CreateRecipeScreenHolder
 import com.example.recipedeck.ui.recipe.EditRecipeScreenHolder
 import com.example.recipedeck.ui.recipe.RecipeScreenHolder
+import com.example.recipedeck.ui.settings.AppVersion
+import com.example.recipedeck.ui.settings.OpenSourceLibraryListScreenHolder
+import com.example.recipedeck.ui.settings.OpenSourceLicenseScreenHolder
+import com.example.recipedeck.ui.settings.SettingsScreen
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipesInBulkScreenHolder
 import com.example.recipedeck.ui.shopping.ShoppingListScreenHolder
@@ -48,12 +52,12 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun RecipeDeckApp(viewModels: ScreenViewModels) {
+fun RecipeDeckApp(viewModels: ScreenViewModels, appVersion: AppVersion) {
     RecipeDeckTheme {
         val navigation = rememberRecipeDeckNavigation()
         Scaffold(bottomBar = { TopLevelNavigationBar(navigation.currentDestination, navigation::select) }) { innerPadding ->
             NavDisplay(
-                entries = navigation.displayedEntries { route -> screenOf(route, viewModels, navigation) },
+                entries = navigation.displayedEntries { route -> screenOf(route, viewModels, appVersion, navigation) },
                 sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
                 modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
                 transitionSpec = withoutAnimationOnDestinationChange(defaultTransitionSpec()),
@@ -64,7 +68,12 @@ fun RecipeDeckApp(viewModels: ScreenViewModels) {
     }
 }
 
-private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: RecipeDeckNavigation): NavEntry<Route> = when (route) {
+private fun screenOf(
+    route: Route,
+    viewModels: ScreenViewModels,
+    appVersion: AppVersion,
+    navigation: RecipeDeckNavigation,
+): NavEntry<Route> = when (route) {
     Route.RecipesAndItems -> NavEntry(route) {
         RecipesAndItemsScreenHolder(
             recipeListViewModel = viewModel { viewModels.recipeListViewModel },
@@ -74,6 +83,7 @@ private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: Rec
             onCreateItemClick = { navigation.open(Route.CreateItem) },
             onCreateRecipeClick = { navigation.open(Route.CreateRecipe()) },
             onResumeLeftoverClick = { navigation.open(Route.CreateRecipe(resumesLeftover = true)) },
+            onSettingsClick = { navigation.open(Route.Settings) },
         )
     }
     Route.ShoppingList -> NavEntry(route) {
@@ -119,6 +129,26 @@ private fun screenOf(route: Route, viewModels: ScreenViewModels, navigation: Rec
     }
     Route.AddRecipesInBulk -> fullScreenModal(route) {
         AddRecipesInBulkScreenHolder(viewModel = viewModel { viewModels.addRecipesInBulkViewModel }, onClosed = navigation::goBack)
+    }
+    Route.Settings -> NavEntry(route) {
+        SettingsScreen(
+            appVersion = appVersion,
+            onBack = navigation::goBack,
+            onOpenSourceLicensesClick = { navigation.open(Route.OpenSourceLibraryList) },
+        )
+    }
+    Route.OpenSourceLibraryList -> NavEntry(route) {
+        OpenSourceLibraryListScreenHolder(
+            viewModel = viewModel { viewModels.openSourceLibraryListViewModel },
+            onBack = navigation::goBack,
+            onLibraryClick = { libraryId -> navigation.open(Route.OpenSourceLicense(libraryId)) },
+        )
+    }
+    is Route.OpenSourceLicense -> NavEntry(route) {
+        OpenSourceLicenseScreenHolder(
+            viewModel = viewModel { viewModels.openSourceLicenseViewModelFactory.create(route.libraryId) },
+            onBack = navigation::goBack,
+        )
     }
 }
 

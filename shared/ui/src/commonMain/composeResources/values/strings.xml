@@ -145,4 +145,9 @@
     <string name="item_merge_target_label">統合先</string>
     <string name="item_merge">統合する</string>
     <string name="item_merge_cancel">統合しない</string>
+    <string name="settings_title">設定</string>
+    <string name="settings_open">設定</string>
+    <string name="settings_app_version">バージョン</string>
+    <string name="settings_open_source_licenses">オープンソースライセンス</string>
+    <string name="open_source_license_library_not_used">今のバージョンでは使っていないライブラリです</string>
 </resources>
