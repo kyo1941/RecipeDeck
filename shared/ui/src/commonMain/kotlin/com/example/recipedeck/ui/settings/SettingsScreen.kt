@@ -2,19 +2,20 @@ package com.example.recipedeck.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,16 +23,21 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.AndroidUiModes
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -46,6 +52,7 @@ import com.example.recipedeck.ui.resources.settings_appearance_dark
 import com.example.recipedeck.ui.resources.settings_appearance_follow_device
 import com.example.recipedeck.ui.resources.settings_appearance_light
 import com.example.recipedeck.ui.resources.settings_appearance_save_failed
+import com.example.recipedeck.ui.resources.settings_appearance_selector
 import com.example.recipedeck.ui.resources.settings_open_source_licenses
 import com.example.recipedeck.ui.resources.settings_title
 import org.jetbrains.compose.resources.StringResource
@@ -106,6 +113,7 @@ fun SettingsScreen(
                 AppearanceUiState.Loading -> Unit
                 is AppearanceUiState.Shown -> AppearanceContent(appearanceState.appearance, onAppearanceSelect)
             }
+            HorizontalDivider(Modifier.padding(start = 16.dp))
             Column(Modifier.clickable(onClick = onOpenSourceLicensesClick)) {
                 Text(
                     stringResource(Res.string.settings_open_source_licenses),
@@ -123,41 +131,73 @@ fun SettingsScreen(
 
 @Composable
 private fun AppearanceContent(selected: Appearance, onSelect: (Appearance) -> Unit) {
-    Text(
-        stringResource(Res.string.settings_appearance),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
-    )
-    Column(Modifier.selectableGroup()) {
-        Appearance.entries.forEach { appearance ->
-            AppearanceOption(appearance, isSelected = appearance == selected, onSelect = { onSelect(appearance) })
-            HorizontalDivider(Modifier.padding(start = 16.dp))
-        }
-    }
-    Spacer(Modifier.height(24.dp))
-}
-
-@Composable
-private fun AppearanceOption(appearance: Appearance, isSelected: Boolean, onSelect: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onSelect)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(appearance.label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (isSelected) {
-            Icon(
-                painterResource(Res.drawable.check),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(iconSizeFollowingText(24.dp)),
+        Text(
+            stringResource(Res.string.settings_appearance),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).clearAndSetSemantics {},
+        )
+        AppearanceSelector(selected, onSelect)
+    }
+}
+
+@Composable
+private fun AppearanceSelector(selected: Appearance, onSelect: (Appearance) -> Unit) {
+    var isExpanded by remember { mutableStateOf(false) }
+    val title = stringResource(Res.string.settings_appearance)
+    val selectedLabel = stringResource(selected.label)
+
+    Box {
+        TextButton(
+            onClick = { isExpanded = true },
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            modifier = Modifier.semantics {
+                contentDescription = title
+                stateDescription = selectedLabel
+            },
+        ) {
+            Text(
+                stringResource(Res.string.settings_appearance_selector, selectedLabel),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
+        DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
+            AppearanceOptions(
+                selected = selected,
+                onSelect = { appearance ->
+                    isExpanded = false
+                    onSelect(appearance)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceOptions(selected: Appearance, onSelect: (Appearance) -> Unit) {
+    Appearance.entries.forEach { appearance ->
+        val isSelected = appearance == selected
+
+        DropdownMenuItem(
+            text = { Text(stringResource(appearance.label)) },
+            onClick = { onSelect(appearance) },
+            modifier = Modifier.semantics { this.selected = isSelected },
+            trailingIcon = {
+                if (isSelected) {
+                    Icon(
+                        painterResource(Res.drawable.check),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(iconSizeFollowingText(24.dp)),
+                    )
+                }
+            },
+        )
     }
 }
 
@@ -200,6 +240,15 @@ private fun SettingsScreenPreview() {
 @Composable
 private fun SettingsScreenAppearanceSaveFailedPreview() {
     SettingsScreenPreview(Appearance.FOLLOW_DEVICE, showsAppearanceSaveFailure = true)
+}
+
+@Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
+@Composable
+private fun AppearanceOptionsPreview() {
+    ScreenPreview {
+        Column(Modifier.width(200.dp)) { AppearanceOptions(Appearance.FOLLOW_DEVICE, onSelect = {}) }
+    }
 }
 
 @Composable
