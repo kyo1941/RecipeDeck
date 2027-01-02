@@ -381,8 +381,7 @@ private fun ShoppingListTopBar(uiState: ShoppingListUiState, onAddRecipeClick: (
 
 @Composable
 private fun FinishShoppingButton(canFinish: Boolean, onClick: () -> Unit) {
-    Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-        HorizontalDivider()
+    Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
         OutlinedButton(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 48.dp),

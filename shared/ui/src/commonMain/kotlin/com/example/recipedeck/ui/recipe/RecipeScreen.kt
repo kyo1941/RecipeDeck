@@ -2,6 +2,7 @@ package com.example.recipedeck.ui.recipe
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -234,8 +235,7 @@ private fun RecipeFrame(
 
 @Composable
 private fun AddToShoppingListButton(enabled: Boolean, onClick: () -> Unit) {
-    Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-        HorizontalDivider()
+    Box(Modifier.background(MaterialTheme.colorScheme.surface)) {
         Button(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 48.dp),
