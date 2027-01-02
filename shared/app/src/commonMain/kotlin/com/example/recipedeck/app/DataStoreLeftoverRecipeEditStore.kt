@@ -1,10 +1,8 @@
 package com.example.recipedeck.app
 
-import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
-import androidx.datastore.core.okio.OkioSerializer
 import androidx.datastore.core.okio.OkioStorage
 import co.touchlab.kermit.Logger
 import com.example.recipedeck.domain.item.Item
@@ -17,10 +15,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import okio.BufferedSink
-import okio.BufferedSource
 import okio.FileSystem
 import okio.IOException
 import okio.Path.Companion.toPath
@@ -29,7 +23,7 @@ const val LEFTOVER_RECIPE_EDITS_FILE_NAME = "leftover_recipe_edits.json"
 
 class DataStoreLeftoverRecipeEditStore(filePath: String) : LeftoverRecipeEditStore {
     private val dataStore: DataStore<LeftoverRecipeEdits> = DataStoreFactory.create(
-        storage = OkioStorage(FileSystem.SYSTEM, LeftoverRecipeEditsSerializer) { filePath.toPath() },
+        storage = OkioStorage(FileSystem.SYSTEM, JsonFileSerializer(LeftoverRecipeEdits.serializer(), LeftoverRecipeEdits())) { filePath.toPath() },
         corruptionHandler = ReplaceFileCorruptionHandler { cause ->
             logger.e(cause) { "残った編集のファイルが壊れていたので空にした" }
             LeftoverRecipeEdits()
@@ -76,17 +70,3 @@ private val LeftoverRecipeEditKey.storedName: String
         LeftoverRecipeEditKey.NewRecipe -> "new-recipe"
         is LeftoverRecipeEditKey.OfRecipe -> "recipe/${recipeId.value}"
     }
-
-private object LeftoverRecipeEditsSerializer : OkioSerializer<LeftoverRecipeEdits> {
-    override val defaultValue = LeftoverRecipeEdits()
-
-    override suspend fun readFrom(source: BufferedSource): LeftoverRecipeEdits = try {
-        Json.decodeFromString(LeftoverRecipeEdits.serializer(), source.readUtf8())
-    } catch (cause: SerializationException) {
-        throw CorruptionException("残った編集のファイルを読み解けない", cause)
-    }
-
-    override suspend fun writeTo(t: LeftoverRecipeEdits, sink: BufferedSink) {
-        sink.writeUtf8(Json.encodeToString(LeftoverRecipeEdits.serializer(), t))
-    }
-}
