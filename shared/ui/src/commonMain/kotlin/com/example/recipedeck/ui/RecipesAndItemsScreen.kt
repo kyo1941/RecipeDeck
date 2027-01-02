@@ -1,6 +1,7 @@
 package com.example.recipedeck.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -28,6 +29,7 @@ import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.item.ItemListScreenHolder
 import com.example.recipedeck.ui.item.ItemListViewModel
+import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.recipe.RecipeListScreenHolder
 import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.resources.Res
@@ -97,7 +99,8 @@ fun RecipesAndItemsScreen(
             }
         },
         floatingActionButton = { CreateButton(onCreateRecipeClick, onCreateItemClick) },
-    ) { innerPadding -> content(selectedTab, Modifier.padding(innerPadding)) }
+        contentWindowInsets = WindowInsets(bottom = LocalNavigationBarOverlap.current),
+    ) { innerPadding -> content(selectedTab, Modifier.padding(top = innerPadding.calculateTopPadding())) }
 }
 
 @Composable

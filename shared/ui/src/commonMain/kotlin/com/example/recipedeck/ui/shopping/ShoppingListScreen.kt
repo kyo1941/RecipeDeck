@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,6 +75,7 @@ import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.TopBarSurface
 import com.example.recipedeck.ui.amount.amountText
+import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
 import com.example.recipedeck.ui.resources.added_to_shopping_list_undo
@@ -223,6 +225,7 @@ fun ShoppingListScreen(
                 FinishShoppingButton(canFinish = uiState.finishStatus != FinishShoppingStatus.FINISHING, onClick = onFinishRequest)
             }
         },
+        contentWindowInsets = WindowInsets(bottom = LocalNavigationBarOverlap.current),
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (val state = uiState) {
@@ -381,7 +384,7 @@ private fun ShoppingListTopBar(uiState: ShoppingListUiState, onAddRecipeClick: (
 
 @Composable
 private fun FinishShoppingButton(canFinish: Boolean, onClick: () -> Unit) {
-    Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+    Column(Modifier.background(MaterialTheme.colorScheme.surface).padding(bottom = LocalNavigationBarOverlap.current)) {
         HorizontalDivider()
         OutlinedButton(
             onClick = onClick,

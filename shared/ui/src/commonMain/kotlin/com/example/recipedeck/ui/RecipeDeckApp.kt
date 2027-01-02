@@ -2,24 +2,12 @@ package com.example.recipedeck.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.AndroidUiModes
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.scene.DialogSceneStrategy
@@ -33,9 +21,10 @@ import com.example.recipedeck.ui.item.CreateItemScreenHolder
 import com.example.recipedeck.ui.item.RenameItemScreenHolder
 import com.example.recipedeck.ui.navigation.FullScreenModalProperties
 import com.example.recipedeck.ui.navigation.FullScreenModalSystemBars
+import com.example.recipedeck.ui.navigation.NavigationBarAwareContent
 import com.example.recipedeck.ui.navigation.RecipeDeckNavigation
 import com.example.recipedeck.ui.navigation.Route
-import com.example.recipedeck.ui.navigation.TopLevelDestination
+import com.example.recipedeck.ui.navigation.TopLevelNavigationBar
 import com.example.recipedeck.ui.navigation.rememberRecipeDeckNavigation
 import com.example.recipedeck.ui.navigation.withoutAnimationOnDestinationChange
 import com.example.recipedeck.ui.recipe.CreateRecipeScreenHolder
@@ -44,22 +33,22 @@ import com.example.recipedeck.ui.recipe.RecipeScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipesInBulkScreenHolder
 import com.example.recipedeck.ui.shopping.ShoppingListScreenHolder
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun RecipeDeckApp(viewModels: ScreenViewModels) {
     RecipeDeckTheme {
         val navigation = rememberRecipeDeckNavigation()
         Scaffold(bottomBar = { TopLevelNavigationBar(navigation.currentDestination, navigation::select) }) { innerPadding ->
-            NavDisplay(
-                entries = navigation.displayedEntries { route -> screenOf(route, viewModels, navigation) },
-                sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
-                modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
-                transitionSpec = withoutAnimationOnDestinationChange(defaultTransitionSpec()),
-                popTransitionSpec = withoutAnimationOnDestinationChange(defaultPopTransitionSpec()),
-                onBack = navigation::goBack,
-            )
+            NavigationBarAwareContent(innerPadding) { contentModifier ->
+                NavDisplay(
+                    entries = navigation.displayedEntries { route -> screenOf(route, viewModels, navigation) },
+                    sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
+                    modifier = contentModifier,
+                    transitionSpec = withoutAnimationOnDestinationChange(defaultTransitionSpec()),
+                    popTransitionSpec = withoutAnimationOnDestinationChange(defaultPopTransitionSpec()),
+                    onBack = navigation::goBack,
+                )
+            }
         }
     }
 }
@@ -127,44 +116,3 @@ private fun fullScreenModal(route: Route, content: @Composable () -> Unit) =
         FullScreenModalSystemBars()
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) { content() }
     }
-
-@Composable
-private fun TopLevelNavigationBar(currentDestination: TopLevelDestination, onSelect: (TopLevelDestination) -> Unit) {
-    Column {
-        HorizontalDivider()
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-            TopLevelDestination.entries.forEach { destination ->
-                val selected = destination == currentDestination
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelect(destination) },
-                    icon = {
-                        Icon(
-                            painter = painterResource(if (selected) destination.selectedIcon else destination.icon),
-                            contentDescription = null,
-                        )
-                    },
-                    label = { Text(stringResource(destination.label)) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = Color.Transparent,
-                    ),
-                )
-            }
-        }
-    }
-}
-
-@Preview
-@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
-@Composable
-private fun TopLevelNavigationBarPreview() {
-    ScreenPreview {
-        Column {
-            TopLevelDestination.entries.forEach { destination ->
-                TopLevelNavigationBar(currentDestination = destination, onSelect = {})
-            }
-        }
-    }
-}

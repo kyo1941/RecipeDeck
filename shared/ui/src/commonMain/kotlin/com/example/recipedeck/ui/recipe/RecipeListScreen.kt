@@ -29,6 +29,7 @@ import com.example.recipedeck.domain.recipe.RecipeId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.leftover_new_recipe
 import com.example.recipedeck.ui.resources.leftover_resume
@@ -110,7 +111,7 @@ private fun RecipeListItems(items: ImmutableList<RecipeListItem>, onRecipeClick:
     SideEffect {
         if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) listState.requestScrollToItem(0)
     }
-    LazyColumn(modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = SpaceForCreateButton)) {
+    LazyColumn(modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = SpaceForCreateButton + LocalNavigationBarOverlap.current)) {
         items(items, key = { it.id.value }) { item ->
             RecipeListItemContent(item, onClick = { onRecipeClick(item.id) })
         }

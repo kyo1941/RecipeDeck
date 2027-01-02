@@ -23,6 +23,7 @@ import com.example.recipedeck.domain.item.ItemId
 import com.example.recipedeck.ui.CenteredContent
 import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
+import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.item_list_load_failed
 import com.example.recipedeck.ui.resources.item_list_no_items
@@ -43,7 +44,7 @@ fun ItemListScreen(uiState: ItemListUiState, onItemClick: (ItemId) -> Unit, onRe
     when (uiState) {
         ItemListUiState.Loading -> CenteredContent(modifier) { CircularProgressIndicator() }
         ItemListUiState.NoItems -> CenteredContent(modifier) { Text(stringResource(Res.string.item_list_no_items)) }
-        is ItemListUiState.Shown -> LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = SpaceForCreateButton)) {
+        is ItemListUiState.Shown -> LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = SpaceForCreateButton + LocalNavigationBarOverlap.current)) {
             items(uiState.items, key = { it.id.value }) { item ->
                 ItemListItemContent(item, onClick = { onItemClick(item.id) })
             }
