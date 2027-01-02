@@ -75,5 +75,10 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.compose.ui)
         }
+        commonTest.dependencies {
+            implementation(project(":shared:testing"))
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
     }
 }
