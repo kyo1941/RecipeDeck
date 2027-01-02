@@ -8,8 +8,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -19,6 +23,7 @@ import com.example.recipedeck.testing.TestCase
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.isInOneLineWithoutCutOff
 import com.example.recipedeck.ui.isInSameRowAs
+import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.overlappingPairs
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -94,14 +99,28 @@ class ShoppingListScreenTest {
         assertTrue(textBounds(ADD_RECIPE).isInSameRowAs(textBounds(TITLE)), "レシピを追加が題名と別の行にある")
     }
 
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 画面の下がナビゲーションバーに隠れていても最後の品目は送りきると買い物を終えるボタンの上に出る() = runComposeUiTest {
+        setContent {
+            CompositionLocalProvider(LocalNavigationBarOverlap provides 83.dp) { ShoppingList(fontScale = 1f) }
+        }
+
+        onNode(hasScrollToIndexAction()).performScrollToIndex(ITEM_COUNT - 1)
+
+        val lastItem = onAllNodesWithText(ITEM_NAME, useUnmergedTree = true).onLast().getUnclippedBoundsInRoot()
+        val finish = textBounds(FINISH)
+        assertTrue(lastItem.bottom <= finish.top, "最後の品目 $lastItem、買い物を終える $finish")
+    }
+
     private fun ComposeUiTest.textBounds(text: String) = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     @Composable
     private fun ShoppingList(fontScale: Float, onAddRecipeClick: () -> Unit = {}) {
-        val items = List(12) {
+        val items = List(ITEM_COUNT) {
             ShoppingListItemUiModel(
                 sessionItemId = SessionItemId("item-$it"),
-                displayName = "長ネギ",
+                displayName = ITEM_NAME,
                 combinedAmount = CombinedAmount.of(emptyList()),
                 sources = persistentListOf(),
                 isPurchased = false,
@@ -134,6 +153,9 @@ class ShoppingListScreenTest {
 
     private companion object {
         val NARROW_WIDTH = 360.dp
+        const val ITEM_COUNT = 12
+        const val ITEM_NAME = "長ネギ"
+        const val FINISH = "買い物を終える"
         const val TITLE = "買い物リスト"
         const val UNPURCHASED_ITEM_COUNT = "あと12品"
         const val ADD_RECIPE = "レシピを追加"

@@ -41,15 +41,17 @@ fun ItemListScreenHolder(viewModel: ItemListViewModel, onItemClick: (ItemId) -> 
 
 @Composable
 fun ItemListScreen(uiState: ItemListUiState, onItemClick: (ItemId) -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val navigationBarOverlap = LocalNavigationBarOverlap.current
+
     when (uiState) {
-        ItemListUiState.Loading -> CenteredContent(modifier) { CircularProgressIndicator() }
-        ItemListUiState.NoItems -> CenteredContent(modifier) { Text(stringResource(Res.string.item_list_no_items)) }
-        is ItemListUiState.Shown -> LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = SpaceForCreateButton + LocalNavigationBarOverlap.current)) {
+        ItemListUiState.Loading -> CenteredContent(modifier.padding(bottom = navigationBarOverlap)) { CircularProgressIndicator() }
+        ItemListUiState.NoItems -> CenteredContent(modifier.padding(bottom = navigationBarOverlap)) { Text(stringResource(Res.string.item_list_no_items)) }
+        is ItemListUiState.Shown -> LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = SpaceForCreateButton + navigationBarOverlap)) {
             items(uiState.items, key = { it.id.value }) { item ->
                 ItemListItemContent(item, onClick = { onItemClick(item.id) })
             }
         }
-        ItemListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.item_list_load_failed), onRetry, modifier)
+        ItemListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.item_list_load_failed), onRetry, modifier.padding(bottom = navigationBarOverlap))
     }
 }
 

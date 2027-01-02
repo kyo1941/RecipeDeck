@@ -49,6 +49,7 @@ import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.amountText
+import com.example.recipedeck.ui.navigation.BottomActionArea
 import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
@@ -125,14 +126,14 @@ fun RecipeScreen(
 ) {
     when (uiState) {
         RecipeUiState.Closed -> Unit
-        RecipeUiState.Loading -> RecipeFrame(onBack, modifier) { contentModifier ->
-            CenteredContent(contentModifier) { CircularProgressIndicator() }
+        RecipeUiState.Loading -> RecipeFrame(onBack, modifier) { innerPadding ->
+            CenteredContent(Modifier.padding(innerPadding)) { CircularProgressIndicator() }
         }
-        RecipeUiState.NoLongerExists -> RecipeFrame(onBack, modifier) { contentModifier ->
-            CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
+        RecipeUiState.NoLongerExists -> RecipeFrame(onBack, modifier) { innerPadding ->
+            CenteredContent(Modifier.padding(innerPadding)) { Text(stringResource(Res.string.recipe_no_longer_exists)) }
         }
-        RecipeUiState.LoadFailed -> RecipeFrame(onBack, modifier) { contentModifier ->
-            LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, contentModifier)
+        RecipeUiState.LoadFailed -> RecipeFrame(onBack, modifier) { innerPadding ->
+            LoadFailedContent(stringResource(Res.string.recipe_load_failed), onRetry, Modifier.padding(innerPadding))
         }
         is RecipeUiState.Shown -> ShownRecipe(
             uiState,
@@ -191,7 +192,7 @@ private fun ShownRecipe(
         },
         bottomBar = { if (!state.isDraft) AddToShoppingListButton(enabled = isOperable, onClick = onAddToShoppingListClick) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { contentModifier -> RecipeContent(state, isOperable, onDeletionRequest, contentModifier) }
+    ) { innerPadding -> RecipeContent(state, isOperable, onDeletionRequest, innerPadding) }
 
     if (state.deletionStatus == RecipeDeletionStatus.CONFIRMING) {
         RecipeDeletionConfirmationDialog(onCancel = onDeletionCancel, onConfirm = onDeletionConfirm)
@@ -218,7 +219,7 @@ private fun RecipeFrame(
     topBarActions: @Composable RowScope.() -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
-    content: @Composable (Modifier) -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
@@ -232,16 +233,15 @@ private fun RecipeFrame(
         },
         bottomBar = bottomBar,
         contentWindowInsets = WindowInsets(bottom = LocalNavigationBarOverlap.current),
-    ) { innerPadding -> content(Modifier.padding(innerPadding)) }
+    ) { innerPadding -> content(innerPadding) }
 }
 
 @Composable
 private fun AddToShoppingListButton(enabled: Boolean, onClick: () -> Unit) {
-    Column(Modifier.background(MaterialTheme.colorScheme.surface).padding(bottom = LocalNavigationBarOverlap.current)) {
-        HorizontalDivider()
+    BottomActionArea {
         Button(
             onClick = onClick,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
         ) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
@@ -249,8 +249,11 @@ private fun AddToShoppingListButton(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RecipeContent(state: RecipeUiState.Shown, isDeletable: Boolean, onDeletionRequest: () -> Unit, modifier: Modifier) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+private fun RecipeContent(state: RecipeUiState.Shown, isDeletable: Boolean, onDeletionRequest: () -> Unit, innerPadding: PaddingValues) {
+    LazyColumn(
+        modifier = Modifier.padding(top = innerPadding.calculateTopPadding()).fillMaxSize(),
+        contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 24.dp),
+    ) {
         item { RecipeHeading(state.name, state.isDraft) }
         item { SectionTitle(stringResource(Res.string.recipe_ingredients)) }
         if (state.ingredients.isEmpty()) {

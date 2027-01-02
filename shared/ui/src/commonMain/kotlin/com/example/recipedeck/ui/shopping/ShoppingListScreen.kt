@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -75,6 +76,7 @@ import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.TopBarSurface
 import com.example.recipedeck.ui.amount.amountText
+import com.example.recipedeck.ui.navigation.BottomActionArea
 import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
@@ -231,7 +233,7 @@ fun ShoppingListScreen(
         when (val state = uiState) {
             ShoppingListUiState.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
             ShoppingListUiState.NoActiveSession -> CenteredContent(contentModifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
-            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, onRemove, contentModifier)
+            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, onRemove, innerPadding)
             ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, contentModifier)
         }
     }
@@ -260,13 +262,16 @@ private fun ShoppingListContent(
     state: ShoppingListUiState.Shown,
     onPurchasedToggle: (SessionItemId) -> Unit,
     onRemove: (SessionItemId, Set<RecipeId>) -> Unit,
-    modifier: Modifier,
+    innerPadding: PaddingValues,
 ) {
     if (state.items.isEmpty()) {
-        NoItemsContent(modifier)
+        NoItemsContent(Modifier.padding(innerPadding))
         return
     }
-    LazyColumn(modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier = Modifier.padding(top = innerPadding.calculateTopPadding()).fillMaxSize(),
+        contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
+    ) {
         items(state.items, key = { it.sessionItemId.value }) { item ->
             ShoppingListItemContent(
                 item = item,
@@ -384,11 +389,10 @@ private fun ShoppingListTopBar(uiState: ShoppingListUiState, onAddRecipeClick: (
 
 @Composable
 private fun FinishShoppingButton(canFinish: Boolean, onClick: () -> Unit) {
-    Column(Modifier.background(MaterialTheme.colorScheme.surface).padding(bottom = LocalNavigationBarOverlap.current)) {
-        HorizontalDivider()
+    BottomActionArea {
         OutlinedButton(
             onClick = onClick,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             enabled = canFinish,
             shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),

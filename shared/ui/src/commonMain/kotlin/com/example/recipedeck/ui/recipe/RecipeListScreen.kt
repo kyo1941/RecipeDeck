@@ -94,11 +94,13 @@ private fun RecipeListContent(
     onRecipeClick: (RecipeId) -> Unit,
     contentModifier: Modifier,
 ) {
+    val navigationBarOverlap = LocalNavigationBarOverlap.current
+
     when (val state = uiState) {
-        RecipeListUiState.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
-        RecipeListUiState.NoRecipes -> CenteredContent(contentModifier) { Text(stringResource(Res.string.recipe_list_no_recipes)) }
+        RecipeListUiState.Loading -> CenteredContent(contentModifier.padding(bottom = navigationBarOverlap)) { CircularProgressIndicator() }
+        RecipeListUiState.NoRecipes -> CenteredContent(contentModifier.padding(bottom = navigationBarOverlap)) { Text(stringResource(Res.string.recipe_list_no_recipes)) }
         is RecipeListUiState.Shown -> RecipeListItems(state.items, onRecipeClick, contentModifier)
-        RecipeListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_list_load_failed), onRetry, contentModifier)
+        RecipeListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.recipe_list_load_failed), onRetry, contentModifier.padding(bottom = navigationBarOverlap))
     }
 }
 
