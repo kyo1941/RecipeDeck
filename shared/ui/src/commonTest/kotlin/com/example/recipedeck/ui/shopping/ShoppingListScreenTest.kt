@@ -9,8 +9,6 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -101,23 +99,32 @@ class ShoppingListScreenTest {
 
     @Test
     @TestCase(Situation.NORMAL)
-    fun 画面の下がナビゲーションバーに隠れていても最後の品目は送りきると買い物を終えるボタンの上に出る() = runComposeUiTest {
+    fun 画面の下がナビゲーションバーに隠れていても買い物を終えるボタンは送りきるとバーの上に出る() = runComposeUiTest {
         setContent {
-            CompositionLocalProvider(LocalNavigationBarOverlap provides 83.dp) { ShoppingList(fontScale = 1f) }
+            CompositionLocalProvider(LocalNavigationBarOverlap provides NAVIGATION_BAR_HEIGHT) { ShoppingList(fontScale = 1f) }
         }
 
-        onNode(hasScrollToIndexAction()).performScrollToIndex(ITEM_COUNT - 1)
+        onNode(hasScrollToIndexAction()).performScrollToIndex(ITEM_COUNT)
 
-        val lastItem = onAllNodesWithText(ITEM_NAME, useUnmergedTree = true).onLast().getUnclippedBoundsInRoot()
-        val finish = textBounds(FINISH)
-        assertTrue(lastItem.bottom <= finish.top, "最後の品目 $lastItem、買い物を終える $finish")
+        assertTrue(textBounds(FINISH).bottom <= SCREEN_HEIGHT - NAVIGATION_BAR_HEIGHT, "買い物を終える ${textBounds(FINISH)}")
+    }
+
+    @Test
+    @TestCase(Situation.NORMAL)
+    fun 品目がなくなっても買い物を終えられる() = runComposeUiTest {
+        var finishRequestCount = 0
+        setContent { ShoppingList(fontScale = 1f, itemCount = 0, onFinishRequest = { finishRequestCount++ }) }
+
+        onNodeWithText(FINISH).performClick()
+
+        assertEquals(1, finishRequestCount)
     }
 
     private fun ComposeUiTest.textBounds(text: String) = onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     @Composable
-    private fun ShoppingList(fontScale: Float, onAddRecipeClick: () -> Unit = {}) {
-        val items = List(ITEM_COUNT) {
+    private fun ShoppingList(fontScale: Float, itemCount: Int = ITEM_COUNT, onAddRecipeClick: () -> Unit = {}, onFinishRequest: () -> Unit = {}) {
+        val items = List(itemCount) {
             ShoppingListItemUiModel(
                 sessionItemId = SessionItemId("item-$it"),
                 displayName = ITEM_NAME,
@@ -139,13 +146,13 @@ class ShoppingListScreenTest {
                     onPurchaseSaveFailureNoticeFinished = {},
                     onUndo = {},
                     onUndoTargetDiscardIfStill = {},
-                    onFinishRequest = {},
+                    onFinishRequest = onFinishRequest,
                     onFinishCancel = {},
                     onFinishConfirm = {},
                     onRemove = { _, _ -> },
                     onFinishFailureNoticeFinished = {},
                     onRemovalFailureNoticeFinished = {},
-                    modifier = Modifier.requiredSize(NARROW_WIDTH, 700.dp),
+                    modifier = Modifier.requiredSize(NARROW_WIDTH, SCREEN_HEIGHT),
                 )
             }
         }
@@ -153,6 +160,8 @@ class ShoppingListScreenTest {
 
     private companion object {
         val NARROW_WIDTH = 360.dp
+        val SCREEN_HEIGHT = 700.dp
+        val NAVIGATION_BAR_HEIGHT = 83.dp
         const val ITEM_COUNT = 12
         const val ITEM_NAME = "長ネギ"
         const val FINISH = "買い物を終える"

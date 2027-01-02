@@ -76,7 +76,6 @@ import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.TopBarSurface
 import com.example.recipedeck.ui.amount.amountText
-import com.example.recipedeck.ui.navigation.BottomActionArea
 import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
@@ -222,18 +221,13 @@ fun ShoppingListScreen(
             }
         },
         topBar = { ShoppingListTopBar(uiState, onAddRecipeClick) },
-        bottomBar = {
-            if (uiState is ShoppingListUiState.Shown) {
-                FinishShoppingButton(canFinish = uiState.finishStatus != FinishShoppingStatus.FINISHING, onClick = onFinishRequest)
-            }
-        },
         contentWindowInsets = WindowInsets(bottom = LocalNavigationBarOverlap.current),
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (val state = uiState) {
             ShoppingListUiState.Loading -> CenteredContent(contentModifier) { CircularProgressIndicator() }
             ShoppingListUiState.NoActiveSession -> CenteredContent(contentModifier) { Text(stringResource(Res.string.shopping_list_no_active_session)) }
-            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, onRemove, innerPadding)
+            is ShoppingListUiState.Shown -> ShoppingListContent(state, onPurchasedToggle, onRemove, onFinishRequest, innerPadding)
             ShoppingListUiState.LoadFailed -> LoadFailedContent(stringResource(Res.string.shopping_list_load_failed), onRetry, contentModifier)
         }
     }
@@ -262,10 +256,13 @@ private fun ShoppingListContent(
     state: ShoppingListUiState.Shown,
     onPurchasedToggle: (SessionItemId) -> Unit,
     onRemove: (SessionItemId, Set<RecipeId>) -> Unit,
+    onFinishRequest: () -> Unit,
     innerPadding: PaddingValues,
 ) {
+    val canFinish = state.finishStatus != FinishShoppingStatus.FINISHING
+
     if (state.items.isEmpty()) {
-        NoItemsContent(Modifier.padding(innerPadding))
+        NoItemsContent(canFinish, onFinishRequest, Modifier.padding(innerPadding))
         return
     }
     LazyColumn(
@@ -279,12 +276,13 @@ private fun ShoppingListContent(
                 onRemove = { recipeIds -> onRemove(item.sessionItemId, recipeIds) },
             )
         }
+        item { FinishShoppingButton(canFinish, onFinishRequest) }
     }
 }
 
 @Composable
-private fun NoItemsContent(modifier: Modifier) {
-    CenteredContent(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp)) {
+private fun NoItemsContent(canFinish: Boolean, onFinishRequest: () -> Unit, modifier: Modifier) {
+    CenteredContent(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Text(
             stringResource(Res.string.shopping_list_no_items),
             style = MaterialTheme.typography.titleMedium,
@@ -303,6 +301,7 @@ private fun NoItemsContent(modifier: Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
+        FinishShoppingButton(canFinish, onFinishRequest)
     }
 }
 
@@ -389,20 +388,18 @@ private fun ShoppingListTopBar(uiState: ShoppingListUiState, onAddRecipeClick: (
 
 @Composable
 private fun FinishShoppingButton(canFinish: Boolean, onClick: () -> Unit) {
-    BottomActionArea {
-        OutlinedButton(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            enabled = canFinish,
-            shape = MaterialTheme.shapes.medium,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-            border = if (canFinish) {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-            } else {
-                ButtonDefaults.outlinedButtonBorder(enabled = false)
-            },
-        ) { Text(stringResource(Res.string.shopping_list_finish)) }
-    }
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp).fillMaxWidth().heightIn(min = 48.dp),
+        enabled = canFinish,
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        border = if (canFinish) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            ButtonDefaults.outlinedButtonBorder(enabled = false)
+        },
+    ) { Text(stringResource(Res.string.shopping_list_finish)) }
 }
 
 @Composable

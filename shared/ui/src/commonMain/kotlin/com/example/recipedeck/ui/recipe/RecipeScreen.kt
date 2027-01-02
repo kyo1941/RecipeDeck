@@ -49,7 +49,6 @@ import com.example.recipedeck.ui.LoadFailedContent
 import com.example.recipedeck.ui.ScreenPreview
 import com.example.recipedeck.ui.ShownUiState
 import com.example.recipedeck.ui.amount.amountText
-import com.example.recipedeck.ui.navigation.BottomActionArea
 import com.example.recipedeck.ui.navigation.LocalNavigationBarOverlap
 import com.example.recipedeck.ui.resources.Res
 import com.example.recipedeck.ui.resources.added_to_shopping_list
@@ -190,9 +189,8 @@ private fun ShownRecipe(
         topBarActions = {
             TextButton(onClick = onEditClick, enabled = isOperable) { Text(stringResource(Res.string.recipe_edit)) }
         },
-        bottomBar = { if (!state.isDraft) AddToShoppingListButton(enabled = isOperable, onClick = onAddToShoppingListClick) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding -> RecipeContent(state, isOperable, onDeletionRequest, innerPadding) }
+    ) { innerPadding -> RecipeContent(state, isOperable, onAddToShoppingListClick, onDeletionRequest, innerPadding) }
 
     if (state.deletionStatus == RecipeDeletionStatus.CONFIRMING) {
         RecipeDeletionConfirmationDialog(onCancel = onDeletionCancel, onConfirm = onDeletionConfirm)
@@ -238,23 +236,28 @@ private fun RecipeFrame(
 
 @Composable
 private fun AddToShoppingListButton(enabled: Boolean, onClick: () -> Unit) {
-    BottomActionArea {
-        Button(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
-        ) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
-    }
+    Button(
+        onClick = onClick,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp).fillMaxWidth().heightIn(min = 48.dp),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+    ) { Text(stringResource(Res.string.recipe_add_to_shopping_list)) }
 }
 
 @Composable
-private fun RecipeContent(state: RecipeUiState.Shown, isDeletable: Boolean, onDeletionRequest: () -> Unit, innerPadding: PaddingValues) {
+private fun RecipeContent(
+    state: RecipeUiState.Shown,
+    isOperable: Boolean,
+    onAddToShoppingListClick: () -> Unit,
+    onDeletionRequest: () -> Unit,
+    innerPadding: PaddingValues,
+) {
     LazyColumn(
         modifier = Modifier.padding(top = innerPadding.calculateTopPadding()).fillMaxSize(),
         contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding() + 24.dp),
     ) {
         item { RecipeHeading(state.name, state.isDraft) }
+        if (!state.isDraft) item { AddToShoppingListButton(enabled = isOperable, onClick = onAddToShoppingListClick) }
         item { SectionTitle(stringResource(Res.string.recipe_ingredients)) }
         if (state.ingredients.isEmpty()) {
             item {
@@ -278,7 +281,7 @@ private fun RecipeContent(state: RecipeUiState.Shown, isDeletable: Boolean, onDe
             }
         }
         item {
-            TextButton(onClick = onDeletionRequest, modifier = Modifier.padding(start = 4.dp, top = 40.dp), enabled = isDeletable) {
+            TextButton(onClick = onDeletionRequest, modifier = Modifier.padding(start = 4.dp, top = 40.dp), enabled = isOperable) {
                 Text(stringResource(Res.string.recipe_delete))
             }
         }
