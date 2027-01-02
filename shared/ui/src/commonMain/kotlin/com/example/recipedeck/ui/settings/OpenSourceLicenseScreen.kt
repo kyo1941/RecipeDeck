@@ -75,6 +75,7 @@ private fun OpenSourceLicenseScreenShownPreview() {
 }
 
 @Preview
+@Preview(uiMode = AndroidUiModes.UI_MODE_NIGHT_YES)
 @Composable
 private fun OpenSourceLicenseScreenLibraryNotUsedPreview() {
     ScreenPreview { OpenSourceLicenseScreen(OpenSourceLicenseUiState.LibraryNotUsed, onBack = {}) }
