@@ -147,6 +147,11 @@
     <string name="item_merge_cancel">統合しない</string>
     <string name="settings_title">設定</string>
     <string name="settings_open">設定</string>
+    <string name="settings_appearance">外観</string>
+    <string name="settings_appearance_follow_device">端末に合わせる</string>
+    <string name="settings_appearance_light">ライト</string>
+    <string name="settings_appearance_dark">ダーク</string>
+    <string name="settings_appearance_save_failed">外観を変えられませんでした。端末の空き容量を確認してください。</string>
     <string name="settings_app_version">バージョン</string>
     <string name="settings_open_source_licenses">オープンソースライセンス</string>
     <string name="open_source_license_library_not_used">今のバージョンでは使っていないライブラリです</string>

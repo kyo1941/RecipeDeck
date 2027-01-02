@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.AndroidUiModes
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.scene.DialogSceneStrategy
@@ -42,9 +43,11 @@ import com.example.recipedeck.ui.recipe.CreateRecipeScreenHolder
 import com.example.recipedeck.ui.recipe.EditRecipeScreenHolder
 import com.example.recipedeck.ui.recipe.RecipeScreenHolder
 import com.example.recipedeck.ui.settings.AppVersion
+import com.example.recipedeck.ui.settings.AppearanceUiState
+import com.example.recipedeck.ui.settings.AppearanceViewModel
 import com.example.recipedeck.ui.settings.OpenSourceLibraryListScreenHolder
 import com.example.recipedeck.ui.settings.OpenSourceLicenseScreenHolder
-import com.example.recipedeck.ui.settings.SettingsScreen
+import com.example.recipedeck.ui.settings.SettingsScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipeToShoppingSessionScreenHolder
 import com.example.recipedeck.ui.shopping.AddRecipesInBulkScreenHolder
 import com.example.recipedeck.ui.shopping.ShoppingListScreenHolder
@@ -53,11 +56,18 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun RecipeDeckApp(viewModels: ScreenViewModels, appVersion: AppVersion) {
-    RecipeDeckTheme {
+    val appearanceViewModel = viewModel { viewModels.appearanceViewModel }
+    val appearance = when (val state = appearanceViewModel.uiState.collectAsStateWithLifecycle().value) {
+        AppearanceUiState.Loading -> return
+        is AppearanceUiState.Shown -> state.appearance
+    }
+
+    SystemAppearance(appearance)
+    RecipeDeckTheme(isDark = appearance.isDark()) {
         val navigation = rememberRecipeDeckNavigation()
         Scaffold(bottomBar = { TopLevelNavigationBar(navigation.currentDestination, navigation::select) }) { innerPadding ->
             NavDisplay(
-                entries = navigation.displayedEntries { route -> screenOf(route, viewModels, appVersion, navigation) },
+                entries = navigation.displayedEntries { route -> screenOf(route, viewModels, appearanceViewModel, appVersion, navigation) },
                 sceneStrategies = listOf(DialogSceneStrategy(), SinglePaneSceneStrategy()),
                 modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
                 transitionSpec = withoutAnimationOnDestinationChange(defaultTransitionSpec()),
@@ -71,6 +81,7 @@ fun RecipeDeckApp(viewModels: ScreenViewModels, appVersion: AppVersion) {
 private fun screenOf(
     route: Route,
     viewModels: ScreenViewModels,
+    appearanceViewModel: AppearanceViewModel,
     appVersion: AppVersion,
     navigation: RecipeDeckNavigation,
 ): NavEntry<Route> = when (route) {
@@ -131,7 +142,8 @@ private fun screenOf(
         AddRecipesInBulkScreenHolder(viewModel = viewModel { viewModels.addRecipesInBulkViewModel }, onClosed = navigation::goBack)
     }
     Route.Settings -> NavEntry(route) {
-        SettingsScreen(
+        SettingsScreenHolder(
+            appearanceViewModel = appearanceViewModel,
             appVersion = appVersion,
             onBack = navigation::goBack,
             onOpenSourceLicensesClick = { navigation.open(Route.OpenSourceLibraryList) },

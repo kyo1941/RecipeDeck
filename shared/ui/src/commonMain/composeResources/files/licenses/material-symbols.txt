@@ -9,6 +9,7 @@ https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ff
 - drawable/close.xml : symbols/android/close/materialsymbolsoutlined/close_24px.xml
 - drawable/shopping_basket.xml : symbols/android/shopping_basket/materialsymbolsoutlined/shopping_basket_24px.xml
 - drawable/settings.xml : symbols/android/settings/materialsymbolsoutlined/settings_24px.xml
+- drawable/check.xml : symbols/android/check/materialsymbolsoutlined/check_24px.xml
 
 ----------------------------------------
 

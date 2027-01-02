@@ -31,6 +31,8 @@ import com.example.recipedeck.ui.recipe.RecipeListViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModel
 import com.example.recipedeck.ui.recipe.RecipeViewModelFactory
 import com.example.recipedeck.ui.settings.AppVersion
+import com.example.recipedeck.ui.settings.AppearanceStore
+import com.example.recipedeck.ui.settings.AppearanceViewModel
 import com.example.recipedeck.ui.settings.OpenSourceLibraryCatalog
 import com.example.recipedeck.ui.settings.OpenSourceLibraryListViewModel
 import com.example.recipedeck.ui.settings.OpenSourceLicenseViewModel
@@ -98,6 +100,7 @@ interface AppGraph : ScreenViewModels {
         fun create(
             @Provides databaseBuilder: RoomDatabase.Builder<RecipeDeckDatabase>,
             @Provides leftoverRecipeEditStore: LeftoverRecipeEditStore,
+            @Provides appearanceStore: AppearanceStore,
             @Provides openSourceLibraryCatalog: OpenSourceLibraryCatalog,
             @Provides appVersion: AppVersion,
         ): AppGraph
@@ -347,6 +350,9 @@ interface AppGraph : ScreenViewModels {
         observeRecipeList = observeRecipeListUseCase,
         leftoverEdits = leftoverRecipeEditStore,
     )
+
+    @Provides
+    fun provideAppearanceViewModel(appearanceStore: AppearanceStore): AppearanceViewModel = AppearanceViewModel(appearanceStore)
 
     @Provides
     fun provideItemListViewModel(observeItemListUseCase: ObserveItemListUseCase): ItemListViewModel =

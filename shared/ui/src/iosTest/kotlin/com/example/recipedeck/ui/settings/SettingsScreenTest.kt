@@ -18,7 +18,15 @@ class SettingsScreenTest {
         var openSourceLicensesClickCount = 0
         setContent {
             ScreenPreview {
-                SettingsScreen(AppVersion("0.1.0"), onBack = {}, onOpenSourceLicensesClick = { openSourceLicensesClickCount++ })
+                SettingsScreen(
+                    appearanceState = AppearanceUiState.Shown(Appearance.FOLLOW_DEVICE),
+                    showsAppearanceSaveFailure = false,
+                    appVersion = AppVersion("0.1.0"),
+                    onBack = {},
+                    onAppearanceSelect = {},
+                    onAppearanceSaveFailureNoticeFinished = {},
+                    onOpenSourceLicensesClick = { openSourceLicensesClickCount++ },
+                )
             }
         }
 

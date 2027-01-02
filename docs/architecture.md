@@ -23,7 +23,7 @@
   - 色や形はテーマで整え、Material らしさを前面に出さない（[spec.md](spec.md#画面の構成)）。部品の振る舞いは Material 3 のものを使う
 - Android と iOS のローカルの保存は Room 3（`androidx.room3`）を使う。Room 2 系（`androidx.room`）も KMP に対応しているが、Room 3 はドライバ（`SQLiteDriver`）を必須にして、Android だけの古い経路（SupportSQLite）を外した。そのため、Android と iOS で同じコードの経路を通しやすい。コードの生成には KSP を使う
   - ドライバは、Android・iOS とも、アプリに同梱する SQLite（`BundledSQLiteDriver`）を使う。OS の SQLite を使うドライバ（`AndroidSQLiteDriver`）では、Room 2 と同じく、トランザクションをスレッドに縛る Android だけの経路になり（「データ層の方針」）、SQLite の版も OS の版で変わる（minSdk 24 の端末では古い）。代わりに、アプリのサイズが同梱の SQLite の分だけ増える
-- 残った編集（「UI の方針」）は、型付きの DataStore（`datastore-core-okio`）に JSON で書く。版は 1.2.1
+- 残った編集と外観（「UI の方針」）は、型付きの DataStore（`datastore-core-okio`）に JSON で書く。版は 1.2.1
 - オープンソースライセンスの一覧は、AboutLibraries の Gradle プラグインで、ビルドのたびに依存関係から作る。手で書くと、ライブラリを足したときや版を上げたときに漏れるためである。一覧はすべての依存が見える `:shared:app` で作り、画面は自前で作る
   - 版は 15.3.0 にする。Compose Multiplatform 1.12・Kotlin 2.4 向けの版で、次の 15.4 は Compose Multiplatform 1.13・Kotlin 2.5 向けである
   - 許可したライセンス（今は Apache-2.0）以外のものか、ライセンスの分からないライブラリが入ったら、ビルドを止める。全文のないライセンスを、気づかずに配布しないためである。足すときは、全文を `config/aboutlibraries/licenses` に置き、許可の一覧に加える
@@ -57,7 +57,7 @@
 | `:shared:usecase` | UseCase の KMP モジュール。`:shared:domain` に依存し、ターゲットも同じ。パッケージは `ingredient` / `item` / `recipe` / `shopping`。`ingredient` には、Recipe と Session の両方で使う材料の入力を置く |
 | `:shared:data` | データ層の KMP モジュール。ターゲットは Android・iosArm64・iosSimulatorArm64。`:shared:domain` に依存し、Repository と `TransactionRunner` の具象、製品のデータベースの作り方を置く。Room は `api` で公開する（下の段落） |
 | `:shared:ui` | 画面の KMP モジュール。ターゲットは Android・iosArm64・iosSimulatorArm64。`:shared:usecase` に依存し、画面と ViewModel を置く |
-| `:shared:app` | アプリを組み立てる KMP モジュール。ターゲットは `:shared:ui` と同じ。`:shared:ui`・`:shared:usecase`・`:shared:data` に依存し、DI の組み立てと、残った編集の DataStore の具象、ライブラリの一覧を読む具象を持つ。アプリの入口（`:androidApp`・`iosApp`）はこのモジュールに依存する。iOS 向けの framework（`Shared`）もここから作る |
+| `:shared:app` | アプリを組み立てる KMP モジュール。ターゲットは `:shared:ui` と同じ。`:shared:ui`・`:shared:usecase`・`:shared:data` に依存し、DI の組み立てと、残った編集と外観の DataStore の具象、ライブラリの一覧を読む具象を持つ。アプリの入口（`:androidApp`・`iosApp`）はこのモジュールに依存する。iOS 向けの framework（`Shared`）もここから作る |
 | `:shared:testing` | テストのコードだけが使う KMP モジュール。ターゲットは `:shared:domain` と同じ。どのモジュールのテストでも同じ場面の分け方を使えるよう、テストに場面を付けるアノテーション（`@TestCase`）を置く。各モジュールの `commonTest` からだけ依存し、製品のコードからは依存しない |
 | `iosApp` | iOS アプリの入口。Gradle のモジュールではなく Xcode のプロジェクトで、`:shared:app` の framework を組み込み、その画面を表示する |
 
@@ -389,6 +389,13 @@ erDiagram
   - 文字の色は、ライトとダークのどちらでも、地の色とのコントラスト比を 4.5 以上にする。色を足すときと変えるときに確かめる
   - 面の色の段（`surfaceContainer` など）は、ライトではほぼ白にそろえる。Material 3 の既定では、面ごとに色味が付き、Material らしさが前に出るためである
   - Android の起動直後の画面の色は Compose のテーマの外で決まるので、`androidApp` の `themes.xml` をライトとダークで分ける
+- 外観（[spec.md](spec.md#画面の構成)）は、選んだ値（`Appearance`）だけを持ち、ライトとダークのどちらで描くかは、その値と端末の設定から導く。両方を持つと、食い違う組み合わせができるためである
+  - 型と書き読みの口（`AppearanceStore`）は `:shared:ui` に、DataStore の具象は `:shared:app` に置く。使うのは画面だけで、製品の規則がないためである。残った編集とは、消す時期も中身の形も違うので、ファイルを分ける
+  - 読む ViewModel は、アプリの土台に1つだけ置き、設定の画面もそれを使う。読み終えるまでは何も描かない。先に端末の設定で描くと、選んだ外観と違う色が一瞬見えるためである
+  - 画面の上下の帯やキーボードなど、OS が描くものは Compose のテーマに従わないので、選んだ値を OS にも伝える（`SystemAppearance`）
+    - Android は、12 以降ではアプリの夜間モードとしても伝える。OS が覚えるので、次に開いたときの起動直後の画面も選んだ外観になる。11 以前にはこの口がなく、起動直後の画面は端末の設定に従う
+    - iOS は、ウィンドウの外観を変える。起動直後の画面は OS がアプリより先に出すので、端末の設定に従う
+    - Android の `MainActivity` は、夜間モードが変わっても作り直さない（`configChanges` の `uiMode`）。作り直すと、切り替えのたびに画面がちらつくためである
 - 画面の細部（1行に何を出すか、並び、見せ方）は仮で作り、画面を見ながら繰り返し変える。前もってすり合わせるのは、データの持ち方や層の責務などの大枠にする。UI がないうちに細部を決めるのは難しいためである
 
 ## 実装の進め方
