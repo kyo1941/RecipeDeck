@@ -31,4 +31,13 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object AddRecipesInBulk : Route
+
+    @Serializable
+    data object Settings : Route
+
+    @Serializable
+    data object OpenSourceLibraryList : Route
+
+    @Serializable
+    data class OpenSourceLicense(val libraryId: String) : Route
 }

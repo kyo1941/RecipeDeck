@@ -5,5 +5,5 @@ import com.example.recipedeck.ui.RecipeDeckApp
 
 @Composable
 fun App(appGraph: AppGraph) {
-    RecipeDeckApp(viewModels = appGraph)
+    RecipeDeckApp(viewModels = appGraph, appVersion = appGraph.appVersion)
 }
