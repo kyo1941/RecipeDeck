@@ -72,7 +72,7 @@ touch "$(git -C ../RecipeDeck-issue-<番号>-<作業の内容> rev-parse --absol
 
 作業者への依頼には、次を書く。
 
-- 最初に [worker.md](worker.md) を読み、従うこと
+- 最初に [worker.md](worker.md) を読み、従うこと。作業者なので、ship-issue のスキルは使わないこと
 - issue の番号、worktree の場所、一時ファイルを置く場所（作業者ごとに分ける）
 - 触ってよい範囲と、ほかの作業者が変えているので触らない範囲
 - 端末を使ってよいか。使ってよいのは、同時に1人だけにする
