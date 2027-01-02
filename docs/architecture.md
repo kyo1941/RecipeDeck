@@ -45,6 +45,8 @@
     - iOS は `UITabBar` を `UIKitView` で Compose の画面に重ねる。画面の切り替えまで持つ `UITabBarController` を使わないのは、積み重ねの持ち主が Swift 側と共通のコードの2つに分かれるためである
     - `UIKitView` は `placedAsOverlay = true` で Compose の描画の上に置く。既定では描画の下に置かれ、後ろの画面がガラスに透けない。この指定は Compose Multiplatform の実験的な API なので、版を上げるときは、後ろが透けることと、ダイアログがバーを覆うことを確かめる
     - バーの後ろに隠れる高さは `LocalNavigationBarOverlap` で画面に渡す。Android では 0 になる
+    - 画面の下のボタンは `BottomActionArea` に載せ、帯を付けるか浮かせるかの違いはこの部品だけが持つ。一覧は両 OS とも、下の余白を中身の側の余白（`contentPadding`）で空ける
+    - iOS では、バーの左右の空いた所も `UITabBar` の領域なので、後ろに見えている行は押せない。送って上に出してから押す
 
 ## モジュール構成
 
